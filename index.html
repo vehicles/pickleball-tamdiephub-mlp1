@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="MLP Tam Điệp Tour 2026 · Tam Điệp Pickleball Club (Est. 2026) | Hệ thống tổ chức, đăng ký VĐV chấm trình và điều hành thi đấu đồng đội MLP Cuộn Sóng.">
     <title>MLP Tam Điệp Tour 2026 · Tam Điệp Pickleball Club</title>
-    <link id="app-favicon" rel="icon" type="image/png" href="Gemini_Generated_Image_g2jrh9g2jrh9g2jr.png">
+    <link id="app-favicon" rel="icon" type="image/png" href="td_hub-removebg-preview.png">
 
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -86,19 +86,45 @@
         .btn-td-primary:hover {
             background-color: var(--td-dark);
         }
-        /* Khung tròn viền vàng kim nổi bật logo nền trắng */
-        .logo-white-gold-circle {
-            background-color: #FFFFFF;
-            border: 2.5px solid #F5B316;
-            box-shadow: 0 6px 22px rgba(0, 40, 42, 0.22), 0 0 0 2px rgba(253, 224, 71, 0.35);
+
+        /* Hiệu ứng huy hiệu tròn nổi khối 3D, full sát mép ngoài & bỏ hoàn toàn viền trắng */
+        .logo-3d-badge {
             border-radius: 9999px;
             overflow: hidden;
-            transition: transform 0.25s ease, box-shadow 0.25s ease;
+            position: relative;
+            background: radial-gradient(circle at 30% 25%, #14B8A6 0%, #0F766E 65%, #0D5C57 100%);
+            box-shadow:
+                0 10px 22px -4px rgba(0, 56, 58, 0.50),
+                0 4px 10px -2px rgba(0, 0, 0, 0.28),
+                inset 0 2.5px 5px rgba(255, 255, 255, 0.55),
+                inset 0 -4px 7px rgba(0, 0, 0, 0.42);
+            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1);
         }
-        .logo-white-gold-circle:hover {
-            transform: translateY(-2px) scale(1.03);
-            box-shadow: 0 12px 28px rgba(212, 175, 55, 0.42), 0 0 0 3px rgba(253, 224, 71, 0.65);
+        .logo-3d-badge::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 9999px;
+            background: linear-gradient(145deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0) 48%, rgba(0, 0, 0, 0.18) 100%);
+            pointer-events: none;
         }
+        .logo-3d-badge:hover {
+            transform: translateY(-2px) scale(1.05) rotate(-2deg);
+            box-shadow:
+                0 16px 28px -5px rgba(0, 56, 58, 0.60),
+                0 6px 14px -2px rgba(0, 0, 0, 0.35),
+                inset 0 2.5px 6px rgba(255, 255, 255, 0.65),
+                inset 0 -4px 8px rgba(0, 0, 0, 0.48);
+        }
+        .logo-3d-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scale(1.24);
+            filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.32));
+            display: block;
+        }
+
         .nav-link-active {
             color: #00979C !important;
             position: relative;
@@ -138,12 +164,12 @@
     <header class="fixed top-0 inset-x-0 z-40 bg-td-body/95 backdrop-blur-md border-b border-td-border transition-all">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex items-center justify-between h-20 gap-2">
-                <!-- Brand Logo -->
-                <a href="#" onclick="switchPageView('home'); return false;" class="flex items-center gap-3 shrink-0 group" title="Trang chủ MLP Tam Điệp Tour 2026">
-                    <div class="w-12 h-12 sm:w-14 sm:h-14 logo-white-gold-circle p-0.5 flex items-center justify-center shrink-0" data-club-logo="header"></div>
+                <!-- Brand Logo 3D Full sát mép -->
+                <a href="#trang-chu" onclick="switchPageView('home'); return false;" class="flex items-center gap-3.5 shrink-0 group" title="Trang chủ MLP Tam Điệp Tour 2026">
+                    <div class="logo-3d-badge w-14 h-14 sm:w-16 sm:h-16 shrink-0 ring-2 ring-teal-500/40" data-club-logo="header"></div>
                     <div class="flex flex-col leading-tight">
-                        <span class="font-display font-extrabold text-sm sm:text-base text-td-dark tracking-tight">PickleHub</span>
-                        <span class="text-[10px] sm:text-[11px] font-medium text-td-textMuted whitespace-nowrap">TÂM ĐIỆP · NINH BÌNH</span>
+                        <span class="font-display font-extrabold text-base sm:text-lg text-td-dark tracking-tight">PickleHub</span>
+                        <span class="text-[10px] sm:text-[11px] font-extrabold text-td-primary tracking-wider uppercase whitespace-nowrap">TAM ĐIỆP · NINH BÌNH</span>
                     </div>
                 </a>
 
@@ -170,10 +196,10 @@
                         <span class="hidden md:inline text-xs font-bold">Tra cứu</span>
                     </button>
 
-                    <button type="button" onclick="switchPageView('register')" id="header-register-btn" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl text-sm font-bold btn-td-orange shadow-md">
+                    <a href="#dang-ky" onclick="switchPageView('register'); return false;" id="header-register-btn" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl text-sm font-bold btn-td-orange shadow-md">
                         <i data-lucide="ticket" class="w-4 h-4"></i>
                         <span>Đăng ký</span>
-                    </button>
+                    </a>
 
                     <button type="button" onclick="openRoleAuthModal()" id="header-role-btn" title="Chế độ: Khách (Nhấn để đăng nhập Trọng tài / BTC)" class="p-2.5 rounded-2xl text-td-textMuted hover:text-td-dark hover:bg-td-lightBg/60 transition-colors relative">
                         <i data-lucide="shield-check" class="w-5 h-5"></i>
@@ -191,12 +217,12 @@
         <!-- Mobile Dropdown Menu -->
         <div id="mobile-menu" class="hidden lg:hidden bg-td-card border-t border-td-border px-4 pt-3 pb-6 shadow-xl rounded-b-3xl">
             <nav class="flex flex-col space-y-1 text-base font-bold text-td-textMain">
-                <a href="#" onclick="closeMobileMenu(); switchPageView('home'); return false;" class="px-3.5 py-2.5 rounded-xl hover:bg-td-body hover:text-td-primary">Thư mời</a>
-                <a href="#" onclick="closeMobileMenu(); switchPageView('teams'); return false;" class="px-3.5 py-2.5 rounded-xl hover:bg-td-body hover:text-td-primary flex items-center justify-between">
+                <a href="#trang-chu" onclick="closeMobileMenu(); switchPageView('home'); return false;" class="px-3.5 py-2.5 rounded-xl hover:bg-td-body hover:text-td-primary">Thư mời</a>
+                <a href="#danh-sach-doi" onclick="closeMobileMenu(); switchPageView('teams'); return false;" class="px-3.5 py-2.5 rounded-xl hover:bg-td-body hover:text-td-primary flex items-center justify-between">
                     <span>Danh sách</span>
                     <span id="mobile-locked-pill" class="hidden px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold">🔒 Đã chốt</span>
                 </a>
-                <a href="#" onclick="closeMobileMenu(); switchPageView('operations'); return false;" class="px-3.5 py-2.5 rounded-xl text-td-orange hover:bg-td-body flex items-center justify-between">
+                <a href="#dieu-hanh" onclick="closeMobileMenu(); switchPageView('operations'); return false;" class="px-3.5 py-2.5 rounded-xl text-td-orange hover:bg-td-body flex items-center justify-between">
                     <span>Điều hành giải</span>
                     <span id="mobile-live-pill" class="hidden px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black">● LIVE</span>
                 </a>
@@ -210,10 +236,10 @@
                     <i data-lucide="search" class="w-4 h-4"></i>
                     <span>Tra cứu</span>
                 </button>
-                <button type="button" onclick="closeMobileMenu(); switchPageView('register');" class="flex items-center justify-center gap-2 px-4 py-3 rounded-2xl text-sm font-bold btn-td-orange">
+                <a href="#dang-ky" onclick="closeMobileMenu(); switchPageView('register'); return false;" class="flex items-center justify-center gap-2 px-4 py-3 rounded-2xl text-sm font-bold btn-td-orange">
                     <i data-lucide="ticket" class="w-4 h-4"></i>
                     <span>Đăng ký</span>
-                </button>
+                </a>
             </div>
         </div>
     </header>
@@ -224,7 +250,7 @@
     <div class="flex-1">
 
         <!-- =================================================================
-             VIEW 1: TRANG CHỦ (HERO BACKDROP + THƯ MỜI CHUNG + LỊCH TRÌNH)
+             VIEW 1: TRANG CHỦ (HERO BACKDROP ẢNH 3 + THƯ MỜI CHUNG + LỊCH TRÌNH)
         ================================================================== -->
         <main id="home-view">
 
@@ -240,7 +266,7 @@
                 <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 z-10">
                     <div class="rounded-[32px] p-6 sm:p-10 lg:p-12 border-2 border-[#E5C158] bg-[#00282A]/55 backdrop-blur-md shadow-[0_24px_70px_rgba(0,0,0,0.45)] relative overflow-hidden">
                         <div class="grid lg:grid-cols-12 gap-8 items-center">
-                            <div class="lg:col-span-7 text-center lg:text-left space-y-5">
+                            <div class="lg:col-span-6 text-center lg:text-left space-y-5">
                                 <div class="flex flex-wrap items-center justify-center lg:justify-start gap-2.5">
                                     <span class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#FDE047] text-[#00282A] font-display font-black text-xs sm:text-sm uppercase tracking-[0.14em] shadow-md">
                                         <i data-lucide="sparkles" class="w-4 h-4 text-[#E85520]"></i>
@@ -252,20 +278,20 @@
                                     <p class="font-display font-extrabold text-sm sm:text-base uppercase tracking-[0.22em] text-teal-200">
                                         GIẢI PICKLEBALL ĐỒNG ĐỘI KHU VỰC TAM ĐIỆP
                                     </p>
-                                    <h1 class="font-display font-extrabold text-3xl sm:text-5xl lg:text-[52px] tracking-tight leading-[1.12] text-white drop-shadow-[0_4px_20px_rgba(0,0,0,0.4)]">
+                                    <h1 class="font-display font-extrabold text-3xl sm:text-5xl lg:text-[48px] tracking-tight leading-[1.12] text-white drop-shadow-[0_4px_20px_rgba(0,0,0,0.4)]">
                                         MLP Tam Điệp Tour 2026
                                     </h1>
                                 </div>
 
                                 <p class="text-white/95 text-sm sm:text-lg max-w-2xl mx-auto lg:mx-0 leading-relaxed">
-                                    Sân chơi giao lưu thể thao sôi nổi kết nối <strong class="text-[#FDE047]">các Câu Lạc Bộ, Đội nhóm & Cộng đồng VĐV Pickleball Tam Điệp, Ninh Bình</strong>.
+                                    Sân chơi giao lưu thể thao sôi nổi kết nối <strong class="text-[#FDE047]">các Câu Lạc Bộ, Đội nhóm & Cộng đồng VĐV Pickleball Tam Điệp</strong>.
                                 </p>
 
                                 <div class="flex flex-wrap items-center justify-center lg:justify-start gap-3.5 pt-1">
-                                    <button type="button" onclick="switchPageView('register')" class="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-4 rounded-2xl font-display font-bold text-sm sm:text-base btn-td-orange shadow-lg">
+                                    <a href="#dang-ky" onclick="switchPageView('register'); return false;" class="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-4 rounded-2xl font-display font-bold text-sm sm:text-base btn-td-orange shadow-lg">
                                         <i data-lucide="user-plus" class="w-5 h-5"></i>
                                         <span>Đăng ký VĐV</span>
-                                    </button>
+                                    </a>
                                     <button type="button" onclick="switchPageView('operations')" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-4 rounded-2xl font-bold text-sm sm:text-base text-white bg-white/15 hover:bg-white/25 border border-white/35 transition-all">
                                         <i data-lucide="trophy" class="w-5 h-5 text-[#FDE047]"></i>
                                         <span>Điều hành giải</span>
@@ -277,13 +303,21 @@
                                 </div>
                             </div>
 
-                            <!-- Cột phải: KHUNG TRÒN VIỀN VÀNG KIM NỔI BẬT LOGO NỀN TRẮNG TAM ĐIỆP PICKLEBALL CLUB -->
-                            <div class="lg:col-span-5 flex flex-col items-center justify-center">
-                                <div class="w-full max-w-sm rounded-3xl p-5 sm:p-6 bg-gradient-to-b from-white/15 to-[#00282A]/85 border-2 border-[#E5C158] shadow-2xl text-center space-y-4">
-                                    <div class="w-52 h-52 sm:w-60 sm:h-60 mx-auto logo-white-gold-circle p-1.5 flex items-center justify-center shadow-[0_14px_35px_rgba(0,0,0,0.35)]" data-club-logo="hero"></div>
-                                    <div class="px-2 pt-2.5 flex items-center justify-between text-xs border-t border-white/15">
-                                        <span class="font-display font-extrabold text-[#FDE047]">TAM ĐIỆP PICKLEBALL CLUB</span>
-                                        <span class="font-bold text-teal-100">🏓 MLP Tam Điệp</span>
+                            <!-- Cột phải: HÌNH ẢNH 3 BACKDROP CHÍNH THỨC TRANG CHỦ -->
+                            <div class="lg:col-span-6 flex flex-col items-center justify-center">
+                                <div class="w-full rounded-3xl p-2.5 sm:p-3.5 bg-gradient-to-b from-white/15 to-[#00282A]/90 border-2 border-[#E5C158] shadow-2xl space-y-3">
+                                    <div class="relative w-full aspect-video rounded-2xl overflow-hidden border border-[#E5C158]/60 bg-[#003E41] shadow-inner" id="hero-backdrop-frame"></div>
+                                    <div class="px-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                        <div class="flex items-center gap-2">
+                                            <div class="logo-3d-badge w-7 h-7 shrink-0 ring-1 ring-amber-300/60" data-club-logo="hero-mini"></div>
+                                            <span class="font-display font-extrabold text-[#FDE047]">TAM ĐIỆP PICKLEBALL CLUB</span>
+                                        </div>
+                                        <div class="flex items-center gap-2">
+                                            <span id="hero-reg-counter-pill" class="px-2.5 py-0.5 rounded-full bg-white/15 text-teal-100 font-bold">0 VĐV đã đăng ký</span>
+                                            <button type="button" onclick="copyDirectRegisterLink()" title="Sao chép link trỏ thẳng đến trang Đăng ký" class="px-2.5 py-0.5 rounded-full bg-[#FF6B35]/90 hover:bg-[#FF6B35] text-white font-bold transition">
+                                                🔗 Link ĐK
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -293,19 +327,19 @@
                         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mt-8 pt-6 border-t border-white/15 text-left">
                             <div class="p-4 rounded-2xl bg-white/10 border border-white/20 backdrop-blur-sm">
                                 <div class="flex items-center gap-2 text-[#FDE047] text-xs font-bold uppercase tracking-wider mb-1">
-                                    <i data-lucide="map-pin" class="w-3.5 h-3.5 shrink-0"></i>
-                                    <span>Địa điểm & Thời gian</span>
+                                    <i data-lucide="calendar-clock" class="w-3.5 h-3.5 shrink-0"></i>
+                                    <span>Thời gian & Địa điểm</span>
                                 </div>
-                                <p class="font-display font-bold text-white text-sm sm:text-base">TP. Tam Điệp, Ninh Bình</p>
-                                <p class="text-xs text-white/85">07:00 – 12:30 · Khai mạc & Thi đấu</p>
+                                <p class="font-display font-bold text-white text-sm sm:text-base">Cập nhật theo Thông báo</p>
+                                <p class="text-xs text-white/85">Khu vực TP. Tam Điệp</p>
                             </div>
                             <div class="p-4 rounded-2xl bg-white/10 border border-white/20 backdrop-blur-sm">
                                 <div class="flex items-center gap-2 text-[#FDE047] text-xs font-bold uppercase tracking-wider mb-1">
                                     <i data-lucide="users" class="w-3.5 h-3.5 shrink-0"></i>
                                     <span>Quy mô Đội hình</span>
                                 </div>
-                                <p id="spec-teams-summary" class="font-display font-bold text-white text-sm sm:text-base">4 Đội · 6 VĐV/Đội</p>
-                                <p class="text-xs text-white/85">4 Nam + 2 Nữ · Quản lý điểm trình</p>
+                                <p id="spec-teams-summary" class="font-display font-bold text-white text-sm sm:text-base">Chờ BTC xếp đội</p>
+                                <p id="spec-reg-count-sub" class="text-xs text-white/85">0 VĐV đã đăng ký</p>
                             </div>
                             <div class="p-4 rounded-2xl bg-white/10 border border-white/20 backdrop-blur-sm">
                                 <div class="flex items-center gap-2 text-[#FDE047] text-xs font-bold uppercase tracking-wider mb-1">
@@ -321,14 +355,14 @@
                                     <span>Bảng đấu →</span>
                                 </div>
                                 <p id="spec-matches-summary" class="font-display font-bold text-white text-sm sm:text-base">Vòng tròn 1 lượt</p>
-                                <p id="spec-matches-sub" class="text-xs text-white/85">6 trận tranh Cúp MLP Tam Điệp</p>
+                                <p id="spec-matches-sub" class="text-xs text-white/85">BTC tạo lịch sau khi duyệt VĐV</p>
                             </div>
                         </div>
                     </div>
                 </div>
             </section>
 
-            <!-- THƯ MỜI ĐIỆN TỬ CHUNG (TUYỆT ĐỐI KHÔNG NÊU TÊN CỤ THỂ CLB NÀO) -->
+            <!-- THƯ MỜI ĐIỆN TỬ CHUNG -->
             <section id="thu-moi" class="py-16 sm:py-20 bg-td-body">
                 <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
                     <div class="text-center max-w-3xl mx-auto mb-10">
@@ -339,7 +373,7 @@
                             Thư Mời Giao Lưu MLP Tam Điệp Tour 2026
                         </h2>
                         <p class="text-td-textMuted text-sm sm:text-base">
-                            Trân trọng kính mời Ban Chủ nhiệm các Câu lạc bộ, Quý Đối tác, Nhà tài trợ cùng toàn thể Vận động viên yêu thích bộ môn Pickleball tại khu vực Tam Điệp, Ninh Bình tham dự ngày hội tranh tài đồng đội.
+                            Trân trọng kính mời Ban Chủ nhiệm các Câu lạc bộ, Quý Đối tác, Nhà tài trợ cùng toàn thể Vận động viên yêu thích bộ môn Pickleball tham dự ngày hội tranh tài đồng đội.
                         </p>
                     </div>
 
@@ -352,16 +386,22 @@
 
                         <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-white/20">
                             <div class="flex items-center gap-3.5">
-                                <div class="w-14 h-14 logo-white-gold-circle p-0.5 flex items-center justify-center shrink-0" data-club-logo="invite"></div>
+                                <div class="logo-3d-badge w-14 h-14 shrink-0 ring-2 ring-amber-300/60" data-club-logo="invite"></div>
                                 <div>
                                     <div class="font-display font-extrabold text-xs uppercase tracking-widest text-[#FDE047]">TAM ĐIỆP PICKLEBALL CLUB</div>
                                     <div class="text-xs text-teal-100/90">Ban Tổ Chức Giải Đồng Đội MLP Khu Vực Tam Điệp</div>
                                 </div>
                             </div>
-                            <button type="button" onclick="copyInvitationLetter()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/15 hover:bg-white/25 text-white border border-white/25 font-bold text-xs transition self-start sm:self-auto">
-                                <i data-lucide="copy" class="w-4 h-4 text-[#FDE047]"></i>
-                                <span>Sao chép nội dung thư mời</span>
-                            </button>
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" onclick="copyDirectRegisterLink()" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-[#FF6B35] hover:bg-[#E85A24] text-white font-bold text-xs transition shadow">
+                                    <i data-lucide="link" class="w-3.5 h-3.5"></i>
+                                    <span>Copy Link Đăng Ký</span>
+                                </button>
+                                <button type="button" onclick="copyInvitationLetter()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/15 hover:bg-white/25 text-white border border-white/25 font-bold text-xs transition">
+                                    <i data-lucide="copy" class="w-4 h-4 text-[#FDE047]"></i>
+                                    <span>Sao chép thư mời</span>
+                                </button>
+                            </div>
                         </div>
 
                         <div id="invitation-letter-content" class="relative z-10 space-y-4 text-sm sm:text-base text-white/95 leading-relaxed">
@@ -369,7 +409,7 @@
                                 Kính gửi: Ban Chủ nhiệm các Câu lạc bộ, Quý Đối tác, Nhà tài trợ cùng Toàn thể Vận động viên yêu thích bộ môn Pickleball,
                             </p>
                             <p>
-                                Nhằm thúc đẩy phong trào rèn luyện thể dục thể thao, nâng cao sức khỏe và thắt chặt tình đoàn kết, giao lưu học hỏi giữa các câu lạc bộ, hội nhóm và cộng đồng người chơi Pickleball tại <strong class="text-[#FDE047]">khu vực Tam Điệp, Ninh Bình</strong>, <strong class="text-white">Tam Điệp Pickleball Club</strong> trân trọng kính mời Quý Đơn vị cùng toàn thể các Vận động viên tham dự <strong class="text-[#FDE047]">MLP Tam Điệp Tour 2026</strong>.
+                                Nhằm thúc đẩy phong trào rèn luyện thể dục thể thao, nâng cao sức khỏe và thắt chặt tình đoàn kết, giao lưu học hỏi giữa các câu lạc bộ, hội nhóm và cộng đồng người chơi Pickleball tại <strong class="text-[#FDE047]">khu vực Tam Điệp</strong>, <strong class="text-white">Tam Điệp Pickleball Club</strong> trân trọng kính mời Quý Đơn vị cùng toàn thể các Vận động viên tham dự <strong class="text-[#FDE047]">MLP Tam Điệp Tour 2026</strong>.
                             </p>
                             <p>
                                 Giải đấu được tổ chức theo thể thức đồng đội <strong class="text-[#FDE047]">MLP Cuộn Sóng</strong> hấp dẫn và giàu tính gắn kết — nơi tinh thần đồng đội, chiến thuật xoay vòng nhịp nhàng và sự cổ vũ sôi nổi tạo nên những màn tranh tài kịch tính trên từng điểm số.
@@ -378,13 +418,13 @@
                             <div class="grid sm:grid-cols-2 gap-4 my-4 p-5 rounded-2xl bg-[#00282A]/55 border border-[#E5C158]/50 backdrop-blur-xs text-xs sm:text-sm">
                                 <div class="space-y-1.5">
                                     <div class="font-extrabold text-[#FDE047] uppercase tracking-wider text-xs">📅 Thời gian & Địa điểm</div>
-                                    <p class="text-teal-50">• <strong class="text-white">Thời gian:</strong> 07:00 – 12:30 (Đón tiếp, Khai mạc, Thi đấu & Trao Cúp).</p>
-                                    <p class="text-teal-50">• <strong class="text-white">Địa điểm:</strong> Cụm sân Pickleball Trung tâm TP. Tam Điệp, Ninh Bình.</p>
+                                    <p class="text-teal-50">• <strong class="text-white">Thời gian:</strong> Sẽ được Ban Tổ Chức thông báo chính thức sau khi duyệt danh sách VĐV.</p>
+                                    <p class="text-teal-50">• <strong class="text-white">Địa điểm:</strong> Cụm sân Pickleball khu vực TP. Tam Điệp.</p>
                                 </div>
                                 <div class="space-y-1.5">
                                     <div class="font-extrabold text-[#FDE047] uppercase tracking-wider text-xs">🏆 Đối tượng & Thể thức</div>
-                                    <p class="text-teal-50">• <strong class="text-white">Đối tượng:</strong> Các Câu lạc bộ, hội nhóm và VĐV phong trào khu vực Tam Điệp, Ninh Bình.</p>
-                                    <p id="invite-format-summary" class="text-teal-50">• <strong class="text-white">Thể thức:</strong> 4 Đội đánh vòng tròn 1 lượt (6 trận) · MLP Cuộn sóng 5 điểm chạm 45 điểm.</p>
+                                    <p class="text-teal-50">• <strong class="text-white">Đối tượng:</strong> Các Câu lạc bộ, hội nhóm và VĐV phong trào khu vực Tam Điệp.</p>
+                                    <p id="invite-format-summary" class="text-teal-50">• <strong class="text-white">Thể thức:</strong> Thi đấu vòng tròn 1 lượt · MLP Cuộn sóng 5 điểm chạm 45 điểm.</p>
                                 </div>
                             </div>
 
@@ -393,16 +433,16 @@
                             </p>
                             <p class="font-bold text-white pt-2">
                                 Trân trọng kính mời!<br>
-                                <span class="text-[#FDE047] font-extrabold tracking-wide">BAN TỔ CHỨC MLP Tam Điệp Tour 2026 · TAM ĐIỆP PICKLEBALL CLUB</span>
+                                <span class="text-[#FDE047] font-extrabold tracking-wide">BAN TỔ CHỨC MLP TAM ĐIỆP TOUR 2026 · TAM ĐIỆP PICKLEBALL CLUB</span>
                             </p>
                         </div>
 
                         <div class="relative z-10 pt-4 border-t border-white/20 flex flex-wrap items-center justify-between gap-3">
                             <span class="text-xs text-amber-200/90 italic">“Kết nối đam mê · Nâng tầm phong trào Pickleball Tam Điệp”</span>
-                            <button type="button" onclick="switchPageView('register')" class="inline-flex items-center gap-2 px-6 py-3 rounded-2xl btn-td-orange font-display font-bold text-xs sm:text-sm shadow-lg">
+                            <a href="#dang-ky" onclick="switchPageView('register'); return false;" class="inline-flex items-center gap-2 px-6 py-3 rounded-2xl btn-td-orange font-display font-bold text-xs sm:text-sm shadow-lg">
                                 <span>Đăng ký VĐV tham dự ngay</span>
                                 <i data-lucide="arrow-right" class="w-4 h-4"></i>
-                            </button>
+                            </a>
                         </div>
                     </div>
                 </div>
@@ -424,7 +464,7 @@
                         <div class="lg:col-span-7 space-y-4">
                             <div class="bg-td-card rounded-3xl p-6 sm:p-7 border border-td-border shadow-sm space-y-4">
                                 <div class="flex items-center justify-between border-b border-slate-100 pb-3 flex-wrap gap-2">
-                                    <span class="px-3 py-1 rounded-xl bg-td-primary text-white font-display font-extrabold text-xs">TIMELINE THI ĐẤU</span>                                    
+                                    <span class="px-3 py-1 rounded-xl bg-td-primary text-white font-display font-extrabold text-xs">TIMELINE THI ĐẤU</span>
                                 </div>
                                 <ul id="home-morning-schedule-list" class="space-y-3 text-xs sm:text-sm text-td-textMain"></ul>
                             </div>
@@ -434,8 +474,8 @@
                                     <span class="px-3 py-1 rounded-xl bg-td-orange text-white font-display font-extrabold text-xs">BẾ MẠC & TRAO GIẢI</span>
                                 </div>
                                 <ul class="space-y-3 text-xs sm:text-sm text-td-textMain">
-                                    <li class="flex gap-3"><strong class="w-28 shrink-0 font-mono text-td-dark">11:45 – 12:15</strong><span>Lễ Bế mạc, Vinh danh & Trao Cúp Vô Địch <strong>MLP Tam Điệp Tour 2026</strong>.</span></li>
-                                    <li class="flex gap-3"><strong class="w-28 shrink-0 font-mono text-td-dark">12:15 – 14:00</strong><span>Chụp ảnh lưu niệm & Liên hoan giao lưu tổng kết giải đấu.</span></li>
+                                    <li class="flex gap-3"><strong class="w-28 shrink-0 font-mono text-td-dark">Sau vòng bảng</strong><span>Lễ Bế mạc, Vinh danh & Trao Cúp Vô Địch <strong>MLP Tam Điệp Tour 2026</strong>.</span></li>
+                                    <li class="flex gap-3"><strong class="w-28 shrink-0 font-mono text-td-dark">Giao lưu</strong><span>Chụp ảnh lưu niệm & Liên hoan giao lưu tổng kết giải đấu.</span></li>
                                 </ul>
                             </div>
                         </div>
@@ -449,12 +489,12 @@
                             </h3>
                             <div id="home-rules-dynamic-box" class="space-y-3 text-xs sm:text-sm text-teal-50 leading-relaxed">
                                 <div class="p-3.5 rounded-2xl bg-black/20 border border-white/15">
-                                    <strong class="text-[#FDE047] block mb-1">1. Quân số & Điểm trình mỗi Đội</strong>
-                                    <span>Mỗi đội tiêu chuẩn <strong id="rule-team-size-text">6 thành viên (4 Nam + 2 Nữ)</strong>, khai báo rõ <strong>Điểm trình</strong> để cân bằng lực lượng.</span>
+                                    <strong class="text-[#FDE047] block mb-1">1. Đăng ký, Duyệt & Xếp Đội</strong>
+                                    <span>VĐV đăng ký theo CLB và khai báo rõ <strong>Điểm trình</strong>; Ban Tổ Chức duyệt hồ sơ và chuyển về các đội thi đấu cân bằng trước khi tạo lịch.</span>
                                 </div>
                                 <div class="p-3.5 rounded-2xl bg-black/20 border border-white/15">
                                     <strong id="rule-wave-title" class="text-[#FDE047] block mb-1">2. Quy tắc Cuộn Sóng mỗi 5 điểm</strong>
-                                    <span id="rule-wave-desc">Cứ mỗi khi <strong>tổng điểm hai đội đạt bội số của 5</strong>, hai đội đổi cặp VĐV theo vòng tròn số thứ tự.</span>
+                                    <span id="rule-wave-desc">Cứ mỗi khi <strong>tổng điểm hai đội đạt bội số của 5</strong>, hai đội đổi cặp VĐV theo vòng tròn số thứ tự: <strong>#1 & #2 → #2 & #3 → ...</strong></span>
                                 </div>
                                 <div class="p-3.5 rounded-2xl bg-black/20 border border-white/15">
                                     <strong id="rule-target-title" class="text-[#FDE047] block mb-1">3. Chạm 45 điểm & Vòng tròn 1 lượt</strong>
@@ -471,17 +511,20 @@
         </main>
 
         <!-- =================================================================
-             VIEW 2: ĐĂNG KÝ VĐV (#register-view)
-             - Bỏ Đơn vị/Công ty và Tham dự Gala
-             - Combobox 8 CLB cố định đúng thứ tự
-             - Điểm trình + xuất Thẻ VĐV điện tử mã TĐP-XXXX
+             VIEW 2: ĐĂNG KÝ VĐV (#register-view · TRUY CẬP TRỰC TIẾP QUA #dang-ky)
         ================================================================== -->
         <section id="register-view" class="hidden pt-28 pb-20 bg-td-body min-h-screen">
             <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
-                <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs sm:text-sm text-td-textMuted mb-6">
-                    <a href="#" onclick="switchPageView('home'); return false;" class="underline underline-offset-4 hover:text-td-dark">Trang chủ</a>
-                    <span>/</span>
-                    <span class="text-td-dark font-bold">Đăng ký Vận động viên</span>
+                <nav aria-label="Breadcrumb" class="flex items-center justify-between gap-2 text-xs sm:text-sm text-td-textMuted mb-6">
+                    <div class="flex items-center gap-2">
+                        <a href="#trang-chu" onclick="switchPageView('home'); return false;" class="underline underline-offset-4 hover:text-td-dark">Trang chủ</a>
+                        <span>/</span>
+                        <span class="text-td-dark font-bold">Đăng ký Vận động viên</span>
+                    </div>
+                    <button type="button" onclick="copyDirectRegisterLink()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-td-primary/10 hover:bg-td-primary/20 text-td-dark text-xs font-bold transition">
+                        <i data-lucide="share-2" class="w-3.5 h-3.5 text-td-primary"></i>
+                        <span>Copy link trang này</span>
+                    </button>
                 </nav>
 
                 <div class="bg-td-card p-6 sm:p-10 rounded-3xl border border-td-border shadow-xl">
@@ -495,7 +538,7 @@
                         </p>
                         <div class="pt-2 flex flex-wrap justify-center gap-3">
                             <button type="button" onclick="switchPageView('teams')" class="px-5 py-2.5 rounded-2xl btn-td-primary text-xs sm:text-sm font-bold">
-                                Xem Danh sách Đội →
+                                Xem Danh sách VĐV →
                             </button>
                         </div>
                     </div>
@@ -508,7 +551,7 @@
                             Đăng Ký Tham Gia Giải Đấu
                         </h2>
                         <p class="text-sm text-td-textMuted mb-6">
-                            Hệ thống tự động cấp <strong>Mã VĐV (TĐP-XXXX)</strong>, lưu <strong>CLB & Điểm trình</strong>, đánh <strong>Số thứ tự xoay vòng (#1, #2...)</strong> và xuất Thẻ VĐV điện tử ngay sau khi xác nhận.
+                            Điền thông tin để gửi đăng ký vào mục <strong>Chờ BTC duyệt</strong> (cấp mã thẻ <strong>TĐP-XXXX</strong>). Sau khi xác nhận, bạn sẽ được chuyển về trang <strong>Danh sách</strong>; Ban Tổ Chức sẽ duyệt hồ sơ và phân bổ về đội thi đấu sau.
                         </p>
 
                         <form id="athlete-register-form" onsubmit="handleAthleteRegistration(event)" class="space-y-4">
@@ -580,39 +623,17 @@
                                     ← Về trang chủ
                                 </button>
                                 <button type="submit" class="px-7 py-3 rounded-2xl text-sm font-bold btn-td-orange shadow-lg">
-                                    Xác nhận & Xuất thẻ VĐV
+                                    Gửi đăng ký & Xem Danh sách →
                                 </button>
                             </div>
                         </form>
-                    </div>
-
-                    <div id="reg-success-container" class="hidden text-center py-4 space-y-5">
-                        <div class="w-14 h-14 mx-auto rounded-full bg-td-primary/15 text-td-primary flex items-center justify-center">
-                            <i data-lucide="check" class="w-8 h-8"></i>
-                        </div>
-                        <div>
-                            <h2 class="font-display font-extrabold text-2xl text-td-dark">Đăng Ký Vận Động Viên Thành Công!</h2>
-                            <p class="text-xs sm:text-sm text-td-textMuted mt-1">Thẻ VĐV điện tử kèm điểm trình đã được lưu vào danh sách đội hình thi đấu.</p>
-                        </div>
-                        <div id="reg-generated-card" class="max-w-md mx-auto text-left"></div>
-                        <div class="flex flex-wrap justify-center gap-3">
-                            <button type="button" onclick="resetAthleteForm()" class="px-5 py-2.5 rounded-2xl bg-td-lightBg text-td-dark text-sm font-bold">
-                                + Đăng ký VĐV tiếp theo
-                            </button>
-                            <button type="button" onclick="switchPageView('teams')" class="px-5 py-2.5 rounded-2xl btn-td-primary text-sm font-bold">
-                                Xem Danh sách Đội →
-                            </button>
-                        </div>
                     </div>
                 </div>
             </div>
         </section>
 
         <!-- =================================================================
-             VIEW 3: DANH SÁCH ĐỘI & CẤU HÌNH BTC (#teams-view)
-             - Set điểm cuộn sóng & Điểm kết thúc trận cho BTC
-             - Tạo động 2–8 đội & sinh lịch vòng tròn 1 lượt
-             - Duyệt VĐV, sắp xếp thứ tự xoay vòng, Chốt danh sách, Xuất CSV & Firebase
+             VIEW 3: DANH SÁCH VĐV (CHỜ DUYỆT · ĐÃ DUYỆT · CHIA ĐỘI CỦA BTC)
         ================================================================== -->
         <section id="teams-view" class="hidden pt-28 pb-20 bg-td-body min-h-screen">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
@@ -688,21 +709,21 @@
                     </div>
                 </div>
 
-                <!-- Khung Cấu Hình Động Giải Đấu: Điểm Cuộn Sóng, Điểm Kết Thúc & Số Đội (Chỉ hiện ở chế độ BTC) -->
+                <!-- Khung Cấu Hình BTC: Luật Cuộn Sóng + Duyệt & Xếp Đội + Tạo dữ liệu Test -->
                 <div id="btc-dynamic-teams-panel" class="hidden p-5 sm:p-6 rounded-3xl bg-td-card border-2 border-td-primary/35 shadow-sm space-y-5">
                     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
                         <div>
-                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-td-primary">THIẾT LẬP LUẬT & CẤU TRÚC GIẢI · BTC</span>
+                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-td-primary">BẢNG ĐIỀU HÀNH BAN TỔ CHỨC (BTC)</span>
                             <h3 class="font-display font-extrabold text-lg text-td-dark">
-                                Cấu Hình Điểm Cuộn Sóng, Điểm Kết Thúc & Cơ Cấu Đội
+                                Duyệt Hồ Sơ VĐV, Cấu Hình Cuộn Sóng & Xếp Đội Tạo Lịch
                             </h3>
                             <p class="text-xs text-td-textMuted">
-                                BTC tùy chỉnh <strong>mốc điểm cuộn sóng đổi cặp</strong>, <strong>điểm chạm kết thúc trận</strong> hoặc <strong>số lượng đội tham gia (2–8 đội)</strong> — toàn bộ bảng điểm trọng tài và BXH tự động áp dụng ngay.
+                                <strong>Quy trình BTC:</strong> VĐV đăng ký mới nằm ở trạng thái <strong>Chờ BTC duyệt</strong> → BTC bấm <strong>Duyệt</strong> từng VĐV (hoặc <strong>Duyệt tất cả</strong>), có thể bấm <strong>Sửa</strong> để gán trực tiếp vào từng Đội hoặc bấm <strong>Xếp đội & Tạo lịch thi đấu</strong> tự động từ các VĐV đã duyệt.
                             </p>
                         </div>
                     </div>
 
-                    <!-- Hàng 1: Cài đặt Điểm cuộn sóng & Điểm kết thúc (Giữ nguyên danh sách VĐV hiện có) -->
+                    <!-- Hàng 1: Cài đặt Điểm cuộn sóng & Điểm kết thúc -->
                     <div class="p-4 rounded-2xl bg-teal-50/60 border border-td-primary/25 grid sm:grid-cols-3 gap-3 items-end">
                         <div>
                             <label class="block text-xs font-bold text-td-dark uppercase mb-1">Điểm cuộn sóng (đổi cặp) *</label>
@@ -719,33 +740,48 @@
                         </div>
                     </div>
 
-                    <!-- Hàng 2: Tạo động số đội & số VĐV/đội -->
-                    <div class="grid sm:grid-cols-3 gap-3 items-end">
-                        <div>
-                            <label class="block text-xs font-bold text-td-textMain uppercase mb-1">Số lượng đội tham gia</label>
-                            <select id="btc-team-count-select" class="w-full px-3.5 py-2.5 rounded-2xl border border-td-border bg-td-body text-sm font-bold text-td-dark outline-none focus:border-td-primary">
-                                <option value="2">2 Đội (1 trận)</option>
-                                <option value="3">3 Đội (3 trận vòng tròn)</option>
-                                <option value="4" selected>4 Đội (6 trận vòng tròn)</option>
-                                <option value="5">5 Đội (10 trận vòng tròn)</option>
-                                <option value="6">6 Đội (15 trận vòng tròn)</option>
-                                <option value="7">7 Đội (21 trận vòng tròn)</option>
-                                <option value="8">8 Đội (28 trận vòng tròn)</option>
-                            </select>
+                    <!-- Hàng 2: Xếp Đội & Tạo Lịch Thi Đấu từ VĐV Đã Duyệt -->
+                    <div class="p-4 rounded-2xl bg-amber-50/50 border border-amber-200/80 space-y-3">
+                        <div class="grid sm:grid-cols-12 gap-3 items-end">
+                            <div class="sm:col-span-4">
+                                <label class="block text-xs font-bold text-td-textMain uppercase mb-1">Số lượng đội cần xếp</label>
+                                <select id="btc-team-count-select" class="w-full px-3.5 py-2.5 rounded-2xl border border-td-border bg-white text-sm font-bold text-td-dark outline-none focus:border-td-primary">
+                                    <option value="2">2 Đội (1 trận)</option>
+                                    <option value="3">3 Đội (3 trận vòng tròn)</option>
+                                    <option value="4" selected>4 Đội (6 trận vòng tròn)</option>
+                                    <option value="5">5 Đội (10 trận vòng tròn)</option>
+                                    <option value="6">6 Đội (15 trận vòng tròn)</option>
+                                    <option value="7">7 Đội (21 trận vòng tròn)</option>
+                                    <option value="8">8 Đội (28 trận vòng tròn)</option>
+                                </select>
+                            </div>
+                            <div class="sm:col-span-4">
+                                <label class="block text-xs font-bold text-td-textMain uppercase mb-1">Phương thức xếp đội (từ VĐV đã duyệt)</label>
+                                <select id="btc-assign-mode-select" class="w-full px-3.5 py-2.5 rounded-2xl border border-td-border bg-white text-sm font-bold text-td-dark outline-none focus:border-td-primary">
+                                    <option value="BALANCED" selected>Cân bằng điểm trình & Nam/Nữ (Snake)</option>
+                                    <option value="BY_CLUB">Gom theo Câu Lạc Bộ đăng ký</option>
+                                </select>
+                            </div>
+                            <div class="sm:col-span-4">
+                                <button type="button" onclick="arrangeTeamsAndScheduleFromRegistered()" class="w-full py-2.5 px-4 rounded-2xl btn-td-primary text-xs sm:text-sm font-extrabold shadow-md">
+                                    ⚡ Xếp đội & Tạo lịch thi đấu
+                                </button>
+                            </div>
                         </div>
-                        <div>
-                            <label class="block text-xs font-bold text-td-textMain uppercase mb-1">Số VĐV / Đội (mặc định 6)</label>
-                            <select id="btc-players-per-team-select" class="w-full px-3.5 py-2.5 rounded-2xl border border-td-border bg-td-body text-sm font-bold text-td-dark outline-none focus:border-td-primary">
-                                <option value="4">4 VĐV (3 Nam + 1 Nữ)</option>
-                                <option value="6" selected>6 VĐV (4 Nam + 2 Nữ)</option>
-                                <option value="8">8 VĐV (6 Nam + 2 Nữ)</option>
-                                <option value="10">10 VĐV (7 Nam + 3 Nữ)</option>
-                            </select>
-                        </div>
-                        <div class="flex gap-2">
-                            <button type="button" onclick="applyDynamicTeamCount()" class="flex-1 py-2.5 px-4 rounded-2xl btn-td-primary text-xs sm:text-sm font-extrabold shadow-sm">
-                                ⚡ Tạo lại số đội & lịch đấu
-                            </button>
+
+                        <div class="pt-2.5 border-t border-amber-200/70 flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-[11px] text-td-textMuted">Tiện ích kiểm thử & quản trị nhanh của BTC:</span>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" onclick="approveAllPendingAthletes()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-2xs transition">
+                                    ✅ Duyệt tất cả VĐV chờ duyệt
+                                </button>
+                                <button type="button" onclick="loadSampleTestAthletes()" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold shadow-2xs transition">
+                                    🧪 Tạo dữ liệu test (24 VĐV mẫu)
+                                </button>
+                                <button type="button" onclick="clearAllAthletesAndSchedule()" class="px-3.5 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-extrabold transition">
+                                    🗑️ Xóa trắng danh sách
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -753,13 +789,13 @@
                 <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
                     <div>
                         <span class="inline-block px-3.5 py-1 rounded-full bg-td-primary/10 text-td-dark text-xs font-extrabold uppercase tracking-wider mb-2">
-                            DANH SÁCH ĐỘI & ĐIỂM TRÌNH
+                            DANH SÁCH VĐV & XẾP ĐỘI
                         </span>
                         <h2 id="teams-heading-title" class="font-display font-extrabold text-3xl sm:text-4xl text-td-dark">
-                            Danh Sách Các Đội Tham Dự
+                            Danh Sách Đăng Ký & Đội Thi Đấu
                         </h2>
                         <p id="teams-heading-desc" class="text-sm text-td-textMuted mt-1">
-                            Hiện có <strong>4 đội</strong>, mỗi đội chuẩn <strong>6 VĐV (4 Nam + 2 Nữ)</strong> kèm <strong>CLB & Điểm trình</strong> theo thứ tự xoay vòng MLP <code>#1 → #6</code>.
+                            VĐV đăng ký mới sẽ hiển thị trạng thái <strong>Chờ BTC duyệt</strong>. Ban Tổ Chức duyệt hồ sơ và chuyển về các đội thi đấu.
                         </p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2.5">
@@ -772,14 +808,14 @@
                             📥 Xuất danh sách (CSV)
                         </button>
 
-                        <button type="button" id="btn-teams-add-athlete" onclick="switchPageView('register')" class="px-5 py-2.5 rounded-2xl btn-td-orange text-xs sm:text-sm font-bold shadow-md">
+                        <a href="#dang-ky" onclick="switchPageView('register'); return false;" id="btn-teams-add-athlete" class="px-5 py-2.5 rounded-2xl btn-td-orange text-xs sm:text-sm font-bold shadow-md">
                             + Thêm VĐV mới
-                        </button>
+                        </a>
                     </div>
                 </div>
 
-                <!-- Grid Đội động -->
-                <div id="teams-grid-container" class="grid grid-cols-1 xl:grid-cols-2 gap-6"></div>
+                <!-- Khu vực hiển thị danh sách VĐV chờ duyệt, VĐV đã duyệt & các Đội -->
+                <div id="teams-grid-container" class="space-y-6"></div>
             </div>
         </section>
 
@@ -857,18 +893,18 @@
     </div>
 
     <!-- =====================================================================
-         3. FOOTER ĐỒNG BỘ · TAM ĐIỆP PICKLEBALL CLUB
+         3. FOOTER ĐỒNG BỘ · LOGO 3D FULL SÁT MÉP KHÔNG VIỀN TRẮNG
     ====================================================================== -->
     <footer class="bg-gradient-to-r from-[#004A4D] via-[#00686B] to-[#007D81] text-white/95 py-14 border-t border-td-gold/40">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
             <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-8 pb-10 border-b border-white/15">
-                <div class="flex items-start gap-4 max-w-md">
-                    <div class="w-16 h-16 logo-white-gold-circle p-0.5 flex items-center justify-center shrink-0 shadow-md" data-club-logo="footer"></div>
+                <div class="flex items-center gap-4 max-w-md">
+                    <div class="logo-3d-badge w-20 h-20 shrink-0 ring-2 ring-amber-300/70" data-club-logo="footer"></div>
                     <div>
-                        <span class="font-display font-extrabold text-xl text-white block tracking-tight">PickleHub</span>
+                        <span class="font-display font-extrabold text-xl sm:text-2xl text-white block tracking-tight">PickleHub</span>
                         <span class="font-display font-bold text-xs text-[#FDE047] uppercase tracking-wider block mt-1">
-                            TAM ĐIỆP . NINH BÌNH
+                            TAM ĐIỆP · NINH BÌNH
                         </span>
                     </div>
                 </div>
@@ -878,16 +914,16 @@
                         ĐIỀU HƯỚNG
                     </h3>
                     <ul class="grid grid-cols-2 gap-x-8 gap-y-1.5 text-xs sm:text-sm text-white/90">
-                        <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#FDE047]"></span><a href="#" onclick="switchPageView('home'); return false;" class="hover:text-[#FDE047]">Thư mời</a></li>
-                        <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#FDE047]"></span><a href="#" onclick="switchPageView('register'); return false;" class="hover:text-[#FDE047]">Đăng ký</a></li>
-                        <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#FDE047]"></span><a href="#" onclick="switchPageView('teams'); return false;" class="hover:text-[#FDE047]">Danh sách</a></li>
-                        <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#FDE047]"></span><a href="#" onclick="switchPageView('operations'); return false;" class="hover:text-[#FDE047]">Điều hành giải</a></li>
+                        <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#FDE047]"></span><a href="#trang-chu" onclick="switchPageView('home'); return false;" class="hover:text-[#FDE047]">Thư mời</a></li>
+                        <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#FDE047]"></span><a href="#dang-ky" onclick="switchPageView('register'); return false;" class="hover:text-[#FDE047]">Đăng ký</a></li>
+                        <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#FDE047]"></span><a href="#danh-sach-doi" onclick="switchPageView('teams'); return false;" class="hover:text-[#FDE047]">Danh sách</a></li>
+                        <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#FDE047]"></span><a href="#dieu-hanh" onclick="switchPageView('operations'); return false;" class="hover:text-[#FDE047]">Điều hành giải</a></li>
                     </ul>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-3 shrink-0">
                     <button type="button" onclick="openLookupModal()" class="px-5 py-2.5 rounded-2xl bg-white/15 hover:bg-white/25 text-white text-sm font-semibold border border-white/20 transition-colors">Tra cứu VĐV</button>
-                    <button type="button" onclick="switchPageView('register')" class="px-5 py-2.5 rounded-2xl btn-td-orange text-sm font-bold shadow-lg">Đăng ký</button>
+                    <a href="#dang-ky" onclick="switchPageView('register'); return false;" class="px-5 py-2.5 rounded-2xl btn-td-orange text-sm font-bold shadow-lg">Đăng ký</a>
                 </div>
             </div>
 
@@ -895,14 +931,18 @@
                 <h3 class="font-display font-extrabold text-xs sm:text-sm text-[#FDE047] uppercase tracking-wider mb-5">
                     LIÊN HỆ
                 </h3>
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs sm:text-sm text-white/95">                    
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs sm:text-sm text-white/95">
+                    <div class="p-4 rounded-2xl bg-white/10 border border-white/15 flex items-center gap-3">
+                        <i data-lucide="map-pin" class="w-5 h-5 text-[#FDE047] shrink-0"></i>
+                        <span>Tam Điệp, Ninh Bình</span>
+                    </div>
                     <div class="p-4 rounded-2xl bg-white/10 border border-white/15 flex items-center gap-3">
                         <i data-lucide="mail" class="w-5 h-5 text-[#FDE047] shrink-0"></i>
-                        <span>Email: <a href="mailto:tamdieppickleball@gmail.com" class="text-amber-200 underline hover:text-white">tuant.frd@gmail.com</a></span>
+                        <span>Email: <a href="mailto:tuant.frd@gmail.com" class="text-amber-200 underline hover:text-white">tuant.frd@gmail.com</a></span>
                     </div>
                     <div class="p-4 rounded-2xl bg-white/10 border border-white/15 flex items-center gap-3">
                         <i data-lucide="phone" class="w-5 h-5 text-[#FDE047] shrink-0"></i>
-                        <span>Sđt: <a href="tel:0912345678" class="text-amber-200 underline hover:text-white">0904464896</a></span>
+                        <span>Sđt: <a href="tel:0904464896" class="text-amber-200 underline hover:text-white">0904464896</a></span>
                     </div>
                 </div>
             </div>
@@ -915,7 +955,7 @@
     </footer>
 
     <!-- =====================================================================
-         4. MODALS (TRA CỨU · THẺ VĐV · SỬA VĐV · ĐĂNG NHẬP TRỌNG TÀI / BTC)
+         4. MODALS (TRA CỨU · THẺ VĐV · SỬA/CHUYỂN ĐỘI · ĐĂNG NHẬP TRỌNG TÀI / BTC)
     ====================================================================== -->
     <div id="lookup-modal" class="fixed inset-0 z-50 hidden overflow-y-auto" role="dialog" aria-modal="true">
         <div class="flex items-center justify-center min-h-screen px-4 pt-6 pb-20 text-center sm:p-0">
@@ -944,7 +984,7 @@
         </div>
     </div>
 
-    <!-- Modal Chỉnh sửa VĐV: Bỏ Đơn vị/Công ty và Gala; Combobox 8 CLB + Điểm trình + Bảng đội -->
+    <!-- Modal Chỉnh sửa & Chuyển Đội VĐV (Chỉ mở được trong Chế độ BTC) -->
     <div id="edit-athlete-modal" class="fixed inset-0 z-50 hidden overflow-y-auto" role="dialog" aria-modal="true">
         <div class="flex items-center justify-center min-h-screen px-4 pt-6 pb-20 text-center sm:p-0">
             <div onclick="closeEditAthleteModal()" class="fixed inset-0 bg-td-deeper/80 backdrop-blur-sm"></div>
@@ -952,9 +992,9 @@
                 <button type="button" onclick="closeEditAthleteModal()" class="absolute top-5 right-5 p-2 rounded-2xl text-td-textMuted hover:bg-td-body">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
-                <span class="inline-block px-3 py-1 rounded-full bg-td-primary/10 text-td-dark text-xs font-extrabold uppercase mb-1">CẬP NHẬT HỒ SƠ VĐV</span>
-                <h3 class="font-display font-extrabold text-2xl text-td-dark mb-1">Chỉnh Sửa Thông Tin VĐV</h3>
-                <p class="text-xs text-td-textMuted mb-5">Cập nhật họ tên, Câu Lạc Bộ, điểm trình, đội thi đấu, số điện thoại hoặc ảnh chân dung.</p>
+                <span class="inline-block px-3 py-1 rounded-full bg-td-primary/10 text-td-dark text-xs font-extrabold uppercase mb-1">QUẢN TRỊ BTC · DUYỆT & CHUYỂN ĐỘI</span>
+                <h3 class="font-display font-extrabold text-2xl text-td-dark mb-1">Chỉnh Sửa & Phân Đội VĐV</h3>
+                <p class="text-xs text-td-textMuted mb-5">Cập nhật trạng thái duyệt, điểm trình, Câu Lạc Bộ hoặc chuyển VĐV về đội thi đấu.</p>
 
                 <form onsubmit="handleEditAthleteSubmit(event)" class="space-y-4">
                     <input type="hidden" id="edit-ath-id">
@@ -965,8 +1005,11 @@
                             <input type="text" id="edit-ath-name" required minlength="2" maxlength="80" class="w-full px-3.5 py-2.5 rounded-2xl border border-td-border focus:border-td-primary outline-none text-sm">
                         </div>
                         <div>
-                            <label class="block text-xs font-bold text-td-textMain uppercase mb-1">Mã thẻ VĐV *</label>
-                            <input type="text" id="edit-ath-code" required maxlength="20" class="w-full px-3.5 py-2.5 rounded-2xl border border-td-border font-mono font-bold text-td-primary focus:border-td-primary outline-none text-sm">
+                            <label class="block text-xs font-bold text-td-textMain uppercase mb-1">Trạng thái duyệt BTC *</label>
+                            <select id="edit-ath-approved" class="w-full px-3.5 py-2.5 rounded-2xl border border-td-border focus:border-td-primary outline-none text-sm font-bold text-td-dark bg-white">
+                                <option value="approved">✅ Đã duyệt hợp lệ</option>
+                                <option value="pending">⏳ Chờ BTC duyệt</option>
+                            </select>
                         </div>
                     </div>
 
@@ -985,8 +1028,8 @@
                             </select>
                         </div>
                         <div>
-                            <label class="block text-xs font-bold text-td-textMain uppercase mb-1">Bảng đội thi đấu *</label>
-                            <select id="edit-ath-team" required class="w-full px-3.5 py-2.5 rounded-2xl border border-td-border focus:border-td-primary outline-none text-sm font-semibold text-td-dark bg-white"></select>
+                            <label class="block text-xs font-bold text-td-textMain uppercase mb-1">Chuyển về Đội thi đấu</label>
+                            <select id="edit-ath-team" class="w-full px-3.5 py-2.5 rounded-2xl border border-td-border focus:border-td-primary outline-none text-sm font-semibold text-td-dark bg-white"></select>
                         </div>
                     </div>
 
@@ -1008,22 +1051,21 @@
                         </div>
                     </div>
 
-                    <div class="p-4 rounded-2xl bg-td-body border border-td-border space-y-2.5">
-                        <div class="flex items-center justify-between">
-                            <label class="text-xs font-bold text-td-dark uppercase">Ảnh chân dung thẻ VĐV</label>
-                            <button type="button" id="edit-avatar-clear" onclick="clearAvatarUpload('edit')" class="hidden text-xs text-rose-600 hover:underline font-bold">Xóa ảnh hiện tại</button>
+                    <div class="grid sm:grid-cols-2 gap-4 items-center p-4 rounded-2xl bg-td-body border border-td-border">
+                        <div>
+                            <label class="block text-xs font-bold text-td-textMain uppercase mb-1">Mã thẻ VĐV *</label>
+                            <input type="text" id="edit-ath-code" required maxlength="20" class="w-full px-3.5 py-2 rounded-xl border border-td-border font-mono font-bold text-td-primary focus:border-td-primary outline-none text-sm bg-white">
                         </div>
-                        <div class="flex items-center gap-4">
-                            <div class="w-20 h-20 rounded-2xl bg-white border border-td-border overflow-hidden shrink-0 flex items-center justify-center">
+                        <div class="flex items-center gap-3">
+                            <div class="w-16 h-16 rounded-2xl bg-white border border-td-border overflow-hidden shrink-0 flex items-center justify-center">
                                 <img id="edit-avatar-preview" src="" alt="Preview" class="hidden w-full h-full object-cover">
                                 <div id="edit-avatar-placeholder" class="text-center text-slate-400 p-1">
-                                    <i data-lucide="user" class="w-6 h-6 mx-auto text-td-primary"></i>
-                                    <span class="text-[10px] block">Mặc định</span>
+                                    <i data-lucide="user" class="w-5 h-5 mx-auto text-td-primary"></i>
                                 </div>
                             </div>
-                            <div class="flex-1 space-y-1.5">
-                                <input type="file" id="edit-avatar-file" accept="image/png,image/jpeg,image/webp" onchange="handleAvatarUpload(event, 'edit')" class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-td-primary/10 file:text-td-dark cursor-pointer">
-                                <p class="text-[11px] text-td-textMuted">Chọn ảnh mới để thay thế (tự động nén vuông 240×240px).</p>
+                            <div class="flex-1 space-y-1">
+                                <input type="file" id="edit-avatar-file" accept="image/png,image/jpeg,image/webp" onchange="handleAvatarUpload(event, 'edit')" class="block w-full text-[11px] text-slate-600 file:mr-2 file:py-1.5 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-td-primary/10 file:text-td-dark cursor-pointer">
+                                <button type="button" id="edit-avatar-clear" onclick="clearAvatarUpload('edit')" class="hidden text-[11px] text-rose-600 hover:underline font-bold">Xóa ảnh</button>
                             </div>
                         </div>
                     </div>
@@ -1060,7 +1102,7 @@
                 <input type="hidden" id="role-auth-target" value="REFEREE">
 
                 <p id="role-auth-hint" class="text-[11px] text-td-textMuted bg-td-body p-2.5 rounded-xl border border-td-border">
-                    Mật khẩu <strong>Trọng tài</strong> (gợi ý: <code>tt2027</code>) để ghi điểm trận đấu.
+                    Mật khẩu <strong>Trọng tài</strong> để điều hành bảng điểm trên sân.
                 </p>
 
                 <input type="password" id="role-auth-password" required placeholder="Nhập mật khẩu..." class="w-full px-4 py-2.5 rounded-2xl border border-td-border focus:border-td-primary outline-none text-sm">
@@ -1091,8 +1133,12 @@
     <script>
         if (typeof lucide !== 'undefined') lucide.createIcons();
 
-        // ==================== BIỂU TRƯNG TRÒN NỀN TRẮNG · TAM ĐIỆP PICKLEBALL CLUB (EST. 2026) ====================
-        function getTamDiepWhiteLogoSvg(uid) {
+        // ==================== KHAI BÁO SRC LOGO & BACKDROP (CHỦ ĐỘNG CẬP NHẬT TẠI ĐÂY) ====================
+        const LOGO_SRC = 'td_hub.png';
+        const BACKDROP_SRC = 'image_eede7e.jpg';
+
+        // ==================== BIỂU TRƯNG TRÒN · TAM ĐIỆP PICKLEBALL CLUB (EST. 2026) ====================
+        function getTamDiepEmblemSvg(uid) {
             return `
                 <svg viewBox="0 0 360 360" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Logo Tam Điệp Pickleball Club Est. 2026">
                     <defs>
@@ -1109,38 +1155,20 @@
                         <path id="tdTopArc_${uid}" d="M 52,182 A 128,128 0 1,1 308,182" fill="none"/>
                         <path id="tdBotArc_${uid}" d="M 46,192 A 135,135 0 0,0 314,192" fill="none"/>
                     </defs>
-
-                    <!-- Nền trắng tinh khiết + Viền kép vàng cam & xanh navy đậm -->
-                    <circle cx="180" cy="180" r="176" fill="#FFFFFF" stroke="#F5A614" stroke-width="5"/>
-                    <circle cx="180" cy="180" r="167" fill="#FFFFFF" stroke="#083B4A" stroke-width="4.5"/>
-
-                    <!-- Nửa vòng cung dưới màu xanh ngọc đậm -->
-                    <path d="M 32,168 A 148,148 0 0,0 328,168 L 288,176 A 108,108 0 0,1 72,176 Z" fill="#007A7E"/>
-                    <path d="M 44,174 A 136,136 0 0,0 316,174" fill="none" stroke="#084B52" stroke-width="6"/>
-
-                    <!-- Dải cung vàng phía trên -->
-                    <path d="M 32,168 A 148,148 0 0,1 328,168 L 288,176 A 108,108 0 0,0 72,176 Z" fill="url(#tdGoldBand_${uid})" stroke="#083B4A" stroke-width="2.5"/>
-
-                    <!-- Vòng tròn trắng trung tâm viền xanh đậm -->
-                    <circle cx="180" cy="180" r="108" fill="#FFFFFF" stroke="#083B4A" stroke-width="5"/>
-                    <!-- Phần nền xanh ngọc nửa dưới trong vòng tròn trung tâm -->
-                    <path d="M 74,194 A 106,106 0 0,0 286,194 Z" fill="#0A7C80"/>
-
-                    <!-- Chữ TAM ĐIỆP cong phía trên -->
-                    <text font-family="Plus Jakarta Sans, Be Vietnam Pro, sans-serif" font-weight="800" font-size="35" letter-spacing="3.5" fill="#083B4A">
+                    <circle cx="180" cy="180" r="178" fill="#083B4A"/>
+                    <path d="M 16,168 A 164,164 0 0,0 344,168 L 292,176 A 112,112 0 0,1 68,176 Z" fill="#007A7E"/>
+                    <path d="M 32,174 A 148,148 0 0,0 328,174" fill="none" stroke="#084B52" stroke-width="6"/>
+                    <path d="M 16,168 A 164,164 0 0,1 344,168 L 292,176 A 112,112 0 0,0 68,176 Z" fill="url(#tdGoldBand_${uid})" stroke="#083B4A" stroke-width="2.5"/>
+                    <circle cx="180" cy="180" r="112" fill="#FFFFFF" stroke="#083B4A" stroke-width="5"/>
+                    <path d="M 70,194 A 110,110 0 0,0 290,194 Z" fill="#0A7C80"/>
+                    <text font-family="Plus Jakarta Sans, Be Vietnam Pro, sans-serif" font-weight="800" font-size="36" letter-spacing="3.5" fill="#083B4A">
                         <textPath href="#tdTopArc_${uid}" startOffset="50%" text-anchor="middle">TAM ĐIỆP</textPath>
                     </text>
-
-                    <!-- Hai ngôi sao vàng hai bên -->
-                    <polygon points="54,214 57,221 65,221 59,226 61,233 54,229 47,233 49,226 43,221 51,221" fill="#FDE047"/>
-                    <polygon points="306,214 309,221 317,221 311,226 313,233 306,229 299,233 301,226 295,221 303,221" fill="#FDE047"/>
-
-                    <!-- Chữ PICKLEBALL CLUB cong phía dưới -->
-                    <text font-family="Plus Jakarta Sans, sans-serif" font-weight="800" font-size="22.5" letter-spacing="2" fill="#FDE047">
+                    <polygon points="48,214 51,221 59,221 53,226 55,233 48,229 41,233 43,226 37,221 45,221" fill="#FDE047"/>
+                    <polygon points="312,214 315,221 323,221 317,226 319,233 312,229 305,233 307,226 301,221 309,221" fill="#FDE047"/>
+                    <text font-family="Plus Jakarta Sans, sans-serif" font-weight="800" font-size="23" letter-spacing="2" fill="#FDE047">
                         <textPath href="#tdBotArc_${uid}" startOffset="50%" text-anchor="middle">PICKLEBALL CLUB</textPath>
                     </text>
-
-                    <!-- Dãy núi đá vôi Tam Điệp ở giữa -->
                     <g stroke="#083B4A" stroke-width="2.2" stroke-linejoin="round">
                         <polygon points="104,154 142,106 174,145" fill="#0E7B7F"/>
                         <polygon points="142,106 155,123 144,133 133,122" fill="#F7B818"/>
@@ -1149,8 +1177,6 @@
                         <polygon points="196,154 228,110 258,154" fill="#0A676B"/>
                         <polygon points="228,110 241,128 227,137 217,126" fill="#F7B818"/>
                     </g>
-
-                    <!-- Vợt Pickleball trái (viền trắng nổi bật) -->
                     <g transform="translate(180,190) rotate(-42)">
                         <rect x="-13" y="40" width="26" height="62" rx="8" fill="#FFFFFF"/>
                         <rect x="-10" y="42" width="20" height="58" rx="6" fill="#0B434E" stroke="#083B4A" stroke-width="2.2"/>
@@ -1162,8 +1188,6 @@
                         <rect x="-41" y="-61" width="82" height="100" rx="21" fill="none" stroke="#FFFFFF" stroke-width="2"/>
                         <path d="M -39,-5 L 39,-25 L 39,23 Q 39,38 22,38 L -22,38 Q -39,38 -39,23 Z" fill="#083F4B"/>
                     </g>
-
-                    <!-- Vợt Pickleball phải (viền trắng nổi bật) -->
                     <g transform="translate(180,190) rotate(42)">
                         <rect x="-13" y="40" width="26" height="62" rx="8" fill="#FFFFFF"/>
                         <rect x="-10" y="42" width="20" height="58" rx="6" fill="#0B434E" stroke="#083B4A" stroke-width="2.2"/>
@@ -1176,12 +1200,8 @@
                         <path d="M -39,-25 L 39,-5 L 39,23 Q 39,38 22,38 L -22,38 Q -39,38 -39,23 Z" fill="#083F4B"/>
                         <path d="M -39,14 L 39,14 L 39,23 Q 39,38 22,38 L -22,38 Q -39,38 -39,23 Z" fill="#F7B818"/>
                     </g>
-
-                    <!-- Vệt chuyển động xoáy của bóng -->
                     <path d="M 114,174 Q 110,215 148,236" fill="none" stroke="#B7E22E" stroke-width="3.8" stroke-linecap="round"/>
                     <path d="M 104,185 Q 103,224 140,244" fill="none" stroke="#D9F558" stroke-width="2.4" stroke-linecap="round"/>
-
-                    <!-- Quả bóng Pickleball vàng chanh viền trắng -->
                     <g>
                         <circle cx="180" cy="180" r="46" fill="#FFFFFF"/>
                         <circle cx="180" cy="180" r="42" fill="url(#tdLimeBall_${uid})" stroke="#083B4A" stroke-width="3.2"/>
@@ -1197,8 +1217,6 @@
                         <circle cx="198" cy="198" r="3.8" fill="#083B4A"/>
                         <circle cx="180" cy="211" r="3.4" fill="#083B4A"/>
                     </g>
-
-                    <!-- Ruy-băng EST. 2026 -->
                     <g>
                         <polygon points="122,253 140,249 140,271 120,267 128,260" fill="#E5980B" stroke="#083B4A" stroke-width="2"/>
                         <polygon points="238,253 220,249 220,271 240,267 232,260" fill="#E5980B" stroke="#083B4A" stroke-width="2"/>
@@ -1209,8 +1227,47 @@
             `;
         }
 
+        function getBackdropSvgFallback() {
+            return `
+                <svg viewBox="0 0 1280 720" class="w-full h-full object-cover block" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Backdrop MLP Tam Điệp Tour 2026">
+                    <defs>
+                        <radialGradient id="bdBg" cx="30%" cy="25%" r="85%">
+                            <stop offset="0%" stop-color="#008C91"/>
+                            <stop offset="52%" stop-color="#005559"/>
+                            <stop offset="100%" stop-color="#003134"/>
+                        </radialGradient>
+                        <linearGradient id="bdGoldText" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#FFF5C0"/>
+                            <stop offset="48%" stop-color="#F6BE42"/>
+                            <stop offset="100%" stop-color="#D98A1C"/>
+                        </linearGradient>
+                        <linearGradient id="bdSwoosh" x1="0" y1="0" x2="1" y2="0">
+                            <stop offset="0%" stop-color="#00A8AD"/>
+                            <stop offset="65%" stop-color="#E6B23C"/>
+                            <stop offset="100%" stop-color="#FCE48A"/>
+                        </linearGradient>
+                    </defs>
+                    <rect width="1280" height="720" fill="url(#bdBg)"/>
+                    <polygon points="0,0 240,0 410,270 160,120" fill="#00B4BA" opacity="0.22"/>
+                    <polygon points="1280,0 1040,0 870,270 1120,120" fill="#00B4BA" opacity="0.22"/>
+                    <polygon points="560,410 730,210 850,340 940,255 1110,410" fill="#003B3E" opacity="0.55"/>
+                    <polygon points="690,410 890,190 1030,330 1130,260 1280,410" fill="#00494D" opacity="0.5"/>
+                    <path d="M 60,470 C 260,640 820,660 1280,390 L 1280,435 C 830,700 260,670 60,470 Z" fill="url(#bdSwoosh)"/>
+                    <path d="M 180,530 C 440,670 900,660 1280,470 L 1280,505 C 900,695 440,695 180,530 Z" fill="#00959A" opacity="0.7"/>
+                    <g transform="translate(82, 136)">
+                        <svg width="420" height="420" viewBox="0 0 360 360">
+                            ${getTamDiepEmblemSvg('bd_emblem').replace(/<svg[^>]*>|<\/svg>/g, '')}
+                        </svg>
+                    </g>
+                    <text x="865" y="315" text-anchor="middle" font-family="Plus Jakarta Sans, Be Vietnam Pro, sans-serif" font-weight="800" font-size="82" letter-spacing="2" fill="url(#bdGoldText)">MLP TAM ĐIỆP</text>
+                    <text x="865" y="418" text-anchor="middle" font-family="Plus Jakarta Sans, Be Vietnam Pro, sans-serif" font-weight="800" font-size="88" letter-spacing="3" fill="url(#bdGoldText)">TOUR 2026</text>
+                    <text x="865" y="492" text-anchor="middle" font-family="Plus Jakarta Sans, Be Vietnam Pro, sans-serif" font-weight="800" font-size="40" letter-spacing="2.5" fill="#FDF2C2">PICKLEBALL ĐỒNG ĐỘI</text>
+                </svg>
+            `;
+        }
+
         function getTamDiepSvgDataUri() {
-            const rawSvg = getTamDiepWhiteLogoSvg('fav').trim();
+            const rawSvg = getTamDiepEmblemSvg('fav').trim();
             return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(rawSvg);
         }
 
@@ -1219,24 +1276,34 @@
             document.querySelectorAll('[data-club-logo]').forEach((el, idx) => {
                 const tag = el.getAttribute('data-club-logo') || idx;
                 el.innerHTML = `
-                    <img src="Gemini_Generated_Image_g2jrh9g2jrh9g2jr.png" alt="Tam Điệp Pickleball Club Est. 2026" class="w-full h-full object-contain rounded-full" onerror="this.onerror=null; this.style.display='none'; this.nextElementSibling.style.display='block';">
-                    <div style="display:none;" class="w-full h-full">${getTamDiepWhiteLogoSvg('logo_' + tag)}</div>
+                    <img src="${escapeHTML(LOGO_SRC)}" alt="Tam Điệp Pickleball Club Est. 2026" class="logo-3d-img" onerror="this.onerror=null; this.style.display='none'; this.nextElementSibling.style.display='block';">
+                    <div style="display:none;" class="w-full h-full">${getTamDiepEmblemSvg('logo_' + tag)}</div>
                 `;
             });
 
-            // Cập nhật Favicon với fallback data URI nếu tệp ảnh ngoài chưa có trong cùng thư mục
+            // Nạp Ảnh 3 Backdrop ở trang chủ
+            const heroFrame = document.getElementById('hero-backdrop-frame');
+            if (heroFrame) {
+                heroFrame.innerHTML = `
+                    <img src="${escapeHTML(BACKDROP_SRC)}" alt="Backdrop MLP Tam Điệp Tour 2026" class="w-full h-full object-cover block" onerror="this.onerror=null; this.style.display='none'; this.nextElementSibling.style.display='block';">
+                    <div style="display:none;" class="w-full h-full">${getBackdropSvgFallback()}</div>
+                `;
+            }
+
+            // Cập nhật Favicon
             const favLink = document.getElementById('app-favicon');
             if (favLink) {
+                favLink.href = LOGO_SRC;
                 const probe = new Image();
                 probe.onerror = () => {
                     favLink.href = fallbackDataUri;
                 };
-                probe.src = 'Gemini_Generated_Image_g2jrh9g2jrh9g2jr.png';
+                probe.src = LOGO_SRC;
             }
         }
 
-        // ==================== CẤU HÌNH DỮ LIỆU MLP Tam Điệp Tour 2026 ====================
-        const STORAGE_KEY = 'mlp_tam_diep_state_v3';
+        // ==================== CẤU HÌNH DỮ LIỆU MLP TAM ĐIỆP TOUR 2026 ====================
+        const STORAGE_KEY = 'mlp_tam_diep_state_v5';
 
         const ROLE_PASSWORDS = {
             REFEREE: 'tt2027',
@@ -1278,15 +1345,16 @@
         ];
 
         function generateRoundRobinMatches(teamIds) {
+            if (!Array.isArray(teamIds) || teamIds.length < 2) return [];
             if (teamIds.length === 4) {
                 const [t1, t2, t3, t4] = teamIds;
                 const schedule4 = [
-                    { id: 'M1', round: 'Lượt 1 · Sân 1 (08:00–09:00)', teamA: t1, teamB: t2 },
-                    { id: 'M2', round: 'Lượt 1 · Sân 2 (08:00–09:00)', teamA: t3, teamB: t4 },
-                    { id: 'M3', round: 'Lượt 2 · Sân 1 (09:05–10:05)', teamA: t1, teamB: t3 },
-                    { id: 'M4', round: 'Lượt 2 · Sân 2 (09:05–10:05)', teamA: t2, teamB: t4 },
-                    { id: 'M5', round: 'Lượt 3 · Sân 1 (10:15–11:15)', teamA: t1, teamB: t4 },
-                    { id: 'M6', round: 'Lượt 3 · Sân 2 (10:15–11:15)', teamA: t2, teamB: t3 }
+                    { id: 'M1', round: 'Lượt 1 · Sân 1', teamA: t1, teamB: t2 },
+                    { id: 'M2', round: 'Lượt 1 · Sân 2', teamA: t3, teamB: t4 },
+                    { id: 'M3', round: 'Lượt 2 · Sân 1', teamA: t1, teamB: t3 },
+                    { id: 'M4', round: 'Lượt 2 · Sân 2', teamA: t2, teamB: t4 },
+                    { id: 'M5', round: 'Lượt 3 · Sân 1', teamA: t1, teamB: t4 },
+                    { id: 'M6', round: 'Lượt 3 · Sân 2', teamA: t2, teamB: t3 }
                 ];
                 return schedule4.map(item => ({
                     ...item,
@@ -1298,16 +1366,13 @@
 
             const matches = [];
             let matchIndex = 1;
-            const slots = ['08:00–09:00', '09:05–10:05', '10:15–11:15', '11:20–12:00'];
-
             for (let i = 0; i < teamIds.length; i++) {
                 for (let j = i + 1; j < teamIds.length; j++) {
                     const courtNum = ((matchIndex - 1) % 2) + 1;
                     const slotIdx = Math.floor((matchIndex - 1) / 2);
-                    const timeSlot = slots[slotIdx % slots.length];
                     matches.push({
                         id: `M${matchIndex}`,
-                        round: `Lượt ${slotIdx + 1} · Sân ${courtNum} (${timeSlot})`,
+                        round: `Lượt ${slotIdx + 1} · Sân ${courtNum}`,
                         teamA: teamIds[i],
                         teamB: teamIds[j],
                         scoreA: 0,
@@ -1320,55 +1385,17 @@
             return matches;
         }
 
-        function buildInitialState(teamCount = 4, playersPerTeam = 6, waveInterval = 5, targetScore = 45) {
-            const safeCount = Math.max(2, Math.min(8, Number(teamCount) || 4));
-            const safePlayers = Math.max(4, Math.min(12, Number(playersPerTeam) || 6));
-            const safeWave = Math.max(1, Math.min(30, Number(waveInterval) || 5));
-            const safeTarget = Math.max(11, Math.min(150, Number(targetScore) || 45));
-
-            const teams = {};
-            const athletes = [];
-            let nameIdx = 0;
-
-            for (let t = 0; t < safeCount; t++) {
-                const preset = TEAM_PRESETS[t] || {
-                    id: `TEAM_${t + 1}`,
-                    name: `Đội ${t + 1} · Tam Điệp`,
-                    badge: `ĐỘI THI ĐẤU 0${t + 1}`
-                };
-                teams[preset.id] = { ...preset };
-
-                for (let p = 1; p <= safePlayers; p++) {
-                    const sample = SAMPLE_PLAYERS[nameIdx % SAMPLE_PLAYERS.length];
-                    nameIdx++;
-                    athletes.push({
-                        id: `ath_${t + 1}_${p}_${nameIdx}`,
-                        code: `TĐP-${(t + 1) * 1000 + p}`,
-                        teamId: preset.id,
-                        club: sample[2],
-                        pendingApproval: false,
-                        order: p,
-                        name: sample[0],
-                        gender: sample[1],
-                        rating: Number(sample[3]) || 3.00,
-                        phone: `091${t + 1}000${String(nameIdx).padStart(3, '0')}`,
-                        avatar: ''
-                    });
-                }
-            }
-
+        function buildEmptyInitialState() {
             return {
                 rosterLocked: false,
-                playersPerTeam: safePlayers,
-                waveInterval: safeWave,
-                targetScore: safeTarget,
-                teams,
-                athletes,
-                matches: generateRoundRobinMatches(Object.keys(teams))
+                teamsArranged: false,
+                waveInterval: 5,
+                targetScore: 45,
+                teams: {},
+                athletes: [],
+                matches: []
             };
         }
-
-        const DEFAULT_STATE = buildInitialState(4, 6, 5, 45);
 
         let appState = loadState();
         let currentRole = 'GUEST';
@@ -1390,7 +1417,7 @@
         }
 
         function getTeamRatingStats(teamId) {
-            const members = appState.athletes.filter(a => a.teamId === teamId);
+            const members = appState.athletes.filter(a => a.teamId === teamId && !a.pendingApproval);
             const total = members.reduce((sum, m) => sum + (parseFloat(m.rating) || 0), 0);
             const avg = members.length > 0 ? total / members.length : 0;
             return {
@@ -1405,22 +1432,26 @@
                 const raw = localStorage.getItem(STORAGE_KEY);
                 if (raw) {
                     const parsed = JSON.parse(raw);
-                    if (parsed && parsed.teams && parsed.athletes && parsed.matches && Object.keys(parsed.teams).length >= 2) {
+                    if (parsed && Array.isArray(parsed.athletes)) {
                         parsed.rosterLocked = Boolean(parsed.rosterLocked);
-                        parsed.playersPerTeam = Number(parsed.playersPerTeam) || 6;
+                        parsed.teamsArranged = Boolean(parsed.teamsArranged && parsed.teams && Object.keys(parsed.teams).length >= 2);
+                        parsed.teams = parsed.teams || {};
+                        parsed.matches = Array.isArray(parsed.matches) ? parsed.matches : [];
                         parsed.waveInterval = Math.max(1, Math.min(30, Number(parsed.waveInterval) || 5));
                         parsed.targetScore = Math.max(11, Math.min(150, Number(parsed.targetScore) || 45));
-                        parsed.athletes.forEach(a => {
+                        parsed.athletes.forEach((a, idx) => {
                             if (typeof a.rating !== 'number' || isNaN(a.rating)) {
                                 a.rating = parseFloat(a.rating) || 3.00;
                             }
                             if (!a.club) a.club = CLUB_LIST[0];
+                            if (!a.order) a.order = idx + 1;
+                            a.pendingApproval = Boolean(a.pendingApproval);
                         });
                         return parsed;
                     }
                 }
             } catch (_) {}
-            return JSON.parse(JSON.stringify(DEFAULT_STATE));
+            return buildEmptyInitialState();
         }
 
         function saveState() {
@@ -1431,8 +1462,8 @@
         }
 
         // ==================== LƯU DỮ LIỆU FIREBASE REALTIME DATABASE ====================
-        const FB_CONFIG_KEY = 'mlp_tam_diep_firebase_cfg_v3';
-        const FB_NODE_PATH = 'mlp_tam_diep_cup_v3';
+        const FB_CONFIG_KEY = 'mlp_tam_diep_firebase_cfg_v5';
+        const FB_NODE_PATH = 'mlp_tam_diep_cup_v5';
         let fbEventSource = null;
         let fbPollTimer = null;
         let fbLastPushAt = 0;
@@ -1626,21 +1657,21 @@
 
         function applyRemoteStateSnapshot(remoteData) {
             if (!remoteData || typeof remoteData !== 'object') return false;
-            if (!remoteData.teams || !remoteData.athletes || !remoteData.matches) return false;
+            if (!remoteData.athletes) return false;
 
             const normalizedIncoming = {
                 rosterLocked: Boolean(remoteData.rosterLocked),
-                playersPerTeam: Number(remoteData.playersPerTeam) || 6,
+                teamsArranged: Boolean(remoteData.teamsArranged && remoteData.teams && Object.keys(remoteData.teams).length >= 2),
                 waveInterval: Math.max(1, Math.min(30, Number(remoteData.waveInterval) || 5)),
                 targetScore: Math.max(11, Math.min(150, Number(remoteData.targetScore) || 45)),
-                teams: remoteData.teams,
+                teams: remoteData.teams || {},
                 athletes: Array.isArray(remoteData.athletes) ? remoteData.athletes : Object.values(remoteData.athletes),
-                matches: Array.isArray(remoteData.matches) ? remoteData.matches : Object.values(remoteData.matches)
+                matches: Array.isArray(remoteData.matches) ? remoteData.matches : (remoteData.matches ? Object.values(remoteData.matches) : [])
             };
 
             const currentSerialized = JSON.stringify({
                 rosterLocked: Boolean(appState.rosterLocked),
-                playersPerTeam: Number(appState.playersPerTeam) || 6,
+                teamsArranged: Boolean(appState.teamsArranged),
                 waveInterval: getWaveInterval(),
                 targetScore: getTargetScore(),
                 teams: appState.teams,
@@ -1791,22 +1822,53 @@
             clearTimeout(toastTimer);
             toastTimer = setTimeout(() => {
                 box.classList.add('translate-y-20', 'opacity-0');
-            }, 3000);
+            }, 3200);
         }
 
+        // ==================== PHÂN QUYỀN CHẶT CHẼ ====================
         function canScoreMatches() {
             return currentRole === 'REFEREE' || currentRole === 'BTC';
         }
 
-        function canEditRoster() {
+        function isBtcMode() {
+            return currentRole === 'BTC';
+        }
+
+        function canSubmitRegistration() {
             if (currentRole === 'REFEREE') return false;
             if (currentRole === 'BTC') return true;
             return !appState.rosterLocked;
         }
 
+        // ==================== LINK TRỎ THẲNG ĐẾN TRANG ĐĂNG KÝ ====================
+        function getDirectRegisterUrl() {
+            const base = window.location.href.split('#')[0].split('?')[0];
+            return `${base}#dang-ky`;
+        }
+
+        function copyDirectRegisterLink() {
+            const url = getDirectRegisterUrl();
+            if (navigator.clipboard) navigator.clipboard.writeText(url).catch(() => {});
+            showToast(`🔗 Đã sao chép link trang Đăng ký: ${url}`);
+        }
+
+        function syncPageFromHash() {
+            const hash = (window.location.hash || '').toLowerCase();
+            const params = new URLSearchParams(window.location.search || '');
+            const pageParam = (params.get('page') || '').toLowerCase();
+
+            if (hash === '#dang-ky' || hash === '#register' || pageParam === 'register' || pageParam === 'dang-ky') {
+                switchPageView('register', false);
+            } else if (hash === '#danh-sach-doi' || hash === '#danh-sach' || pageParam === 'teams') {
+                switchPageView('teams', false);
+            } else if (hash === '#dieu-hanh' || pageParam === 'operations') {
+                switchPageView('operations', false);
+            }
+        }
+
         // ==================== CẤU HÌNH ĐIỂM CUỘN SÓNG & ĐIỂM KẾT THÚC (BTC) ====================
         function applyMatchRulesConfig() {
-            if (currentRole !== 'BTC') {
+            if (!isBtcMode()) {
                 showToast('Chỉ chế độ BTC mới được thiết lập điểm cuộn sóng & điểm kết thúc.');
                 openRoleAuthModal('BTC');
                 return;
@@ -1839,42 +1901,254 @@
             showToast(`✅ Đã lưu luật: Cuộn sóng mỗi ${waveVal} điểm · Chạm ${targetVal} điểm kết thúc!`);
         }
 
-        // ==================== TẠO ĐỘNG SỐ ĐỘI & LỊCH THI ĐẤU (CHẾ ĐỘ BTC) ====================
-        function applyDynamicTeamCount() {
-            if (currentRole !== 'BTC') {
-                showToast('Chỉ chế độ BTC mới được tạo động số đội & lịch thi đấu.');
+        // ==================== DUYỆT VĐV, TẠO DỮ LIỆU TEST & XẾP ĐỘI TẠO LỊCH (BTC) ====================
+        function ensureDefaultTeamsExist(teamCount = 4) {
+            const count = Math.max(2, Math.min(8, Number(teamCount) || 4));
+            if (Object.keys(appState.teams).length < count) {
+                for (let t = 0; t < count; t++) {
+                    const preset = TEAM_PRESETS[t] || {
+                        id: `TEAM_${t + 1}`,
+                        name: `Đội ${t + 1} · Tam Điệp`,
+                        badge: `ĐỘI THI ĐẤU 0${t + 1}`
+                    };
+                    if (!appState.teams[preset.id]) {
+                        appState.teams[preset.id] = { ...preset };
+                    }
+                }
+            }
+        }
+
+        function approveAthlete(athId) {
+            if (!isBtcMode()) {
+                showToast('Chỉ chế độ BTC mới được duyệt VĐV.');
                 openRoleAuthModal('BTC');
                 return;
             }
-            const nextCount = parseInt(document.getElementById('btc-team-count-select')?.value || '4', 10);
-            const nextPlayers = parseInt(document.getElementById('btc-players-per-team-select')?.value || '6', 10);
-            const curWave = getWaveInterval();
-            const curTarget = getTargetScore();
+            const ath = appState.athletes.find(a => a.id === athId);
+            if (!ath) return;
+            ath.pendingApproval = false;
+            saveState();
+            syncDynamicSummaries();
+            renderTeamsView();
+            showToast(`✅ Đã duyệt VĐV ${ath.name}! Bấm "Sửa / Chuyển đội" hoặc "Xếp đội & Tạo lịch thi đấu" để phân đội.`);
+        }
 
-            if (!confirm(`Tạo lại cấu trúc ${nextCount} đội (mỗi đội ${nextPlayers} VĐV) và tự động sinh ${nextCount * (nextCount - 1) / 2} trận vòng tròn 1 lượt?`)) {
+        function approveAllPendingAthletes() {
+            if (!isBtcMode()) {
+                showToast('Chỉ chế độ BTC mới được duyệt VĐV.');
+                return;
+            }
+            const pendingList = appState.athletes.filter(a => a.pendingApproval);
+            if (pendingList.length === 0) {
+                showToast('Hiện không có VĐV nào đang chờ duyệt.');
+                return;
+            }
+            pendingList.forEach(a => { a.pendingApproval = false; });
+            saveState();
+            syncDynamicSummaries();
+            renderTeamsView();
+            showToast(`✅ Đã duyệt tất cả ${pendingList.length} VĐV chờ duyệt!`);
+        }
+
+        function quickAssignAthleteToTeam(athId, targetTeamId) {
+            if (!isBtcMode()) {
+                showToast('Chỉ chế độ BTC mới được chuyển đội VĐV.');
+                return;
+            }
+            const ath = appState.athletes.find(a => a.id === athId);
+            if (!ath) return;
+
+            const oldTeamId = ath.teamId;
+            ath.pendingApproval = false;
+            ath.teamId = (targetTeamId && appState.teams[targetTeamId]) ? targetTeamId : '';
+
+            if (oldTeamId && oldTeamId !== ath.teamId) {
+                normalizeTeamOrders(oldTeamId);
+            }
+            if (ath.teamId) {
+                normalizeTeamOrders(ath.teamId);
+                appState.teamsArranged = true;
+            }
+
+            saveState();
+            populateTeamSelects();
+            syncDynamicSummaries();
+            renderTeamsView();
+            renderOperationsView();
+            const tName = ath.teamId ? appState.teams[ath.teamId].name : 'Danh sách chưa phân đội';
+            showToast(`✅ Đã duyệt & chuyển ${ath.name} về ${tName}!`);
+        }
+
+        function loadSampleTestAthletes() {
+            if (!isBtcMode()) {
+                showToast('Chỉ chế độ BTC mới được nạp dữ liệu test.');
+                openRoleAuthModal('BTC');
+                return;
+            }
+            if (appState.athletes.length > 0 && !confirm('Nạp thêm 24 VĐV mẫu (đã duyệt sẵn, đủ 4 Nam + 2 Nữ cho 4 đội) vào danh sách để test?')) {
                 return;
             }
 
-            const prevLocked = Boolean(appState.rosterLocked);
-            appState = buildInitialState(nextCount, nextPlayers, curWave, curTarget);
-            appState.rosterLocked = prevLocked;
+            const baseIdx = appState.athletes.length;
+            SAMPLE_PLAYERS.forEach((sample, idx) => {
+                appState.athletes.push({
+                    id: `ath_test_${Date.now()}_${idx}`,
+                    code: `TĐP-${2001 + baseIdx + idx}`,
+                    teamId: '',
+                    club: sample[2],
+                    pendingApproval: false,
+                    order: baseIdx + idx + 1,
+                    name: sample[0],
+                    gender: sample[1],
+                    rating: Number(sample[3]) || 3.00,
+                    phone: `0918000${String(baseIdx + idx + 1).padStart(3, '0')}`,
+                    avatar: ''
+                });
+            });
+
+            appState.teamsArranged = false;
+            appState.teams = {};
+            appState.matches = [];
+
             saveState();
             populateTeamSelects();
             syncDynamicSummaries();
             syncRoleUI();
-            showToast(`⚡ Đã cập nhật ${nextCount} đội · ${appState.matches.length} trận vòng tròn!`);
+            showToast(`🧪 Đã nạp ${SAMPLE_PLAYERS.length} VĐV mẫu đã duyệt! Hãy bấm "Xếp đội & Tạo lịch thi đấu".`);
+        }
+
+        function clearAllAthletesAndSchedule() {
+            if (!isBtcMode()) {
+                showToast('Chỉ chế độ BTC mới được xóa danh sách.');
+                return;
+            }
+            if (!confirm('Xóa toàn bộ VĐV đã đăng ký, đội hình và lịch thi đấu về trống ban đầu?')) return;
+            const curWave = getWaveInterval();
+            const curTarget = getTargetScore();
+            appState = buildEmptyInitialState();
+            appState.waveInterval = curWave;
+            appState.targetScore = curTarget;
+            saveState();
+            populateTeamSelects();
+            syncDynamicSummaries();
+            syncRoleUI();
+            showToast('🗑️ Đã xóa trắng danh sách VĐV và lịch thi đấu!');
+        }
+
+        function arrangeTeamsAndScheduleFromRegistered() {
+            if (!isBtcMode()) {
+                showToast('Chỉ chế độ BTC mới được xếp đội và tạo lịch thi đấu.');
+                openRoleAuthModal('BTC');
+                return;
+            }
+
+            const approvedAthletes = appState.athletes.filter(a => !a.pendingApproval);
+            const pendingCount = appState.athletes.filter(a => a.pendingApproval).length;
+            const teamCount = Math.max(2, Math.min(8, parseInt(document.getElementById('btc-team-count-select')?.value || '4', 10)));
+            const assignMode = document.getElementById('btc-assign-mode-select')?.value || 'BALANCED';
+
+            if (approvedAthletes.length < teamCount * 2) {
+                const extraMsg = pendingCount > 0 ? ` (Hiện còn ${pendingCount} VĐV chưa được BTC duyệt)` : '';
+                showToast(`⚠️ Cần tối thiểu ${teamCount * 2} VĐV ĐÃ DUYỆT để xếp ${teamCount} đội (hiện có ${approvedAthletes.length} VĐV đã duyệt)${extraMsg}.`);
+                return;
+            }
+
+            if (appState.teamsArranged && !confirm(`Xếp lại ${approvedAthletes.length} VĐV đã duyệt vào ${teamCount} đội và tạo lại lịch thi đấu vòng tròn (${teamCount * (teamCount - 1) / 2} trận)?`)) {
+                return;
+            }
+
+            const newTeams = {};
+            const teamIds = [];
+            for (let t = 0; t < teamCount; t++) {
+                const preset = TEAM_PRESETS[t] || {
+                    id: `TEAM_${t + 1}`,
+                    name: `Đội ${t + 1} · Tam Điệp`,
+                    badge: `ĐỘI THI ĐẤU 0${t + 1}`
+                };
+                newTeams[preset.id] = { ...preset };
+                teamIds.push(preset.id);
+            }
+
+            const buckets = {};
+            teamIds.forEach(tid => { buckets[tid] = []; });
+
+            if (assignMode === 'BY_CLUB') {
+                const sorted = [...approvedAthletes].sort((a, b) => {
+                    const cmpClub = (a.club || '').localeCompare(b.club || '');
+                    if (cmpClub !== 0) return cmpClub;
+                    return (parseFloat(b.rating) || 0) - (parseFloat(a.rating) || 0);
+                });
+                sorted.forEach((ath, idx) => {
+                    const tid = teamIds[idx % teamCount];
+                    buckets[tid].push(ath);
+                });
+            } else {
+                const females = approvedAthletes
+                    .filter(a => a.gender === 'Nữ')
+                    .sort((a, b) => (parseFloat(b.rating) || 0) - (parseFloat(a.rating) || 0));
+                const males = approvedAthletes
+                    .filter(a => a.gender !== 'Nữ')
+                    .sort((a, b) => (parseFloat(b.rating) || 0) - (parseFloat(a.rating) || 0));
+
+                const distributeSnake = (list, startOffset = 0) => {
+                    list.forEach((ath, i) => {
+                        const row = Math.floor(i / teamCount);
+                        const col = i % teamCount;
+                        const teamIdx = (row % 2 === 0)
+                            ? (col + startOffset) % teamCount
+                            : (teamCount - 1 - col + startOffset) % teamCount;
+                        buckets[teamIds[teamIdx]].push(ath);
+                    });
+                };
+
+                distributeSnake(males, 0);
+                distributeSnake(females, 1);
+            }
+
+            teamIds.forEach(tid => {
+                buckets[tid].forEach((ath, idx) => {
+                    ath.teamId = tid;
+                    ath.order = idx + 1;
+                });
+            });
+
+            appState.teams = newTeams;
+            appState.teamsArranged = true;
+            appState.matches = generateRoundRobinMatches(teamIds);
+
+            saveState();
+            populateTeamSelects();
+            syncDynamicSummaries();
+            syncRoleUI();
+            showToast(`⚡ Đã xếp ${approvedAthletes.length} VĐV đã duyệt vào ${teamCount} đội & tạo ${appState.matches.length} trận vòng tròn!`);
         }
 
         function syncDynamicSummaries() {
+            const totalAth = appState.athletes.length;
+            const approvedAth = appState.athletes.filter(a => !a.pendingApproval).length;
+            const pendingAth = totalAth - approvedAth;
             const teamIds = Object.keys(appState.teams);
             const tCount = teamIds.length;
             const mCount = appState.matches.length;
-            const pCount = appState.playersPerTeam || 6;
             const waveStep = getWaveInterval();
             const targetPts = getTargetScore();
 
+            const heroRegPill = document.getElementById('hero-reg-counter-pill');
+            if (heroRegPill) {
+                heroRegPill.textContent = appState.teamsArranged
+                    ? `${approvedAth} VĐV · ${tCount} Đội`
+                    : `${totalAth} VĐV (${pendingAth} chờ duyệt)`;
+            }
+
             const specTeams = document.getElementById('spec-teams-summary');
-            if (specTeams) specTeams.textContent = `${tCount} Đội · ${pCount} VĐV/Đội`;
+            if (specTeams) {
+                specTeams.textContent = appState.teamsArranged ? `${tCount} Đội thi đấu` : 'Chờ BTC duyệt & xếp đội';
+            }
+
+            const specRegSub = document.getElementById('spec-reg-count-sub');
+            if (specRegSub) {
+                specRegSub.textContent = `${approvedAth} đã duyệt · ${pendingAth} chờ duyệt`;
+            }
 
             const specWave = document.getElementById('spec-wave-summary');
             if (specWave) specWave.textContent = `Cuộn sóng ${waveStep} điểm`;
@@ -1883,19 +2157,24 @@
             if (specTarget) specTarget.textContent = `Chạm ${targetPts} điểm`;
 
             const specMatchesSub = document.getElementById('spec-matches-sub');
-            if (specMatchesSub) specMatchesSub.textContent = `${mCount} trận tranh Cúp MLP Tam Điệp`;
+            if (specMatchesSub) {
+                specMatchesSub.textContent = mCount > 0
+                    ? `${mCount} trận tranh Cúp MLP Tam Điệp`
+                    : 'BTC tạo lịch sau khi duyệt VĐV';
+            }
 
             const inviteFmt = document.getElementById('invite-format-summary');
-            if (inviteFmt) inviteFmt.innerHTML = `• <strong class="text-white">Thể thức:</strong> ${tCount} Đội đánh vòng tròn 1 lượt (${mCount} trận) · MLP Cuộn sóng ${waveStep} điểm chạm ${targetPts} điểm.`;
-
-            const ruleTeamSize = document.getElementById('rule-team-size-text');
-            if (ruleTeamSize) ruleTeamSize.textContent = `${pCount} thành viên`;
+            if (inviteFmt) {
+                inviteFmt.innerHTML = mCount > 0
+                    ? `• <strong class="text-white">Thể thức:</strong> ${tCount} Đội đánh vòng tròn 1 lượt (${mCount} trận) · MLP Cuộn sóng ${waveStep} điểm chạm ${targetPts} điểm.`
+                    : `• <strong class="text-white">Thể thức:</strong> Thi đấu vòng tròn 1 lượt · MLP Cuộn sóng ${waveStep} điểm chạm ${targetPts} điểm.`;
+            }
 
             const ruleWaveTitle = document.getElementById('rule-wave-title');
             if (ruleWaveTitle) ruleWaveTitle.textContent = `2. Quy tắc Cuộn Sóng mỗi ${waveStep} điểm`;
 
             const ruleWaveDesc = document.getElementById('rule-wave-desc');
-            if (ruleWaveDesc) ruleWaveDesc.innerHTML = `Cứ mỗi khi <strong>tổng điểm hai đội đạt bội số của ${waveStep}</strong>, hai đội đổi cặp VĐV theo vòng tròn số thứ tự: <strong>#1 & #2 → #2 & #3 → ... → #${pCount} & #1</strong>.`;
+            if (ruleWaveDesc) ruleWaveDesc.innerHTML = `Cứ mỗi khi <strong>tổng điểm hai đội đạt bội số của ${waveStep}</strong>, hai đội đổi cặp VĐV theo vòng tròn số thứ tự: <strong>#1 & #2 → #2 & #3 → ...</strong>`;
 
             const ruleTargetTitle = document.getElementById('rule-target-title');
             if (ruleTargetTitle) ruleTargetTitle.textContent = `3. Chạm ${targetPts} điểm & Vòng tròn 1 lượt`;
@@ -1906,44 +2185,39 @@
             const opsSub = document.getElementById('ops-rule-subtitle');
             if (opsSub) opsSub.innerHTML = `Luật hiện hành: Đổi cặp cuộn sóng mỗi <strong>${waveStep} điểm</strong> · Chạm <strong>${targetPts} điểm</strong> kết thúc trận.`;
 
-            const roundBadge = document.getElementById('home-schedule-round-badge');
-            if (roundBadge) roundBadge.textContent = `Vòng tròn 1 lượt · ${mCount} trận`;
-
             const morningList = document.getElementById('home-morning-schedule-list');
             if (morningList) {
-                const matchItemsHtml = appState.matches.map(m => {
-                    const nameA = appState.teams[m.teamA]?.name || m.teamA;
-                    const nameB = appState.teams[m.teamB]?.name || m.teamB;
-                    return `<li class="flex gap-2.5 text-xs text-slate-600 pl-2 border-l-2 border-td-primary/40">
-                        <span class="font-mono font-bold text-td-dark shrink-0">${escapeHTML(m.id)}:</span>
-                        <span><strong>${escapeHTML(nameA)}</strong> vs <strong>${escapeHTML(nameB)}</strong> (${escapeHTML(m.round)})</span>
-                    </li>`;
-                }).join('');
+                const matchItemsHtml = mCount > 0
+                    ? appState.matches.map(m => {
+                        const nameA = appState.teams[m.teamA]?.name || m.teamA;
+                        const nameB = appState.teams[m.teamB]?.name || m.teamB;
+                        return `<li class="flex gap-2.5 text-xs text-slate-600 pl-2 border-l-2 border-td-primary/40">
+                            <span class="font-mono font-bold text-td-dark shrink-0">${escapeHTML(m.id)}:</span>
+                            <span><strong>${escapeHTML(nameA)}</strong> vs <strong>${escapeHTML(nameB)}</strong> (${escapeHTML(m.round)})</span>
+                        </li>`;
+                    }).join('')
+                    : `<li class="text-xs text-slate-500 italic pl-2 border-l-2 border-amber-300">Danh sách cặp đấu vòng tròn sẽ hiển thị tự động ngay sau khi Ban Tổ Chức duyệt VĐV, xếp đội & tạo lịch thi đấu.</li>`;
 
                 morningList.innerHTML = `
-                    <li class="flex gap-3"><strong class="w-28 shrink-0 font-mono text-td-dark">07:00 – 07:30</strong><span>Đón tiếp Đại biểu, các Câu lạc bộ & VĐV; Check-in thẻ VĐV, kiểm tra điểm trình & khởi động.</span></li>
-                    <li class="flex gap-3"><strong class="w-28 shrink-0 font-mono text-td-dark">07:30 – 08:00</strong><span>Lễ Khai mạc <strong>MLP Tam Điệp Tour 2026</strong>, chụp ảnh lưu niệm & phổ biến luật MLP cuộn sóng ${waveStep} điểm chạm ${targetPts}.</span></li>
+                    <li class="flex gap-3"><strong class="w-28 shrink-0 font-mono text-td-dark">Giai đoạn 1</strong><span>Mở cổng đăng ký VĐV theo Câu lạc bộ & cập nhật Điểm trình.</span></li>
+                    <li class="flex gap-3"><strong class="w-28 shrink-0 font-mono text-td-dark">Giai đoạn 2</strong><span>Ban Tổ Chức duyệt hồ sơ VĐV, phân về các đội thi đấu & công bố lịch vòng tròn.</span></li>
                     <li class="space-y-2">
-                        <div class="flex gap-3"><strong class="w-28 shrink-0 font-mono text-td-dark">08:00 – 11:45</strong><span><strong>Thi đấu vòng tròn 1 lượt (${mCount} trận · ${tCount} đội):</strong></span></div>
+                        <div class="flex gap-3"><strong class="w-28 shrink-0 font-mono text-td-dark">Giai đoạn 3</strong><span><strong>Thi đấu vòng tròn 1 lượt (${mCount > 0 ? `${mCount} trận · ${tCount} đội` : 'Chờ xếp đội'}):</strong></span></div>
                         <ul class="sm:pl-28 space-y-1.5">${matchItemsHtml}</ul>
                     </li>
                 `;
             }
 
             const teamsTitle = document.getElementById('teams-heading-title');
-            if (teamsTitle) teamsTitle.textContent = `Danh Sách Các Đội Tham Dự`;
-
-            const teamsDesc = document.getElementById('teams-heading-desc');
-            if (teamsDesc) teamsDesc.innerHTML = `Hiện có <strong>${tCount} đội</strong>, mỗi đội chuẩn <strong>${pCount} VĐV</strong> kèm <strong>CLB & Điểm trình</strong> theo thứ tự xoay vòng MLP <code>#1 → #${pCount}</code>.`;
-
-            const standingsHead = document.getElementById('standings-title-heading');
-            if (standingsHead) {
-                standingsHead.innerHTML = `<i data-lucide="award" class="w-5 h-5 text-[#FDE047] shrink-0"></i><span>Bảng Xếp Hạng</span>`;
+            if (teamsTitle) {
+                teamsTitle.textContent = appState.teamsArranged
+                    ? `Danh Sách ${tCount} Đội Thi Đấu (${approvedAth} VĐV)`
+                    : `Danh Sách VĐV Đăng Ký (${totalAth} VĐV)`;
             }
 
-            const matchesTitle = document.getElementById('matches-section-title');
-            if (matchesTitle) {
-                matchesTitle.innerHTML = `<i data-lucide="activity" class="w-5 h-5 text-td-primary"></i><span>Lượt Trận</span>`;
+            const teamsDesc = document.getElementById('teams-heading-desc');
+            if (teamsDesc) {
+                teamsDesc.innerHTML = `Hiện có <strong>${approvedAth} VĐV đã duyệt</strong> và <strong>${pendingAth} VĐV chờ BTC duyệt</strong>. Khi VĐV đăng ký sẽ vào danh sách chờ duyệt; <strong>BTC</strong> duyệt và chuyển về từng đội sau.`;
             }
 
             const waveInp = document.getElementById('btc-wave-interval-input');
@@ -1953,34 +2227,30 @@
             if (targetInp) targetInp.value = String(targetPts);
 
             const countSel = document.getElementById('btc-team-count-select');
-            if (countSel && Array.from(countSel.options).some(o => Number(o.value) === tCount)) {
+            if (countSel && tCount >= 2 && Array.from(countSel.options).some(o => Number(o.value) === tCount)) {
                 countSel.value = String(tCount);
-            }
-            const pSel = document.getElementById('btc-players-per-team-select');
-            if (pSel && Array.from(pSel.options).some(o => Number(o.value) === pCount)) {
-                pSel.value = String(pCount);
             }
         }
 
         // ==================== CHỐT DANH SÁCH (CHẾ ĐỘ BTC) ====================
         function toggleRosterLock() {
-            if (currentRole !== 'BTC') {
+            if (!isBtcMode()) {
                 showToast('Chỉ chế độ BTC mới có quyền Chốt / Mở khóa danh sách.');
                 openRoleAuthModal('BTC');
                 return;
             }
             const nextLocked = !appState.rosterLocked;
             const confirmMsg = nextLocked
-                ? 'Xác nhận CHỐT DANH SÁCH VĐV? Sau khi chốt, chế độ Khách / Khán giả sẽ không thể đăng ký thêm, sửa hay xóa thông tin VĐV nữa.'
-                : 'Mở khóa lại danh sách để cho phép chỉnh sửa & đăng ký bổ sung?';
+                ? 'Xác nhận CHỐT DANH SÁCH VĐV? Sau khi chốt, người dùng bên ngoài sẽ không thể đăng ký thêm VĐV mới.'
+                : 'Mở khóa lại cổng đăng ký để cho phép VĐV đăng ký bổ sung?';
             if (!confirm(confirmMsg)) return;
 
             appState.rosterLocked = nextLocked;
             saveState();
             syncRoleUI();
             showToast(appState.rosterLocked
-                ? '🔒 Đã CHỐT DANH SÁCH! Khán giả chỉ được xem thông tin.'
-                : '🔓 Đã mở khóa danh sách VĐV.');
+                ? '🔒 Đã CHỐT DANH SÁCH VĐV!'
+                : '🔓 Đã mở khóa cổng đăng ký VĐV.');
         }
 
         // ==================== MODAL ĐĂNG NHẬP CHẾ ĐỘ ====================
@@ -1995,11 +2265,11 @@
             if (targetRole === 'REFEREE') {
                 if (btnRef) btnRef.className = 'py-2.5 px-3 rounded-2xl border-2 border-td-primary bg-td-primary/10 text-td-dark text-xs font-extrabold transition';
                 if (btnBtc) btnBtc.className = 'py-2.5 px-3 rounded-2xl border border-td-border bg-white text-slate-600 text-xs font-extrabold transition';
-                if (hintEl) hintEl.innerHTML = 'Mật khẩu:';
+                if (hintEl) hintEl.innerHTML = 'Mật khẩu <strong>Trọng tài</strong> để điều hành bảng điểm trên sân.';
             } else {
                 if (btnBtc) btnBtc.className = 'py-2.5 px-3 rounded-2xl border-2 border-td-primary bg-td-primary/10 text-td-dark text-xs font-extrabold transition';
                 if (btnRef) btnRef.className = 'py-2.5 px-3 rounded-2xl border border-td-border bg-white text-slate-600 text-xs font-extrabold transition';
-                if (hintEl) hintEl.innerHTML = 'Mật khẩu:';
+                if (hintEl) hintEl.innerHTML = 'Mật khẩu <strong>Ban Tổ Chức (BTC)</strong> để duyệt VĐV, chuyển về đội & tạo lịch thi đấu.';
             }
         }
 
@@ -2094,12 +2364,12 @@
             document.getElementById('mobile-locked-pill')?.classList.toggle('hidden', !locked);
             document.getElementById('teams-lock-status-banner')?.classList.toggle('hidden', !locked);
 
-            document.getElementById('btc-dynamic-teams-panel')?.classList.toggle('hidden', currentRole !== 'BTC');
-            document.getElementById('btc-firebase-panel')?.classList.toggle('hidden', currentRole !== 'BTC');
+            document.getElementById('btc-dynamic-teams-panel')?.classList.toggle('hidden', !isBtcMode());
+            document.getElementById('btc-firebase-panel')?.classList.toggle('hidden', !isBtcMode());
 
             const btnLock = document.getElementById('btn-btc-lock-roster');
             const lblLock = document.getElementById('btn-btc-lock-label');
-            if (currentRole === 'BTC') {
+            if (isBtcMode()) {
                 btnLock?.classList.remove('hidden');
                 if (btnLock) {
                     btnLock.className = locked
@@ -2111,22 +2381,22 @@
                 btnLock?.classList.add('hidden');
             }
 
-            const allowEditRoster = canEditRoster();
-            document.getElementById('btn-teams-add-athlete')?.classList.toggle('hidden', !allowEditRoster);
+            const allowReg = canSubmitRegistration();
+            document.getElementById('btn-teams-add-athlete')?.classList.toggle('hidden', !allowReg);
 
             const regTitle = document.getElementById('reg-locked-title');
             const regDesc = document.getElementById('reg-locked-desc');
-            if (!allowEditRoster) {
+            if (!allowReg) {
                 if (currentRole === 'REFEREE') {
                     if (regTitle) regTitle.textContent = 'Chế Độ Trọng Tài Chỉ Được Xem Danh Sách';
-                    if (regDesc) regDesc.innerHTML = 'Vai trò <strong>Trọng tài</strong> chỉ thực hiện điều hành chấm điểm trận đấu, không chỉnh sửa hay bổ sung danh sách VĐV.';
+                    if (regDesc) regDesc.innerHTML = 'Vai trò <strong>Trọng tài</strong> chỉ thực hiện điều hành chấm điểm trận đấu, không đăng ký hay chỉnh sửa danh sách VĐV.';
                 } else {
                     if (regTitle) regTitle.textContent = 'Ban Tổ Chức Đã Chốt Danh Sách VĐV';
-                    if (regDesc) regDesc.innerHTML = 'Cổng đăng ký & chỉnh sửa thông tin đội hình đã được khóa để phục vụ thi đấu chính thức. Nếu cần điều chỉnh đột xuất, vui lòng liên hệ <strong>Ban Tổ Chức (BTC)</strong>.';
+                    if (regDesc) regDesc.innerHTML = 'Cổng đăng ký đã được khóa để phục vụ thi đấu chính thức. Nếu cần điều chỉnh đột xuất, vui lòng liên hệ <strong>Ban Tổ Chức (BTC)</strong>.';
                 }
             }
-            document.getElementById('reg-locked-banner')?.classList.toggle('hidden', allowEditRoster);
-            document.getElementById('reg-form-container')?.classList.toggle('hidden', !allowEditRoster);
+            document.getElementById('reg-locked-banner')?.classList.toggle('hidden', allowReg);
+            document.getElementById('reg-form-container')?.classList.toggle('hidden', !allowReg);
 
             const banner = document.getElementById('ops-role-banner');
             const iconEl = document.getElementById('ops-role-icon');
@@ -2146,7 +2416,7 @@
             } else {
                 if (banner) banner.className = 'p-4 rounded-2xl bg-emerald-50 border border-emerald-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm text-emerald-950';
                 if (iconEl) iconEl.textContent = '🛡️';
-                if (textEl) textEl.innerHTML = 'Bạn đang ở <strong>Chế độ BTC</strong>: toàn quyền cài đặt điểm cuộn sóng, điểm kết thúc, điều hành tỷ số, duyệt VĐV & chốt danh sách.';
+                if (textEl) textEl.innerHTML = 'Bạn đang ở <strong>Chế độ BTC</strong>: toàn quyền duyệt hồ sơ VĐV, chuyển về đội, cài đặt điểm cuộn sóng & điều hành tỷ số.';
                 toolbar?.classList.remove('hidden');
             }
 
@@ -2176,18 +2446,23 @@
 
         // ==================== NAVIGATION ====================
         function populateTeamSelects() {
-            const optionsHtml = Object.keys(appState.teams)
-                .map(tid => `<option value="${tid}">${escapeHTML(appState.teams[tid].name)}</option>`)
+            const teamKeys = Object.keys(appState.teams);
+            const availableTeams = teamKeys.length >= 2
+                ? teamKeys.map(tid => ({ id: tid, name: appState.teams[tid].name }))
+                : TEAM_PRESETS.slice(0, 4);
+
+            const optionsHtml = `<option value="">-- Chưa phân đội --</option>` + availableTeams
+                .map(t => `<option value="${t.id}">${escapeHTML(t.name)}</option>`)
                 .join('');
             const editSel = document.getElementById('edit-ath-team');
             if (editSel) {
                 const prev = editSel.value;
                 editSel.innerHTML = optionsHtml;
-                if (prev && appState.teams[prev]) editSel.value = prev;
+                if (prev) editSel.value = prev;
             }
         }
 
-        function switchPageView(view) {
+        function switchPageView(view, updateHash = true) {
             const map = {
                 home: document.getElementById('home-view'),
                 register: document.getElementById('register-view'),
@@ -2206,10 +2481,21 @@
                 }
             });
 
+            if (updateHash && window.history && window.history.replaceState) {
+                const hashMap = {
+                    home: '#trang-chu',
+                    register: '#dang-ky',
+                    teams: '#danh-sach-doi',
+                    operations: '#dieu-hanh'
+                };
+                try {
+                    window.history.replaceState(null, '', hashMap[view] || '#trang-chu');
+                } catch (_) {}
+            }
+
             populateTeamSelects();
             syncDynamicSummaries();
             if (view === 'register') {
-                document.getElementById('reg-success-container')?.classList.add('hidden');
                 syncRoleUI();
             }
             if (view === 'teams') renderTeamsView();
@@ -2225,25 +2511,24 @@
             document.getElementById('mobile-menu')?.classList.add('hidden');
         }
 
-        // ==================== THƯ MỜI CHUNG (KHÔNG GHI TÊN CỤ THỂ CLB) ====================
+        // ==================== THƯ MỜI CHUNG ====================
         function copyInvitationLetter() {
-            const tCount = Object.keys(appState.teams).length;
-            const mCount = appState.matches.length;
             const waveStep = getWaveInterval();
             const targetPts = getTargetScore();
+            const regLink = getDirectRegisterUrl();
             const text = [
-                'THƯ MỜI THAM DỰ MLP Tam Điệp Tour 2026 · TAM ĐIỆP PICKLEBALL CLUB (EST. 2026)',
+                'THƯ MỜI THAM DỰ MLP TAM ĐIỆP TOUR 2026 · TAM ĐIỆP PICKLEBALL CLUB (EST. 2026)',
                 'Kính gửi: Ban Chủ nhiệm các Câu lạc bộ, Quý Đối tác, Nhà tài trợ cùng Toàn thể Vận động viên yêu thích bộ môn Pickleball,',
-                'Nhằm thúc đẩy phong trào rèn luyện thể dục thể thao, nâng cao sức khỏe và thắt chặt tình đoàn kết, giao lưu học hỏi giữa các câu lạc bộ, hội nhóm và cộng đồng người chơi Pickleball tại khu vực Tam Điệp, Ninh Bình, Tam Điệp Pickleball Club trân trọng kính mời Quý Đơn vị cùng toàn thể các Vận động viên tham dự MLP Tam Điệp Tour 2026.',
-                '- Thời gian & Địa điểm: 07:00 – 12:30 tại Cụm sân Pickleball Trung tâm TP. Tam Điệp, Ninh Bình.',
-                `- Thể thức thi đấu: ${tCount} Đội đánh vòng tròn 1 lượt (${mCount} trận) · MLP Cuộn sóng ${waveStep} điểm chạm ${targetPts} điểm.`,
+                'Nhằm thúc đẩy phong trào rèn luyện thể dục thể thao, nâng cao sức khỏe và thắt chặt tình đoàn kết, giao lưu học hỏi giữa các câu lạc bộ, hội nhóm và cộng đồng người chơi Pickleball tại khu vực Tam Điệp, Tam Điệp Pickleball Club trân trọng kính mời Quý Đơn vị cùng toàn thể các Vận động viên tham dự MLP Tam Điệp Tour 2026.',
+                `- Thể thức thi đấu: Đồng đội MLP Cuộn sóng ${waveStep} điểm chạm ${targetPts} điểm.`,
+                `- Link đăng ký trực tiếp: ${regLink}`,
                 'Trân trọng kính mời! - Ban Tổ Chức MLP Tam Điệp Tour 2026 · Tam Điệp Pickleball Club'
             ].join('\n\n');
             if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
-            showToast('Đã sao chép nội dung Thư mời vào bộ nhớ tạm!');
+            showToast('Đã sao chép nội dung Thư mời kèm Link đăng ký!');
         }
 
-        // ==================== AVATAR & THẺ VĐV ĐIỆN TỬ (MÃ TĐP-XXXX) ====================
+        // ==================== AVATAR & THẺ VĐV ĐIỆN TỬ CAO CẤP (TÊN 1 DÒNG KHÔNG XUỐNG DÒNG) ====================
         function getAthleteAvatarSrc(ath) {
             if (ath && ath.avatar && ath.avatar.startsWith('data:image/')) return ath.avatar;
             const initials = encodeURIComponent((ath?.name || 'TD').trim().slice(0, 2).toUpperCase());
@@ -2297,55 +2582,105 @@
         }
 
         function buildAthleteBadgeHtml(ath) {
-            const team = appState.teams[ath.teamId] || { name: ath.teamId };
+            const team = (ath.teamId && appState.teams[ath.teamId])
+                ? appState.teams[ath.teamId]
+                : { name: ath.pendingApproval ? 'Chờ BTC duyệt & xếp đội' : 'Chờ BTC phân đội' };
             const avatarSrc = getAthleteAvatarSrc(ath);
             const ratingStr = formatRating(ath.rating);
             const clubName = ath.club || 'VĐV Tự do Tam Điệp';
+            const isApproved = !ath.pendingApproval;
+            const statusBadge = isApproved
+                ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-300/45 text-emerald-200 font-bold text-[11px] whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full bg-emerald-300"></span>Đã duyệt</span>`
+                : `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/45 text-amber-200 font-bold text-[11px] whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full bg-amber-300 animate-pulse"></span>Chờ duyệt</span>`;
+
+            // Tự động điều chỉnh cỡ chữ tên theo độ dài để tên VĐV luôn nằm gọn trên 1 dòng duy nhất
+            const nameLen = (ath.name || '').trim().length;
+            const nameSizeCls = nameLen > 24
+                ? 'text-base sm:text-lg'
+                : (nameLen > 18 ? 'text-lg sm:text-xl' : 'text-xl sm:text-2xl');
+
             return `
-                <div class="relative rounded-[32px] overflow-hidden border-2 border-[#E5C158] shadow-[0_24px_65px_rgba(0,0,0,0.45)] text-white"
-                     style="background: radial-gradient(circle at 90% 12%, rgba(253, 224, 71, 0.24), transparent 42%), radial-gradient(circle at 12% 88%, rgba(255, 107, 53, 0.22), transparent 45%), linear-gradient(145deg, #003E41 0%, #00686B 55%, #00898E 100%);">
-                    <div class="px-5 py-3.5 bg-[#00282A]/85 border-b border-[#E5C158]/40 flex items-center justify-between gap-2">
+                <div class="relative rounded-[28px] overflow-hidden border-2 border-[#E5C158] shadow-[0_28px_70px_rgba(0,30,32,0.55)] text-white select-none"
+                     style="background: radial-gradient(circle at 92% 8%, rgba(253, 224, 71, 0.28), transparent 45%), radial-gradient(circle at 6% 94%, rgba(255, 107, 53, 0.24), transparent 48%), linear-gradient(155deg, #002C2E 0%, #005A5D 48%, #008B90 100%);">
+
+                    <!-- Họa tiết sân Pickleball chìm tinh tế -->
+                    <svg class="absolute inset-0 w-full h-full opacity-[0.07] pointer-events-none" viewBox="0 0 400 260" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect x="20" y="20" width="360" height="220" rx="16" stroke="#FFFFFF" stroke-width="3"/>
+                        <line x1="200" y1="20" x2="200" y2="240" stroke="#FDE047" stroke-width="3" stroke-dasharray="8 6"/>
+                        <line x1="135" y1="20" x2="135" y2="240" stroke="#FFFFFF" stroke-width="2"/>
+                        <line x1="265" y1="20" x2="265" y2="240" stroke="#FFFFFF" stroke-width="2"/>
+                        <line x1="20" y1="130" x2="135" y2="130" stroke="#FFFFFF" stroke-width="2"/>
+                        <line x1="265" y1="130" x2="380" y2="130" stroke="#FFFFFF" stroke-width="2"/>
+                    </svg>
+
+                    <!-- Header thẻ VĐV -->
+                    <div class="relative z-10 px-5 py-3.5 bg-[#001F21]/85 backdrop-blur-xs border-b border-[#E5C158]/40 flex items-center justify-between gap-2">
                         <div class="flex items-center gap-2.5 min-w-0">
-                            <div class="w-10 h-10 logo-white-gold-circle p-0.5 flex items-center justify-center shrink-0">
-                                <img src="Gemini_Generated_Image_g2jrh9g2jrh9g2jr.png" alt="Tam Điệp Pickleball Club" class="w-full h-full object-contain rounded-full" onerror="this.onerror=null; this.style.display='none'; this.nextElementSibling.style.display='block';">
-                                <div style="display:none;" class="w-full h-full">${getTamDiepWhiteLogoSvg('badge_' + ath.id)}</div>
+                            <div class="logo-3d-badge w-10 h-10 shrink-0 ring-2 ring-[#FDE047]/70">
+                                <img src="${escapeHTML(LOGO_SRC)}" alt="Tam Điệp Pickleball Club" class="logo-3d-img" onerror="this.onerror=null; this.style.display='none'; this.nextElementSibling.style.display='block';">
+                                <div style="display:none;" class="w-full h-full">${getTamDiepEmblemSvg('badge_' + ath.id)}</div>
                             </div>
-                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#FDE047] truncate">MLP Tam Điệp Tour 2026</span>
+                            <div class="min-w-0 leading-tight">
+                                
+                                <span class="block text-xs font-display font-black uppercase tracking-wider text-[#FDE047] whitespace-nowrap">MLP Tam Điệp Tour 2026</span>
+                            </div>
                         </div>
-                        <span class="px-3 py-1 rounded-full bg-[#FF6B35] text-white font-mono text-xs font-extrabold shadow shrink-0">
+                        <span class="px-3 py-1 rounded-xl bg-gradient-to-r from-[#FF6B35] to-[#E85520] text-white font-mono text-xs font-black tracking-wider shadow-md border border-white/20 shrink-0 whitespace-nowrap">
                             ${escapeHTML(ath.code)}
                         </span>
                     </div>
-                    <div class="p-6 space-y-5">
-                        <div class="flex flex-col sm:flex-row items-center gap-5">
+
+                    <!-- Thân thẻ VĐV: Ảnh + Tên 1 dòng duy nhất không bao giờ xuống dòng -->
+                    <div class="relative z-10 p-5 sm:p-6 space-y-5">
+                        <div class="flex items-center gap-4 sm:gap-5">
                             <div class="relative shrink-0">
-                                <div class="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl p-1.5 bg-gradient-to-br from-[#FDE047] via-amber-300 to-[#FF6B35] shadow-xl">
-                                    <img src="${avatarSrc}" alt="${escapeHTML(ath.name)}" class="w-full h-full object-cover rounded-[20px] bg-white">
+                                <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl p-1 bg-gradient-to-br from-[#FDE047] via-[#F5B316] to-[#FF6B35] shadow-[0_10px_25px_rgba(0,0,0,0.4)]">
+                                    <img src="${avatarSrc}" alt="${escapeHTML(ath.name)}" class="w-full h-full object-cover rounded-[13px] bg-white">
                                 </div>
-                                <span class="absolute -bottom-2.5 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-[#00282A] border border-[#FDE047] text-[#FDE047] font-mono text-xs font-black whitespace-nowrap">
+                                <span class="absolute -bottom-2.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-[#001F21] border border-[#FDE047] text-[#FDE047] font-mono text-[11px] font-black shadow whitespace-nowrap">
                                     STT #${ath.order}
                                 </span>
                             </div>
-                            <div class="min-w-0 flex-1 text-center sm:text-left space-y-1">
-                                <span class="inline-block px-3 py-0.5 rounded-xl bg-white/15 border border-[#FDE047]/40 text-[11px] font-extrabold uppercase text-[#FDE047]">
-                                    ${escapeHTML(clubName)}
-                                </span>
-                                <h4 class="font-display font-extrabold text-2xl text-white leading-snug">${escapeHTML(ath.name)}</h4>
-                                <p class="text-xs sm:text-sm text-teal-100 font-semibold">${escapeHTML(ath.gender)} · Điểm trình: <strong class="text-[#FDE047] font-mono">${ratingStr}</strong></p>
+
+                            <div class="min-w-0 flex-1 space-y-1.5">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-[#FDE047]/15 border border-[#FDE047]/45 text-[11px] font-extrabold uppercase tracking-wide text-[#FDE047] whitespace-nowrap">
+                                        ${escapeHTML(clubName)}
+                                    </span>
+                                </div>
+                                <h4 class="font-display font-extrabold ${nameSizeCls} text-white tracking-tight whitespace-nowrap overflow-hidden text-ellipsis drop-shadow-xs" title="${escapeHTML(ath.name)}">
+                                    ${escapeHTML(ath.name)}
+                                </h4>
+                                <div class="flex items-center gap-2 text-xs text-teal-100 font-semibold whitespace-nowrap">
+                                    <span class="px-2 py-0.5 rounded-md bg-white/10 text-white font-bold">${escapeHTML(ath.gender)}</span>
+                                    <span>•</span>
+                                    <span class="truncate">Tam Điệp Pickleball Club</span>
+                                </div>
                             </div>
                         </div>
-                        <div class="grid grid-cols-1 gap-2 pt-3 border-t border-white/15 text-xs">
-                            <div class="px-4 py-2.5 rounded-2xl bg-black/20 border border-white/10 flex justify-between">
-                                <span class="text-teal-100/80">Đội thi đấu & Xoay vòng</span>
-                                <strong class="text-[#FDE047]">${escapeHTML(team.name)} · Số #${ath.order}</strong>
+
+                        <!-- Khối thông số 3 cột nổi bật: Điểm trình · Đội thi đấu · Trạng thái -->
+                        <div class="grid grid-cols-12 gap-2.5 pt-1">
+                            <div class="col-span-4 p-3 rounded-2xl bg-gradient-to-br from-[#FDE047]/25 to-amber-500/10 border border-[#FDE047]/45 text-center flex flex-col justify-center">
+                                <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-200/95 whitespace-nowrap">Điểm trình</span>
+                                <span class="font-mono font-black text-xl sm:text-2xl text-[#FDE047] leading-tight mt-0.5 whitespace-nowrap">${ratingStr}</span>
                             </div>
-                            <div class="px-4 py-2.5 rounded-2xl bg-black/20 border border-white/10 flex justify-between">
-                                <span class="text-teal-100/80">Điểm trình hiện tại</span>
-                                <strong class="text-white font-mono">${ratingStr} điểm</strong>
+                            <div class="col-span-8 p-3 rounded-2xl bg-[#001F21]/60 border border-white/15 flex flex-col justify-between space-y-1.5">
+                                <div class="flex items-center justify-between gap-2 text-xs">
+                                    <span class="text-teal-200/80 whitespace-nowrap">Đội đấu:</span>
+                                    <strong class="text-white font-bold truncate">${escapeHTML(team.name)}</strong>
+                                </div>
+                                <div class="flex items-center justify-between gap-2 text-xs pt-1 border-t border-white/10">
+                                    <span class="text-teal-200/80 whitespace-nowrap">Hồ sơ:</span>
+                                    ${statusBadge}
+                                </div>
                             </div>
                         </div>
-                        <div class="pt-2 border-t border-white/15 text-center text-xs text-amber-100/90 italic">
-                            “Tam Điệp Pickleball Club · Kết nối đam mê”
+
+                        <!-- Footer thẻ VĐV -->
+                        <div class="pt-2.5 border-t border-white/15 flex items-center justify-between text-[11px] text-amber-100/90">
+                            <span class="italic truncate">“Kết nối đam mê · Chinh phục đỉnh cao”</span>
+                            <span class="font-mono font-bold text-[#FDE047] shrink-0 whitespace-nowrap ml-2">EST. 2026</span>
                         </div>
                     </div>
                 </div>
@@ -2353,6 +2688,10 @@
         }
 
         function normalizeTeamOrders(teamId) {
+            if (!teamId) {
+                appState.athletes.forEach((m, idx) => { m.order = idx + 1; });
+                return;
+            }
             const members = appState.athletes
                 .filter(a => a.teamId === teamId)
                 .sort((a, b) => a.order - b.order);
@@ -2361,10 +2700,11 @@
             });
         }
 
+        // Khi NSD đăng ký: đẩy về trang Danh sách ở trạng thái CHƯA DUYỆT (pendingApproval = true), BTC sẽ duyệt và chuyển về đội sau
         function handleAthleteRegistration(event) {
             event.preventDefault();
-            if (!canEditRoster()) {
-                showToast('🔒 Không thể đăng ký thêm ở chế độ hiện tại.');
+            if (!canSubmitRegistration()) {
+                showToast('🔒 Cổng đăng ký hiện đang khóa.');
                 return;
             }
 
@@ -2375,30 +2715,14 @@
             const rating = isNaN(ratingVal) ? 3.00 : Math.max(1.50, Math.min(6.00, ratingVal));
             const phone = document.getElementById('reg-phone').value.trim();
 
-            const teamKeys = Object.keys(appState.teams);
-            let targetTeamId = teamKeys[0] || 'TEAM_1';
-            let minSize = Infinity;
-            teamKeys.forEach(tid => {
-                const sz = appState.athletes.filter(a => a.teamId === tid).length;
-                if (sz < minSize) {
-                    minSize = sz;
-                    targetTeamId = tid;
-                }
-            });
-
-            const teamMembers = appState.athletes
-                .filter(a => a.teamId === targetTeamId)
-                .sort((a, b) => a.order - b.order);
-
-            const isBtc = currentRole === 'BTC';
             const code = `TĐP-${Math.floor(1000 + Math.random() * 9000)}`;
             const newAth = {
                 id: 'ath_' + Date.now(),
                 code,
-                teamId: targetTeamId,
+                teamId: '',
                 club,
-                pendingApproval: !isBtc,
-                order: teamMembers.length + 1,
+                pendingApproval: true,
+                order: appState.athletes.length + 1,
                 name,
                 gender,
                 rating: Number(rating.toFixed(2)),
@@ -2407,25 +2731,18 @@
             };
 
             appState.athletes.push(newAth);
-            normalizeTeamOrders(targetTeamId);
+            if (!appState.teamsArranged) {
+                normalizeTeamOrders('');
+            }
             saveState();
 
-            document.getElementById('reg-generated-card').innerHTML = buildAthleteBadgeHtml(newAth);
-            document.getElementById('reg-form-container').classList.add('hidden');
-            document.getElementById('reg-success-container').classList.remove('hidden');
-            if (typeof lucide !== 'undefined') lucide.createIcons();
-            showToast(isBtc
-                ? `Đã thêm & duyệt VĐV ${code} (Trình ${formatRating(rating)}) vào danh sách!`
-                : `Đã gửi đăng ký VĐV ${code} (Trình ${formatRating(rating)}) — đang chờ BTC duyệt!`);
-        }
-
-        function resetAthleteForm() {
             document.getElementById('athlete-register-form')?.reset();
             const ratingInp = document.getElementById('reg-rating');
             if (ratingInp) ratingInp.value = '3.00';
             clearAvatarUpload('reg');
-            document.getElementById('reg-success-container').classList.add('hidden');
-            syncRoleUI();
+
+            switchPageView('teams');
+            showToast(`⏳ Đã gửi đăng ký ${name} (${code}) vào Danh sách chờ BTC duyệt!`);
         }
 
         // ==================== TRA CỨU & MODAL THẺ VĐV ====================
@@ -2462,10 +2779,10 @@
             document.getElementById('card-preview-modal')?.classList.add('hidden');
         }
 
-        // ==================== DANH SÁCH ĐỘI ====================
+        // ==================== QUẢN TRỊ DANH SÁCH (CHỈ CHẾ ĐỘ BTC MỚI ĐƯỢC DUYỆT / SỬA / CHUYỂN ĐỘI) ====================
         function renameTeam(teamId) {
-            if (!canEditRoster()) {
-                showToast('🔒 Bạn không có quyền đổi tên đội ở chế độ này.');
+            if (!isBtcMode()) {
+                showToast('🔒 Chỉ chế độ BTC mới có quyền đổi tên đội.');
                 return;
             }
             const team = appState.teams[teamId];
@@ -2483,16 +2800,16 @@
         }
 
         function moveAthleteOrder(athId, direction) {
-            if (!canEditRoster()) {
-                showToast('🔒 Bạn không có quyền thay đổi thứ tự VĐV ở chế độ này.');
+            if (!isBtcMode()) {
+                showToast('🔒 Chỉ chế độ BTC mới có quyền thay đổi thứ tự VĐV.');
                 return;
             }
             const target = appState.athletes.find(a => a.id === athId);
             if (!target) return;
 
-            const members = appState.athletes
-                .filter(a => a.teamId === target.teamId)
-                .sort((a, b) => a.order - b.order);
+            const members = (appState.teamsArranged && target.teamId)
+                ? appState.athletes.filter(a => a.teamId === target.teamId).sort((a, b) => a.order - b.order)
+                : [...appState.athletes].sort((a, b) => a.order - b.order);
 
             const idx = members.findIndex(m => m.id === athId);
             const swapIdx = idx + direction;
@@ -2510,30 +2827,33 @@
         }
 
         function openEditAthleteModal(athId) {
-            if (!canEditRoster()) {
-                showToast('🔒 Bạn không có quyền chỉnh sửa danh sách VĐV ở chế độ này.');
+            if (!isBtcMode()) {
+                showToast('🔒 Chỉ chế độ BTC mới có quyền duyệt & chỉnh sửa VĐV.');
+                openRoleAuthModal('BTC');
                 return;
             }
             const ath = appState.athletes.find(a => a.id === athId);
             if (!ath) return;
 
+            ensureDefaultTeamsExist(4);
             populateTeamSelects();
             document.getElementById('edit-ath-id').value = ath.id;
             document.getElementById('edit-ath-name').value = ath.name || '';
             document.getElementById('edit-ath-code').value = ath.code || '';
 
+            const apprSel = document.getElementById('edit-ath-approved');
+            if (apprSel) {
+                apprSel.value = ath.pendingApproval ? 'pending' : 'approved';
+            }
+
             const clubSel = document.getElementById('edit-ath-club');
             if (clubSel) {
-                if (CLUB_LIST.includes(ath.club)) {
-                    clubSel.value = ath.club;
-                } else {
-                    clubSel.value = 'VĐV Tự do Tam Điệp';
-                }
+                clubSel.value = CLUB_LIST.includes(ath.club) ? ath.club : 'VĐV Tự do Tam Điệp';
             }
 
             const teamSel = document.getElementById('edit-ath-team');
-            if (teamSel && appState.teams[ath.teamId]) {
-                teamSel.value = ath.teamId;
+            if (teamSel) {
+                teamSel.value = (ath.teamId && appState.teams[ath.teamId]) ? ath.teamId : '';
             }
 
             document.getElementById('edit-ath-gender').value = ath.gender || 'Nam';
@@ -2552,24 +2872,11 @@
             document.getElementById('edit-athlete-modal')?.classList.add('hidden');
         }
 
-        function approveAthlete(athId) {
-            if (currentRole !== 'BTC') {
-                showToast('Chỉ chế độ BTC mới được duyệt VĐV.');
-                return;
-            }
-            const ath = appState.athletes.find(a => a.id === athId);
-            if (!ath) return;
-            ath.pendingApproval = false;
-            saveState();
-            renderTeamsView();
-            showToast(`✅ Đã duyệt VĐV ${ath.name}!`);
-        }
-
         function handleEditAthleteSubmit(event) {
             event.preventDefault();
-            if (!canEditRoster()) {
+            if (!isBtcMode()) {
                 closeEditAthleteModal();
-                showToast('🔒 Không có quyền chỉnh sửa danh sách VĐV.');
+                showToast('🔒 Chỉ chế độ BTC mới có quyền chỉnh sửa.');
                 return;
             }
 
@@ -2578,162 +2885,256 @@
             if (!ath) return;
 
             const oldTeamId = ath.teamId;
-            const nextTeamId = document.getElementById('edit-ath-team').value || oldTeamId;
+            const nextTeamId = document.getElementById('edit-ath-team').value || '';
+            const approvedState = document.getElementById('edit-ath-approved')?.value === 'approved';
             const ratingVal = parseFloat(document.getElementById('edit-ath-rating').value);
             const rating = isNaN(ratingVal) ? 3.00 : Math.max(1.50, Math.min(6.00, ratingVal));
 
             ath.name = document.getElementById('edit-ath-name').value.trim();
             ath.code = document.getElementById('edit-ath-code').value.trim().toUpperCase();
             ath.club = document.getElementById('edit-ath-club').value;
-            ath.teamId = appState.teams[nextTeamId] ? nextTeamId : oldTeamId;
+            ath.pendingApproval = !approvedState;
+            ath.teamId = (nextTeamId && appState.teams[nextTeamId]) ? nextTeamId : '';
+            if (ath.teamId) {
+                ath.pendingApproval = false;
+                appState.teamsArranged = true;
+            }
             ath.gender = document.getElementById('edit-ath-gender').value;
             ath.rating = Number(rating.toFixed(2));
             ath.phone = document.getElementById('edit-ath-phone').value.trim();
             ath.avatar = pendingAvatars.edit || '';
-            if (currentRole !== 'BTC') {
-                ath.pendingApproval = true;
-            }
 
-            if (oldTeamId !== ath.teamId) {
+            if (oldTeamId && oldTeamId !== ath.teamId) {
                 normalizeTeamOrders(oldTeamId);
             }
             normalizeTeamOrders(ath.teamId);
             saveState();
             closeEditAthleteModal();
+            syncDynamicSummaries();
             renderTeamsView();
             renderOperationsView();
-            showToast(currentRole === 'BTC'
-                ? `Đã cập nhật hồ sơ VĐV ${ath.name} (Trình ${formatRating(ath.rating)})!`
-                : `Đã cập nhật VĐV ${ath.name} — chờ BTC duyệt!`);
+            showToast(`✅ Đã lưu hồ sơ VĐV ${ath.name}!`);
         }
 
         function removeAthlete(athId) {
-            if (!canEditRoster()) {
-                showToast('🔒 Bạn không có quyền xóa VĐV ở chế độ này.');
+            if (!isBtcMode()) {
+                showToast('🔒 Chỉ chế độ BTC mới có quyền xóa VĐV.');
                 return;
             }
             const target = appState.athletes.find(a => a.id === athId);
             if (!target) return;
-            if (!confirm(`Xóa VĐV "${target.name}" khỏi danh sách đội?`)) return;
+            if (!confirm(`Xóa VĐV "${target.name}" khỏi danh sách?`)) return;
 
             const tid = target.teamId;
             appState.athletes = appState.athletes.filter(a => a.id !== athId);
             normalizeTeamOrders(tid);
             saveState();
+            syncDynamicSummaries();
             renderTeamsView();
             renderOperationsView();
-            showToast('Đã xóa VĐV khỏi đội.');
+            showToast('Đã xóa VĐV khỏi danh sách.');
+        }
+
+        function renderAthleteRowCard(m, idx, totalLen, btcEditable) {
+            const genderCls = m.gender === 'Nam'
+                ? 'bg-sky-50 text-sky-700 border-sky-200'
+                : 'bg-pink-50 text-pink-700 border-pink-200';
+
+            const moveControls = btcEditable ? `
+                <div class="flex flex-col gap-0.5 shrink-0">
+                    <button type="button" onclick="moveAthleteOrder('${m.id}', -1)" ${idx === 0 ? 'disabled' : ''} title="Di chuyển lên" class="w-6 h-4 rounded bg-slate-200 hover:bg-td-primary hover:text-white disabled:opacity-30 text-[9px] font-black leading-none flex items-center justify-center">▲</button>
+                    <button type="button" onclick="moveAthleteOrder('${m.id}', 1)" ${idx === totalLen - 1 ? 'disabled' : ''} title="Di chuyển xuống" class="w-6 h-4 rounded bg-slate-200 hover:bg-td-primary hover:text-white disabled:opacity-30 text-[9px] font-black leading-none flex items-center justify-center">▼</button>
+                </div>
+            ` : '';
+
+            const availableTeams = Object.keys(appState.teams).length >= 2
+                ? Object.keys(appState.teams).map(tid => ({ id: tid, name: appState.teams[tid].name }))
+                : TEAM_PRESETS.slice(0, 4);
+
+            const quickMoveSelect = btcEditable ? `
+                <select onchange="if(this.value) quickAssignAthleteToTeam('${m.id}', this.value)" title="Duyệt & chuyển nhanh về đội" class="px-2 py-1 rounded-xl border border-td-primary/35 bg-white text-[11px] font-bold text-td-dark outline-none">
+                    <option value="">↳ Chuyển đội...</option>
+                    ${availableTeams.map(t => `<option value="${t.id}" ${m.teamId === t.id ? 'selected' : ''}>${escapeHTML(t.name)}</option>`).join('')}
+                </select>
+            ` : '';
+
+            const btcActionBtns = btcEditable ? `
+                ${m.pendingApproval ? `<button type="button" onclick="approveAthlete('${m.id}')" class="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-2xs">✓ Duyệt</button>` : ''}
+                ${quickMoveSelect}
+                <button type="button" onclick="openEditAthleteModal('${m.id}')" class="px-2.5 py-1 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-xs">Sửa</button>
+                <button type="button" onclick="removeAthlete('${m.id}')" title="Xóa VĐV" class="px-2.5 py-1 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs">✕</button>
+            ` : '';
+
+            const statusBadge = m.pendingApproval
+                ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-extrabold whitespace-nowrap">⏳ Chờ BTC duyệt</span>'
+                : '<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold whitespace-nowrap">✓ Đã duyệt</span>';
+
+            return `
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-2xl ${m.pendingApproval ? 'bg-amber-50/50 border-amber-300/80' : 'bg-td-body border-td-border'} border hover:border-td-primary transition">
+                    <div class="flex items-center gap-3 min-w-0 flex-1">
+                        ${moveControls}
+                        <span class="w-8 h-8 rounded-xl bg-td-dark text-[#FDE047] font-mono font-black text-xs flex items-center justify-center shrink-0">
+                            #${m.order}
+                        </span>
+                        <img src="${getAthleteAvatarSrc(m)}" alt="${escapeHTML(m.name)}" class="w-11 h-11 rounded-xl object-cover border-2 border-td-gold/60 bg-white shadow-2xs shrink-0">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-2 flex-nowrap">
+                                <span class="font-bold text-sm sm:text-[15px] text-td-textMain leading-snug whitespace-nowrap truncate" title="${escapeHTML(m.name)}">${escapeHTML(m.name)}</span>
+                                ${statusBadge}
+                            </div>
+                            <div class="text-[11px] text-td-textMuted font-mono mt-0.5 flex items-center gap-2 flex-wrap">
+                                <span>${escapeHTML(m.code)} · ${escapeHTML(m.club || 'VĐV Tự do Tam Điệp')}</span>
+                                <span class="px-2 py-0.5 rounded-md bg-teal-100/80 text-td-dark font-extrabold">Trình: ${formatRating(m.rating)}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-end gap-1.5 flex-wrap shrink-0 pl-11 sm:pl-0">
+                        <span class="px-2.5 py-0.5 rounded-lg border text-[11px] font-bold ${genderCls}">${escapeHTML(m.gender)}</span>
+                        <button type="button" onclick="openCardPreviewModal('${m.id}')" class="px-2.5 py-1 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-xs">Thẻ</button>
+                        ${btcActionBtns}
+                    </div>
+                </div>
+            `;
         }
 
         function renderTeamsView() {
             const container = document.getElementById('teams-grid-container');
             if (!container) return;
 
-            const editableRoster = canEditRoster();
+            const btcEditable = isBtcMode();
             const teamKeys = Object.keys(appState.teams);
-            container.className = 'grid grid-cols-1 xl:grid-cols-2 gap-6';
 
-            container.innerHTML = teamKeys.map(teamId => {
-                const team = appState.teams[teamId];
-                const members = appState.athletes
-                    .filter(a => a.teamId === teamId)
-                    .sort((a, b) => a.order - b.order);
+            const pendingList = appState.athletes
+                .filter(a => a.pendingApproval)
+                .sort((a, b) => a.order - b.order);
 
-                const maleCount = members.filter(m => m.gender === 'Nam').length;
-                const femaleCount = members.filter(m => m.gender === 'Nữ').length;
-                const rStats = getTeamRatingStats(teamId);
-                const isStandard = members.length === 6 && maleCount === 4 && femaleCount === 2;
-                const statusBadge = isStandard
-                    ? `<span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">✓ Chuẩn 6 VĐV (4 Nam · 2 Nữ)</span>`
-                    : `<span class="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-bold">${members.length} VĐV (${maleCount} Nam · ${femaleCount} Nữ)</span>`;
+            const approvedUnassigned = appState.athletes
+                .filter(a => !a.pendingApproval && (!a.teamId || !appState.teams[a.teamId]))
+                .sort((a, b) => a.order - b.order);
 
-                const renameBtn = editableRoster
-                    ? `<button type="button" onclick="renameTeam('${teamId}')" title="Đổi tên đội" class="text-xs text-slate-400 hover:text-td-primary">✏️</button>`
-                    : '';
-
-                const rowsHtml = members.map((m, idx) => {
-                    const genderCls = m.gender === 'Nam'
-                        ? 'bg-sky-50 text-sky-700 border-sky-200'
-                        : 'bg-pink-50 text-pink-700 border-pink-200';
-
-                    const moveControls = editableRoster ? `
-                        <div class="flex flex-col gap-0.5 shrink-0">
-                            <button type="button" onclick="moveAthleteOrder('${m.id}', -1)" ${idx === 0 ? 'disabled' : ''} title="Di chuyển lên" class="w-6 h-4 rounded bg-slate-200 hover:bg-td-primary hover:text-white disabled:opacity-30 text-[9px] font-black leading-none flex items-center justify-center">▲</button>
-                            <button type="button" onclick="moveAthleteOrder('${m.id}', 1)" ${idx === members.length - 1 ? 'disabled' : ''} title="Di chuyển xuống" class="w-6 h-4 rounded bg-slate-200 hover:bg-td-primary hover:text-white disabled:opacity-30 text-[9px] font-black leading-none flex items-center justify-center">▼</button>
+            // 1. Khối VĐV mới đăng ký CHỜ BTC DUYỆT
+            const pendingSectionHtml = pendingList.length > 0 ? `
+                <div class="bg-amber-50/90 rounded-3xl p-5 sm:p-6 border-2 border-amber-300 shadow-sm space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-amber-200/80">
+                        <div>
+                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-amber-800">HỒ SƠ ĐĂNG KÝ MỚI</span>
+                            <h3 class="font-display font-extrabold text-lg sm:text-xl text-amber-950">
+                                ⏳ Danh Sách VĐV Chờ BTC Duyệt (${pendingList.length} VĐV)
+                            </h3>
                         </div>
-                    ` : '';
+                        <span class="text-xs text-amber-900 font-semibold">
+                            ${btcEditable ? 'Bấm "✓ Duyệt" hoặc chọn "↳ Chuyển đội..." để đưa VĐV vào đội thi đấu' : 'Đang chờ Ban Tổ Chức kiểm tra điểm trình & duyệt vào đội'}
+                        </span>
+                    </div>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                        ${pendingList.map((m, idx) => renderAthleteRowCard(m, idx, pendingList.length, btcEditable)).join('')}
+                    </div>
+                </div>
+            ` : '';
 
-                    const editDeleteBtns = editableRoster ? `
-                        <button type="button" onclick="openEditAthleteModal('${m.id}')" class="px-2.5 py-1 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-xs">Sửa</button>
-                        <button type="button" onclick="removeAthlete('${m.id}')" title="Xóa VĐV" class="px-2 py-1 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs">✕</button>
-                    ` : '';
+            // 2. Khối VĐV ĐÃ DUYỆT nhưng chưa chuyển về đội nào
+            const approvedUnassignedHtml = approvedUnassigned.length > 0 ? `
+                <div class="bg-td-card rounded-3xl p-5 sm:p-6 border border-td-primary/35 shadow-sm space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                        <div>
+                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-td-primary">ĐÃ DUYỆT HỢP LỆ · CHỜ PHÂN ĐỘI</span>
+                            <h3 class="font-display font-extrabold text-lg sm:text-xl text-td-dark">
+                                ✅ VĐV Đã Duyệt Chưa Phân Đội (${approvedUnassigned.length} VĐV)
+                            </h3>
+                        </div>
+                        <span class="text-xs text-td-textMuted font-semibold">
+                            ${btcEditable ? 'Chọn "↳ Chuyển đội..." ở từng VĐV hoặc bấm "⚡ Xếp đội & Tạo lịch thi đấu" ở bảng trên' : 'Chờ BTC phân bổ vào các đội thi đấu'}
+                        </span>
+                    </div>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                        ${approvedUnassigned.map((m, idx) => renderAthleteRowCard(m, idx, approvedUnassigned.length, btcEditable)).join('')}
+                    </div>
+                </div>
+            ` : '';
 
-                    return `
-                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-2xl bg-td-body border border-td-border hover:border-td-primary transition">
-                            <div class="flex items-center gap-3 min-w-0 flex-1">
-                                ${moveControls}
-                                <span class="w-8 h-8 rounded-xl bg-td-dark text-[#FDE047] font-mono font-black text-xs flex items-center justify-center shrink-0">
-                                    #${m.order}
-                                </span>
-                                <img src="${getAthleteAvatarSrc(m)}" alt="${escapeHTML(m.name)}" class="w-11 h-11 rounded-xl object-cover border-2 border-td-gold/60 bg-white shadow-2xs shrink-0">
-                                <div class="min-w-0 flex-1">
-                                    <div class="flex items-center gap-2 flex-wrap">
-                                        <span class="font-bold text-sm sm:text-[15px] text-td-textMain leading-snug break-words">${escapeHTML(m.name)}</span>
-                                        ${m.pendingApproval ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold">⏳ Chờ BTC duyệt</span>' : ''}
+            // 3. Khối CÁC ĐỘI THI ĐẤU (khi BTC đã duyệt & chuyển VĐV về đội hoặc xếp đội tự động)
+            const teamsCardsHtml = (appState.teamsArranged && teamKeys.length >= 2) ? `
+                <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                    ${teamKeys.map(teamId => {
+                        const team = appState.teams[teamId];
+                        const members = appState.athletes
+                            .filter(a => a.teamId === teamId && !a.pendingApproval)
+                            .sort((a, b) => a.order - b.order);
+
+                        const maleCount = members.filter(m => m.gender === 'Nam').length;
+                        const femaleCount = members.filter(m => m.gender === 'Nữ').length;
+                        const rStats = getTeamRatingStats(teamId);
+                        const statusBadge = `<span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">${members.length} VĐV (${maleCount} Nam · ${femaleCount} Nữ)</span>`;
+
+                        const renameBtn = btcEditable
+                            ? `<button type="button" onclick="renameTeam('${teamId}')" title="Đổi tên đội" class="text-xs text-slate-400 hover:text-td-primary">✏️</button>`
+                            : '';
+
+                        const rowsHtml = members.map((m, idx) => renderAthleteRowCard(m, idx, members.length, btcEditable)).join('');
+
+                        return `
+                            <div class="bg-td-card rounded-3xl p-5 sm:p-6 border border-td-border shadow-sm space-y-4">
+                                <div class="flex items-start justify-between gap-2 pb-3 border-b border-slate-100 flex-wrap">
+                                    <div>
+                                        <span class="text-[10px] font-extrabold uppercase tracking-wider text-td-primary">${escapeHTML(team.badge)}</span>
+                                        <div class="flex items-center gap-2 mt-0.5">
+                                            <h3 class="font-display font-extrabold text-lg sm:text-xl text-td-dark">${escapeHTML(team.name)}</h3>
+                                            ${renameBtn}
+                                        </div>
                                     </div>
-                                    <div class="text-[11px] text-td-textMuted font-mono mt-0.5 flex items-center gap-2 flex-wrap">
-                                        <span>${escapeHTML(m.code)} · ${escapeHTML(m.club || 'VĐV Tự do Tam Điệp')}</span>
-                                        <span class="px-2 py-0.5 rounded-md bg-teal-100/80 text-td-dark font-extrabold">Trình: ${formatRating(m.rating)}</span>
+                                    <div class="flex flex-col items-end gap-1">
+                                        ${statusBadge}
+                                        <span class="px-2.5 py-0.5 rounded-full bg-teal-50 text-td-dark border border-td-primary/30 text-[11px] font-mono font-extrabold">
+                                            Tổng trình: ${rStats.total} (TB: ${rStats.avg})
+                                        </span>
                                     </div>
                                 </div>
-                            </div>
-                            <div class="flex items-center justify-end gap-1.5 shrink-0 pl-11 sm:pl-0">
-                                ${m.pendingApproval && currentRole === 'BTC' ? `<button type="button" onclick="approveAthlete('${m.id}')" class="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs">Duyệt</button>` : ''}
-                                <span class="px-2.5 py-0.5 rounded-lg border text-[11px] font-bold ${genderCls}">${escapeHTML(m.gender)}</span>
-                                <button type="button" onclick="openCardPreviewModal('${m.id}')" class="px-2.5 py-1 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-xs">Thẻ</button>
-                                ${editDeleteBtns}
-                            </div>
-                        </div>
-                    `;
-                }).join('');
-
-                return `
-                    <div class="bg-td-card rounded-3xl p-5 sm:p-6 border border-td-border shadow-sm space-y-4">
-                        <div class="flex items-start justify-between gap-2 pb-3 border-b border-slate-100 flex-wrap">
-                            <div>
-                                <span class="text-[10px] font-extrabold uppercase tracking-wider text-td-primary">${escapeHTML(team.badge)}</span>
-                                <div class="flex items-center gap-2 mt-0.5">
-                                    <h3 class="font-display font-extrabold text-lg sm:text-xl text-td-dark">${escapeHTML(team.name)}</h3>
-                                    ${renameBtn}
+                                <div class="space-y-2.5">
+                                    ${rowsHtml || '<p class="text-xs text-slate-400 italic text-center py-6">Chưa có VĐV nào trong đội.</p>'}
                                 </div>
                             </div>
-                            <div class="flex flex-col items-end gap-1">
-                                ${statusBadge}
-                                <span class="px-2.5 py-0.5 rounded-full bg-teal-50 text-td-dark border border-td-primary/30 text-[11px] font-mono font-extrabold">
-                                    Tổng trình: ${rStats.total} (TB: ${rStats.avg})
-                                </span>
-                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            ` : '';
+
+            if (appState.athletes.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-td-card rounded-3xl p-10 border border-td-border shadow-sm text-center space-y-3">
+                        <div class="w-14 h-14 mx-auto rounded-2xl bg-td-primary/10 text-td-primary flex items-center justify-center">
+                            <i data-lucide="users" class="w-7 h-7"></i>
                         </div>
-                        <div class="space-y-2.5">
-                            ${rowsHtml || '<p class="text-xs text-slate-400 italic text-center py-6">Chưa có VĐV nào trong đội.</p>'}
+                        <h4 class="font-display font-extrabold text-lg text-td-dark">Chưa có VĐV nào đăng ký</h4>
+                        <p class="text-xs sm:text-sm text-td-textMuted max-w-md mx-auto">
+                            Người dùng bấm <strong>Đăng ký</strong> để gửi hồ sơ vào danh sách chờ duyệt; sau đó <strong>BTC (🛡️)</strong> sẽ duyệt và chuyển về các đội thi đấu.
+                        </p>
+                        <div class="pt-1 flex justify-center gap-3">
+                            <a href="#dang-ky" onclick="switchPageView('register'); return false;" class="px-5 py-2.5 rounded-2xl btn-td-orange text-xs sm:text-sm font-bold shadow">
+                                + Đăng ký VĐV ngay
+                            </a>
                         </div>
                     </div>
                 `;
-            }).join('');
+                return;
+            }
+
+            container.innerHTML = `
+                ${pendingSectionHtml}
+                ${approvedUnassignedHtml}
+                ${teamsCardsHtml}
+            `;
         }
 
         function exportTeamsCSV() {
-            const headers = ['Đội', 'STT xoay vòng', 'Mã VĐV', 'Họ và tên', 'Giới tính', 'Câu Lạc Bộ', 'Điểm trình', 'SĐT'];
+            const headers = ['Trạng thái', 'Đội', 'STT xoay vòng', 'Mã VĐV', 'Họ và tên', 'Giới tính', 'Câu Lạc Bộ', 'Điểm trình', 'SĐT'];
             const rows = [];
-            Object.keys(appState.teams).forEach(tid => {
-                const tName = appState.teams[tid].name;
-                appState.athletes
-                    .filter(a => a.teamId === tid)
-                    .sort((a, b) => a.order - b.order)
-                    .forEach(a => {
-                        rows.push([tName, a.order, a.code, a.name, a.gender, a.club || '', formatRating(a.rating), a.phone]);
-                    });
-            });
+            appState.athletes
+                .sort((a, b) => a.order - b.order)
+                .forEach(a => {
+                    const statusLabel = a.pendingApproval ? 'Chờ BTC duyệt' : 'Đã duyệt';
+                    const tName = (a.teamId && appState.teams[a.teamId]) ? appState.teams[a.teamId].name : 'Chưa phân đội';
+                    rows.push([statusLabel, tName, a.order, a.code, a.name, a.gender, a.club || '', formatRating(a.rating), a.phone]);
+                });
             const csv = '\uFEFF' + [headers, ...rows].map(r => r.map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
             const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
             const url = URL.createObjectURL(blob);
@@ -2744,13 +3145,13 @@
             a.click();
             document.body.removeChild(a);
             URL.revokeObjectURL(url);
-            showToast('Đã xuất danh sách Đội & Điểm trình ra tệp CSV!');
+            showToast('Đã xuất danh sách VĐV & Điểm trình ra tệp CSV!');
         }
 
         // ==================== ĐIỀU HÀNH GIẢI · BXH & CUỘN SÓNG ====================
         function getRollingPairForTeam(teamId, waveIndex) {
             const members = appState.athletes
-                .filter(a => a.teamId === teamId)
+                .filter(a => a.teamId === teamId && !a.pendingApproval)
                 .sort((a, b) => a.order - b.order);
             const n = members.length;
             if (n === 0) return { label: 'Chưa đủ VĐV', pairText: '—', pairRating: '0.00' };
@@ -2858,7 +3259,7 @@
         }
 
         function resetAllMatches() {
-            if (currentRole !== 'BTC') {
+            if (!isBtcMode()) {
                 showToast('Chỉ chế độ BTC mới được đặt lại toàn bộ tỷ số.');
                 return;
             }
@@ -2927,28 +3328,58 @@
             const standingsBody = document.getElementById('standings-table-body');
             if (standingsBody) {
                 const rows = computeStandings();
-                standingsBody.innerHTML = rows.map((r, idx) => {
-                    const diff = r.pf - r.pa;
-                    const diffText = diff > 0 ? `+${diff}` : `${diff}`;
-                    const diffColor = diff > 0 ? 'text-emerald-700' : (diff < 0 ? 'text-rose-600' : 'text-slate-600');
-                    const rankBadge = idx === 0
-                        ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-[#FDE047] text-[#00282A] font-black text-[11px] sm:text-xs">🥇 #1</span>`
-                        : `<span class="font-mono font-bold text-slate-600 pl-1">#${idx + 1}</span>`;
-                    return `
-                        <tr class="border-b border-slate-100 last:border-none hover:bg-td-body">
-                            <td class="py-3.5 pl-4 pr-2 sm:pl-6 whitespace-nowrap">${rankBadge}</td>
-                            <td class="py-3.5 px-2 sm:px-4 font-extrabold text-td-dark leading-snug">${escapeHTML(r.name)}</td>
-                            <td class="py-3.5 px-2 sm:px-4 text-center font-mono font-bold text-slate-600">${r.totalRating}</td>
-                            <td class="py-3.5 px-2 sm:px-4 text-center font-mono font-semibold text-slate-700">${r.played}</td>
-                            <td class="py-3.5 px-2 sm:px-4 text-center font-mono font-bold ${diffColor}">${diffText}</td>
-                            <td class="py-3.5 pl-2 pr-4 sm:pr-6 text-right font-mono font-black text-sm sm:text-base text-td-primary">${r.points}</td>
+                if (rows.length === 0) {
+                    standingsBody.innerHTML = `
+                        <tr>
+                            <td colspan="6" class="py-8 px-4 text-center text-xs sm:text-sm text-td-textMuted">
+                                Chưa có bảng xếp hạng vì Ban Tổ Chức chưa duyệt VĐV, xếp đội & tạo lịch thi đấu.
+                            </td>
                         </tr>
                     `;
-                }).join('');
+                } else {
+                    standingsBody.innerHTML = rows.map((r, idx) => {
+                        const diff = r.pf - r.pa;
+                        const diffText = diff > 0 ? `+${diff}` : `${diff}`;
+                        const diffColor = diff > 0 ? 'text-emerald-700' : (diff < 0 ? 'text-rose-600' : 'text-slate-600');
+                        const rankBadge = idx === 0
+                            ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-[#FDE047] text-[#00282A] font-black text-[11px] sm:text-xs">🥇 #1</span>`
+                            : `<span class="font-mono font-bold text-slate-600 pl-1">#${idx + 1}</span>`;
+                        return `
+                            <tr class="border-b border-slate-100 last:border-none hover:bg-td-body">
+                                <td class="py-3.5 pl-4 pr-2 sm:pl-6 whitespace-nowrap">${rankBadge}</td>
+                                <td class="py-3.5 px-2 sm:px-4 font-extrabold text-td-dark leading-snug">${escapeHTML(r.name)}</td>
+                                <td class="py-3.5 px-2 sm:px-4 text-center font-mono font-bold text-slate-600">${r.totalRating}</td>
+                                <td class="py-3.5 px-2 sm:px-4 text-center font-mono font-semibold text-slate-700">${r.played}</td>
+                                <td class="py-3.5 px-2 sm:px-4 text-center font-mono font-bold ${diffColor}">${diffText}</td>
+                                <td class="py-3.5 pl-2 pr-4 sm:pr-6 text-right font-mono font-black text-sm sm:text-base text-td-primary">${r.points}</td>
+                            </tr>
+                        `;
+                    }).join('');
+                }
             }
 
             const matchesBox = document.getElementById('matches-grid-container');
             if (!matchesBox) return;
+
+            if (appState.matches.length === 0) {
+                matchesBox.innerHTML = `
+                    <div class="lg:col-span-2 bg-td-card rounded-3xl p-8 border border-td-border text-center space-y-3">
+                        <div class="w-12 h-12 mx-auto rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center">
+                            <i data-lucide="calendar-plus" class="w-6 h-6"></i>
+                        </div>
+                        <h4 class="font-display font-extrabold text-lg text-td-dark">Chưa có lịch thi đấu</h4>
+                        <p class="text-xs sm:text-sm text-td-textMuted max-w-md mx-auto">
+                            Sau khi VĐV đăng ký và được <strong>BTC</strong> duyệt chuyển về các đội, BTC sẽ bấm <strong>⚡ Xếp đội & Tạo lịch thi đấu</strong> để khởi tạo các lượt trận.
+                        </p>
+                        <div class="pt-1">
+                            <button type="button" onclick="switchPageView('teams')" class="px-5 py-2.5 rounded-2xl btn-td-primary text-xs sm:text-sm font-bold">
+                                Xem Danh sách VĐV →
+                            </button>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
 
             matchesBox.innerHTML = appState.matches.map(m => {
                 const totalScore = m.scoreA + m.scoreB;
@@ -3060,12 +3491,15 @@
             }).join('');
         }
 
+        window.addEventListener('hashchange', syncPageFromHash);
+
         document.addEventListener('DOMContentLoaded', () => {
             hydrateAllClubLogos();
             populateTeamSelects();
             populateFirebaseInputs();
             syncDynamicSummaries();
             syncRoleUI();
+            syncPageFromHash();
             startFirebasePolling();
             if (typeof lucide !== 'undefined') lucide.createIcons();
         });
