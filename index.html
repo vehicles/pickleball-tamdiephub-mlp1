@@ -741,6 +741,9 @@
                                 <strong>Quy trình BTC:</strong> VĐV đăng ký mới nằm ở trạng thái <strong>Chờ BTC duyệt</strong> → BTC bấm <strong>Duyệt</strong> từng VĐV (hoặc <strong>Duyệt tất cả</strong>), có thể bấm <strong>Sửa</strong> để gán trực tiếp vào từng Đội hoặc bấm <strong>Xếp đội & Tạo lịch thi đấu</strong> tự động từ các VĐV đã duyệt.
                             </p>
                         </div>
+                        <button type="button" onclick="clearAllAthletesAndSchedule()" class="shrink-0 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shadow-2xs transition inline-flex items-center gap-1.5">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Xóa toàn bộ dữ liệu
+                        </button>
                     </div>
 
                     <!-- Hàng 1: Cài đặt Điểm cuộn sóng & Điểm kết thúc -->
@@ -763,7 +766,7 @@
                     <!-- Hàng 2: Xếp Đội & Tạo Lịch Thi Đấu từ VĐV Đã Duyệt -->
                     <div class="p-4 rounded-2xl bg-amber-50/50 border border-amber-200/80 space-y-3">
                         <div class="grid sm:grid-cols-12 gap-3 items-end">
-                            <div class="sm:col-span-4">
+                            <div class="sm:col-span-3">
                                 <label class="block text-xs font-bold text-td-textMain uppercase mb-1">Số lượng đội cần xếp</label>
                                 <select id="btc-team-count-select" class="w-full px-3.5 py-2.5 rounded-2xl border border-td-border bg-white text-sm font-bold text-td-dark outline-none focus:border-td-primary">
                                     <option value="2">2 Đội (1 trận)</option>
@@ -775,6 +778,17 @@
                                     <option value="8">8 Đội (28 trận vòng tròn)</option>
                                 </select>
                             </div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs font-bold text-td-textMain uppercase mb-1">Số VĐV / đội</label>
+                                <select id="btc-team-size-select" class="w-full px-3.5 py-2.5 rounded-2xl border border-td-border bg-white text-sm font-bold text-td-dark outline-none focus:border-td-primary">
+                                    <option value="0">Không giới hạn</option>
+                                    <option value="4">4 người</option>
+                                    <option value="5" selected>5 người</option>
+                                    <option value="6">6 người</option>
+                                    <option value="7">7 người</option>
+                                    <option value="8">8 người</option>
+                                </select>
+                            </div>
                             <div class="sm:col-span-4">
                                 <label class="block text-xs font-bold text-td-textMain uppercase mb-1">Phương thức xếp đội (từ VĐV đã duyệt)</label>
                                 <select id="btc-assign-mode-select" class="w-full px-3.5 py-2.5 rounded-2xl border border-td-border bg-white text-sm font-bold text-td-dark outline-none focus:border-td-primary">
@@ -782,7 +796,7 @@
                                     <option value="BY_CLUB">Gom theo Câu Lạc Bộ đăng ký</option>
                                 </select>
                             </div>
-                            <div class="sm:col-span-4">
+                            <div class="sm:col-span-3">
                                 <button type="button" onclick="arrangeTeamsAndScheduleFromRegistered()" class="w-full py-2.5 px-4 rounded-2xl btn-td-primary text-xs sm:text-sm font-extrabold shadow-md">
                                     ⚡ Xếp đội & Tạo lịch thi đấu
                                 </button>
@@ -795,11 +809,14 @@
                                 <button type="button" onclick="approveAllPendingAthletes()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-2xs transition">
                                     ✅ Duyệt tất cả VĐV chờ duyệt
                                 </button>
+                                <button type="button" onclick="importAthletesFromHub()" class="px-3.5 py-2 rounded-xl bg-td-primary hover:bg-td-dark text-white text-xs font-extrabold shadow-2xs transition">
+                                    📥 Lấy VĐV từ TamDiepHub & xếp đội
+                                </button>
                                 <button type="button" onclick="loadSampleTestAthletes()" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold shadow-2xs transition">
                                     🧪 Tạo dữ liệu test (24 VĐV mẫu)
                                 </button>
-                                <button type="button" onclick="clearAllAthletesAndSchedule()" class="px-3.5 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-extrabold transition">
-                                    🗑️ Xóa trắng danh sách
+                                <button type="button" onclick="clearAllAthletesAndSchedule()" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shadow-2xs transition">
+                                    🗑️ Xóa toàn bộ dữ liệu
                                 </button>
                             </div>
                         </div>
@@ -2283,12 +2300,68 @@
             showToast(`🧪 Đã nạp ${SAMPLE_PLAYERS.length} VĐV mẫu đã duyệt! Hãy bấm "Xếp đội & Tạo lịch thi đấu".`);
         }
 
+        // Lấy VĐV đã duyệt trên TamDiepHub (tam_diep_players) làm dữ liệu tạm, rồi tự xếp đội
+        async function importAthletesFromHub() {
+            if (!isBtcMode()) {
+                showToast('Chỉ chế độ BTC mới được lấy dữ liệu từ TamDiepHub.');
+                openRoleAuthModal('BTC');
+                return;
+            }
+            let players;
+            try {
+                players = await fbRest('GET', 'tam_diep_players');
+            } catch (err) {
+                console.error('Hub import error:', err);
+                showToast('⚠️ Không đọc được danh sách VĐV từ TamDiepHub.');
+                return;
+            }
+            const list = Object.values(players || {})
+                .filter(p => p && p.status === 'approved' && String(p.name || '').trim());
+            const existingHub = new Set(appState.athletes.map(a => a.hubId).filter(Boolean));
+            const fresh = list.filter(p => !existingHub.has(p.id));
+            if (!fresh.length) {
+                showToast(list.length ? 'Tất cả VĐV từ TamDiepHub đã có trong danh sách.' : 'TamDiepHub chưa có VĐV nào được duyệt.');
+                return;
+            }
+            const size = Math.max(0, parseInt(document.getElementById('btc-team-size-select')?.value || '5', 10) || 0) || 5;
+            const totalApproved = appState.athletes.filter(a => !a.pendingApproval).length + fresh.length;
+            const teamCount = Math.max(2, Math.min(8, Math.floor(totalApproved / size)));
+            if (!confirm(`Lấy ${fresh.length} VĐV đã duyệt từ TamDiepHub (dữ liệu tạm, không gồm SĐT & ảnh) rồi xếp ${teamCount} đội × ${size} người và tạo lịch thi đấu?`)) return;
+
+            const baseIdx = appState.athletes.length;
+            fresh.forEach((p, idx) => {
+                const rating = Number(p.tdScore ?? p.score ?? p.refScore);
+                appState.athletes.push({
+                    id: `ath_hub_${String(p.id).replace(/[^A-Za-z0-9_-]/g, '')}`,
+                    hubId: String(p.id),
+                    code: String(p.code || `TĐP-${2001 + baseIdx + idx}`).slice(0, 40),
+                    teamId: '',
+                    club: String(p.club || 'VĐV Tự do Tam Điệp').slice(0, 120),
+                    pendingApproval: false,
+                    order: baseIdx + idx + 1,
+                    name: String(p.name).trim().slice(0, 100),
+                    gender: p.gender === 'Nữ' ? 'Nữ' : 'Nam',
+                    rating: Number.isFinite(rating) && rating >= 0 && rating <= 10 ? Math.round(rating * 100) / 100 : 3.0,
+                    avatar: ''
+                });
+            });
+
+            const countSel = document.getElementById('btc-team-count-select');
+            if (countSel) countSel.value = String(teamCount);
+            const sizeSel = document.getElementById('btc-team-size-select');
+            if (sizeSel) sizeSel.value = String(size);
+            appState.teamsArranged = false;
+            arrangeTeamsAndScheduleFromRegistered();
+        }
+
         function clearAllAthletesAndSchedule() {
             if (!isBtcMode()) {
                 showToast('Chỉ chế độ BTC mới được xóa danh sách.');
                 return;
             }
-            if (!confirm('Xóa toàn bộ VĐV đã đăng ký, đội hình và lịch thi đấu về trống ban đầu?')) return;
+            const typed = prompt('XÓA TOÀN BỘ dữ liệu giải: VĐV, đăng ký chờ duyệt, đội hình, lịch & tỷ số (không khôi phục được).\n\nGõ XOA để xác nhận:');
+            if (typed === null) return;
+            if (typed.trim().toUpperCase() !== 'XOA') { showToast('Đã hủy: chưa gõ đúng XOA.'); return; }
             const curWave = getWaveInterval();
             const curTarget = getTargetScore();
             appState = buildEmptyInitialState();
@@ -2316,6 +2389,8 @@
             const pendingCount = appState.athletes.filter(a => a.pendingApproval).length;
             const teamCount = Math.max(2, Math.min(8, parseInt(document.getElementById('btc-team-count-select')?.value || '4', 10)));
             const assignMode = document.getElementById('btc-assign-mode-select')?.value || 'BALANCED';
+
+            const teamSize = Math.max(0, parseInt(document.getElementById('btc-team-size-select')?.value || '0', 10) || 0);
 
             if (approvedAthletes.length < teamCount * 2) {
                 const extraMsg = pendingCount > 0 ? ` (Hiện còn ${pendingCount} VĐV chưa được BTC duyệt)` : '';
@@ -2350,7 +2425,7 @@
                 });
                 sorted.forEach((ath, idx) => {
                     const tid = teamIds[idx % teamCount];
-                    buckets[tid].push(ath);
+                    if (!teamSize || buckets[tid].length < teamSize) buckets[tid].push(ath);
                 });
             } else {
                 const females = approvedAthletes
@@ -2361,19 +2436,33 @@
                     .sort((a, b) => (parseFloat(b.rating) || 0) - (parseFloat(a.rating) || 0));
 
                 const distributeSnake = (list, startOffset = 0) => {
-                    list.forEach((ath, i) => {
-                        const row = Math.floor(i / teamCount);
-                        const col = i % teamCount;
-                        const teamIdx = (row % 2 === 0)
-                            ? (col + startOffset) % teamCount
-                            : (teamCount - 1 - col + startOffset) % teamCount;
-                        buckets[teamIds[teamIdx]].push(ath);
+                    let i = 0;
+                    list.forEach(ath => {
+                        // Bỏ qua đội đã đủ người (khi giới hạn số VĐV / đội)
+                        for (let tries = 0; tries < teamCount * 2; tries++, i++) {
+                            const row = Math.floor(i / teamCount);
+                            const col = i % teamCount;
+                            const teamIdx = (row % 2 === 0)
+                                ? (col + startOffset) % teamCount
+                                : (teamCount - 1 - col + startOffset) % teamCount;
+                            const bucket = buckets[teamIds[teamIdx]];
+                            if (!teamSize || bucket.length < teamSize) { bucket.push(ath); i++; return; }
+                        }
                     });
                 };
 
-                distributeSnake(males, 0);
+                // Nữ xếp trước để mỗi đội đều có suất Nữ, Nam lấp phần còn lại
                 distributeSnake(females, 1);
+                distributeSnake(males, 0);
             }
+
+            const assignedIds = new Set();
+            teamIds.forEach(tid => buckets[tid].forEach(a => assignedIds.add(a.id)));
+            let reserveOrder = 1;
+            approvedAthletes.forEach(a => {
+                if (!assignedIds.has(a.id)) { a.teamId = ''; a.order = reserveOrder++; }
+            });
+            const reserveCount = approvedAthletes.length - assignedIds.size;
 
             teamIds.forEach(tid => {
                 buckets[tid].forEach((ath, idx) => {
@@ -2390,7 +2479,7 @@
             populateTeamSelects();
             syncDynamicSummaries();
             syncRoleUI();
-            showToast(`⚡ Đã xếp ${approvedAthletes.length} VĐV đã duyệt vào ${teamCount} đội & tạo ${appState.matches.length} trận vòng tròn!`);
+            showToast(`⚡ Đã xếp ${assignedIds.size} VĐV vào ${teamCount} đội & tạo ${appState.matches.length} trận vòng tròn!${reserveCount > 0 ? ` (${reserveCount} VĐV dự bị chưa vào đội)` : ''}`);
         }
 
         function syncDynamicSummaries() {
