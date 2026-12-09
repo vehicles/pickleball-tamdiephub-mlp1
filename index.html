@@ -3353,7 +3353,7 @@
                         <div class="pt-2.5 border-t border-white/15 flex items-center justify-between gap-3 text-xs text-amber-100/90">
                             <div class="min-w-0 space-y-1">
                                 <span class="block italic truncate">“Kết nối đam mê · Chinh phục đỉnh cao”</span>
-                                <span class="block font-mono font-bold text-[#FDE047] whitespace-nowrap">EST. 2026 · Quét QR để xem thẻ</span>
+                                <span class="block font-mono font-bold text-[#FDE047] whitespace-nowrap">EST. 2026</span>
                             </div>
                             <div data-card-qr="${escapeHTML(ath.id)}" class="w-[72px] h-[72px] shrink-0 rounded-xl bg-white p-1.5 shadow-md" aria-label="Mã QR mở thẻ VĐV ${escapeHTML(ath.name)}" role="img"></div>
                         </div>
@@ -3740,11 +3740,9 @@
             ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(64, 1160, qrX - 100, 2);
             ctx.textAlign = 'left';
             ctx.fillStyle = '#FDE68A'; ctx.font = `italic 400 28px ${FONT}`;
-            ctx.fillText('“Kết nối đam mê · Chinh phục đỉnh cao”', 64, 1212);
-            ctx.fillStyle = '#FDE047'; ctx.font = `700 24px ${FONT}`;
-            ctx.fillText('EST. 2026 · Quét mã QR để xem thẻ', 64, 1254);
-            ctx.fillStyle = 'rgba(204,251,241,0.8)'; ctx.font = `500 20px ${FONT}`;
-            ctx.fillText('vehicles.github.io/pickleball-tamdiephub-mlp1', 64, 1292);
+            ctx.fillText('“Kết nối đam mê · Chinh phục đỉnh cao”', 64, 1232);
+            ctx.fillStyle = '#FDE047'; ctx.font = `700 26px ${FONT}`;
+            ctx.fillText('EST. 2026', 64, 1284);
 
             if (window.qrcode) {
                 ctx.fillStyle = '#FFFFFF'; canvasRoundRect(ctx, qrX, qrY - 40, qrSize, qrSize, 20); ctx.fill();
