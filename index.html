@@ -2494,7 +2494,7 @@
             const teamCount = Math.max(2, Math.min(8, Math.floor(totalApproved / size)));
             if (!(await uiConfirm({
                 title: 'Lấy VĐV từ TamDiepHub?',
-                message: `Lấy ${fresh.length} VĐV đã duyệt từ TamDiepHub (dữ liệu tạm, không gồm SĐT & ảnh), rồi xếp ${teamCount} đội × ${size} người và tạo lịch thi đấu.`,
+                message: `Lấy ${fresh.length} VĐV đã duyệt từ TamDiepHub (không gồm SĐT; ảnh đại diện hiển thị trực tiếp từ Hub), rồi xếp ${teamCount} đội × ${size} người và tạo lịch thi đấu.`,
                 confirmText: 'Lấy VĐV & xếp đội'
             }))) return;
 
@@ -3146,8 +3146,43 @@
         }
 
         // ==================== AVATAR & THẺ VĐV ĐIỆN TỬ CAO CẤP (TÊN 1 DÒNG KHÔNG XUỐNG DÒNG) ====================
+        // Ảnh VĐV lấy từ TamDiepHub: VĐV nhập từ Hub (có hubId) không chép ảnh vào dữ liệu giải
+        // (để dữ liệu đồng bộ 3 giây/lần luôn nhẹ), mà tải riêng ảnh từng người khi thẻ được hiển thị.
+        // Cache: hubId -> chuỗi ảnh | '' (Hub không có ảnh) | null (đang tải)
+        const hubAvatarCache = new Map();
+        const SAFE_IMAGE_DATA_URL = /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/;
+
+        function safeHubId(ath) {
+            return String(ath?.hubId || '').replace(/[^A-Za-z0-9_-]/g, '');
+        }
+
+        // Gắn vào thẻ <img> để khi ảnh Hub tải xong thì cập nhật ngay, không cần vẽ lại cả trang
+        function hubAvatarAttr(ath) {
+            const id = safeHubId(ath);
+            return id && !(ath.avatar && ath.avatar.startsWith('data:image/')) ? `data-hub-avatar="${id}"` : '';
+        }
+
+        function loadHubAvatar(hubId) {
+            if (!hubId || hubAvatarCache.has(hubId)) return;
+            hubAvatarCache.set(hubId, null);
+            fetch(`${DEFAULT_DB_URL}/tam_diep_players/${hubId}/avatar.json`, { cache: 'no-store' })
+                .then(r => (r.ok ? r.json() : null))
+                .then(v => {
+                    const ok = typeof v === 'string' && SAFE_IMAGE_DATA_URL.test(v);
+                    hubAvatarCache.set(hubId, ok ? v : '');
+                    if (ok) document.querySelectorAll(`img[data-hub-avatar="${hubId}"]`).forEach(img => { img.src = v; });
+                })
+                .catch(() => hubAvatarCache.set(hubId, ''));
+        }
+
         function getAthleteAvatarSrc(ath) {
             if (ath && ath.avatar && ath.avatar.startsWith('data:image/')) return ath.avatar;
+            const hubId = safeHubId(ath);
+            if (hubId) {
+                const cached = hubAvatarCache.get(hubId);
+                if (cached) return cached;
+                if (cached === undefined) loadHubAvatar(hubId);
+            }
             const initials = encodeURIComponent((ath?.name || 'TD').trim().slice(0, 2).toUpperCase());
             return `https://ui-avatars.com/api/?name=${initials}&background=00686B&color=FDE047&size=256&bold=true`;
         }
@@ -3252,7 +3287,7 @@
                         <div class="flex items-center gap-4 sm:gap-5">
                             <div class="relative shrink-0">
                                 <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl p-1 bg-gradient-to-br from-[#FDE047] via-[#F5B316] to-[#FF6B35] shadow-[0_10px_25px_rgba(0,0,0,0.4)]">
-                                    <img src="${avatarSrc}" alt="${escapeHTML(ath.name)}" class="w-full h-full object-cover rounded-[13px] bg-white">
+                                    <img src="${avatarSrc}" ${hubAvatarAttr(ath)} alt="${escapeHTML(ath.name)}" class="w-full h-full object-cover rounded-[13px] bg-white">
                                 </div>
                                 <span class="absolute -bottom-2.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-[#001F21] border border-[#FDE047] text-[#FDE047] font-mono text-xs font-black shadow whitespace-nowrap">
                                     STT #${ath.order}
@@ -3626,7 +3661,7 @@
                         <span class="w-8 h-8 rounded-xl bg-td-dark text-[#FDE047] font-mono font-black text-xs flex items-center justify-center shrink-0">
                             #${m.order}
                         </span>
-                        <img src="${getAthleteAvatarSrc(m)}" alt="${escapeHTML(m.name)}" class="w-11 h-11 rounded-xl object-cover border-2 border-td-gold/60 bg-white shadow-2xs shrink-0">
+                        <img src="${getAthleteAvatarSrc(m)}" ${hubAvatarAttr(m)} alt="${escapeHTML(m.name)}" class="w-11 h-11 rounded-xl object-cover border-2 border-td-gold/60 bg-white shadow-2xs shrink-0">
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center gap-2 flex-nowrap">
                                 <span class="font-bold text-sm sm:text-[15px] text-td-textMain leading-snug whitespace-nowrap truncate" title="${escapeHTML(m.name)}">${escapeHTML(m.name)}</span>
