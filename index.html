@@ -1192,6 +1192,7 @@
             <div class="grid gap-2">
                 <button type="button" id="card-export-share" onclick="shareAthleteCardImage()" class="hidden w-full py-3.5 rounded-2xl btn-td-orange font-extrabold text-sm shadow">📤 Chia sẻ / Lưu vào Ảnh</button>
                 <a id="card-export-download" href="#" download class="w-full py-3.5 rounded-2xl bg-teal-700 hover:bg-teal-800 text-white text-center font-extrabold text-sm">⬇️ Tải ảnh về máy</a>
+                <button type="button" onclick="pickCardHdPhoto(cardExportAthId)" class="w-full py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm">📷 Ảnh bị mờ? Chọn ảnh nét từ máy</button>
             </div>
         </div>
     </div>
@@ -3539,8 +3540,34 @@
                     <button type="button" onclick="copyAthleteCardLink('${id}')" class="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-white/95 hover:bg-white text-td-dark border border-[#E5C158] font-bold text-sm shadow">
                         🔗 <span>Sao chép link thẻ</span>
                     </button>
-                </div>`;
+                    <button type="button" onclick="pickCardHdPhoto('${id}')" class="sm:col-span-2 w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-sm shadow">
+                        📷 <span>Chọn ảnh nét từ máy để tải thẻ</span>
+                    </button>
+                </div>
+                <p class="mt-2.5 text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-center leading-relaxed">Ảnh đại diện lưu trên web nhỏ nên thẻ có thể mờ. Chọn ảnh gốc trong máy để thẻ đăng Facebook nét hơn (ảnh chỉ dùng để tạo thẻ, không tải lên web).</p>`;
         }
+
+        // Ảnh gốc độ phân giải cao chọn từ máy, chỉ giữ trong trình duyệt để vẽ thẻ (không lưu lên Firebase)
+        const cardHdPhotos = {};
+        function pickCardHdPhoto(athId) {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = 'image/*';
+            input.onchange = () => {
+                const file = input.files && input.files[0];
+                if (!file) return;
+                const url = URL.createObjectURL(file);
+                const img = new Image();
+                img.onload = () => {
+                    cardHdPhotos[athId] = img;
+                    downloadAthleteCard(athId, null);
+                };
+                img.onerror = () => { URL.revokeObjectURL(url); showToast('⚠️ Không đọc được ảnh này, hãy chọn ảnh JPG/PNG khác.'); };
+                img.src = url;
+            };
+            input.click();
+        }
+        let cardExportAthId = '';
 
         function copyAthleteCardLink(athId) {
             const ath = appState.athletes.find(a => a.id === athId);
@@ -3680,7 +3707,8 @@
             ctx.fillStyle = frame; canvasRoundRect(ctx, avX, avY, AV, AV, 52); ctx.fill();
             ctx.restore();
             const avatarSrc = getAthleteAvatarSrc(ath);
-            const avatarImg = avatarSrc.startsWith('data:image/') ? await loadCanvasImage(avatarSrc) : null;
+            const avatarImg = cardHdPhotos[ath.id]
+                || (avatarSrc.startsWith('data:image/') ? await loadCanvasImage(avatarSrc) : null);
             ctx.save();
             canvasRoundRect(ctx, avX + 10, avY + 10, AV - 20, AV - 20, 44); ctx.clip();
             if (avatarImg) {
@@ -3774,6 +3802,8 @@
         async function downloadAthleteCard(athId, btn) {
             const ath = appState.athletes.find(a => a.id === athId);
             if (!ath) return;
+            cardExportAthId = athId;
+            if (!btn) showToast('⏳ Đang tạo ảnh thẻ…');
             const label = btn?.querySelector('span');
             const oldText = label?.textContent;
             if (btn) btn.disabled = true;
