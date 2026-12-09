@@ -296,6 +296,10 @@
                                         <i data-lucide="trophy" class="w-5 h-5 text-[#FDE047]"></i>
                                         <span>Điều hành giải</span>
                                     </button>
+                                    <a href="#" data-zalo-link target="_blank" rel="noopener noreferrer" class="hidden w-full sm:w-auto items-center justify-center gap-2 px-6 py-4 rounded-2xl font-bold text-sm sm:text-base text-white bg-[#0068FF] hover:bg-[#0055D4] shadow-lg transition-all">
+                                        <i data-lucide="message-circle" class="w-5 h-5"></i>
+                                        <span>Nhóm Zalo</span>
+                                    </a>
                                     <a href="#thu-moi" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-4 rounded-2xl font-semibold text-sm text-amber-200 bg-[#00282A]/75 hover:bg-[#00282A] border border-td-gold/60 transition-all">
                                         <i data-lucide="mail-open" class="w-4 h-4 text-[#FDE047]"></i>
                                         <span>Thư mời</span>
@@ -553,6 +557,22 @@
                         <p class="text-sm text-td-textMuted mb-6">
                             Điền thông tin để gửi đăng ký vào mục <strong>Chờ BTC duyệt</strong> (cấp mã thẻ <strong>TĐP-XXXX</strong>). Sau khi xác nhận, bạn sẽ được chuyển về trang <strong>Danh sách</strong>; Ban Tổ Chức sẽ duyệt hồ sơ và phân bổ về đội thi đấu sau.
                         </p>
+
+                        <div data-zalo-wrap class="hidden mb-6 p-4 rounded-2xl bg-[#0068FF]/5 border border-[#0068FF]/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div class="flex items-start gap-3">
+                                <div class="w-10 h-10 rounded-xl bg-[#0068FF] text-white flex items-center justify-center shrink-0">
+                                    <i data-lucide="message-circle" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <div class="font-display font-extrabold text-sm text-[#0049B8]">Tham gia nhóm Zalo giải đấu</div>
+                                    <div class="text-xs text-td-textMuted">Nhận thông báo lịch thi đấu, xếp đội và kết quả từ BTC.</div>
+                                </div>
+                            </div>
+                            <a href="#" data-zalo-link target="_blank" rel="noopener noreferrer" class="hidden shrink-0 items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-[#0068FF] hover:bg-[#0055D4] transition">
+                                <span>Vào nhóm Zalo</span>
+                                <i data-lucide="external-link" class="w-4 h-4"></i>
+                            </a>
+                        </div>
 
                         <form id="athlete-register-form" onsubmit="handleAthleteRegistration(event)" class="space-y-4">
                             <div class="grid sm:grid-cols-2 gap-4">
@@ -2027,6 +2047,26 @@
                 if (Date.now() - fbLastPushAt < 1200) return;
                 pullFromFirebaseNow(false, true, false);
             }, 3000);
+        }
+
+        async function loadZaloLinkFromHub() {
+            const getJson = (p, query = '') => fetch(`${DEFAULT_DB_URL}/${p}.json${query}`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+            const ids = Object.keys((await getJson('tam_diep_events', '?shallow=true')) || {});
+            for (const id of ids) {
+                const [zalo, reg, app, status] = await Promise.all(
+                    ['zaloLink', 'registerUrl', 'appLink', 'status'].map(k => getJson(`tam_diep_events/${id}/${k}`))
+                );
+                if (!zalo || !/^https:\/\//i.test(zalo) || status === 'Đã hoàn thành') continue;
+                const pointsHere = /pickleball-tamdiephub-mlp1/i.test(`${reg || ''} ${app || ''}`) || !reg;
+                if (!pointsHere) continue;
+                document.querySelectorAll('[data-zalo-link]').forEach(a => {
+                    a.href = zalo;
+                    a.classList.remove('hidden');
+                    a.classList.add('inline-flex');
+                });
+                document.querySelectorAll('[data-zalo-wrap]').forEach(el => el.classList.remove('hidden'));
+                return;
+            }
         }
 
         function escapeHTML(str) {
@@ -3790,6 +3830,7 @@
             syncPageFromHash();
             startFirebasePolling();
             restoreAuthSession();
+            loadZaloLinkFromHub();
             if (typeof lucide !== 'undefined') lucide.createIcons();
         });
     </script>
