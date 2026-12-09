@@ -1178,6 +1178,29 @@
         </div>
     </div>
 
+    <!-- Cửa sổ xem livestream từng trận (YouTube / Facebook) -->
+    <div id="stream-modal" class="hidden fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="stream-modal-title" onclick="if (event.target === this) closeMatchStream()">
+        <div class="w-full max-w-4xl bg-[#00282A] rounded-3xl overflow-hidden shadow-2xl border-2 border-[#E5C158]">
+            <div class="flex items-start justify-between gap-3 px-4 sm:px-5 py-3 text-white">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <span id="stream-modal-badge" class="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-xs font-black tracking-wider"><span class="w-2 h-2 rounded-full bg-white live-dot"></span>TRỰC TIẾP</span>
+                        <h3 id="stream-modal-title" class="font-display font-extrabold text-sm sm:text-base truncate"></h3>
+                    </div>
+                    <p id="stream-modal-sub" class="text-xs text-teal-100/85 mt-0.5"></p>
+                </div>
+                <button type="button" onclick="closeMatchStream()" aria-label="Đóng video" class="shrink-0 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white text-lg font-bold">✕</button>
+            </div>
+            <div class="relative w-full aspect-video bg-black">
+                <iframe id="stream-modal-frame" src="about:blank" title="Video phát trực tiếp trận đấu" class="absolute inset-0 w-full h-full" frameborder="0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3 text-xs text-teal-100/90">
+                <span>Video không phát? Mở trực tiếp trên ứng dụng.</span>
+                <a id="stream-modal-external" href="#" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold">Mở trong ứng dụng ↗</a>
+            </div>
+        </div>
+    </div>
+
     <!-- Hộp thoại xác nhận / nhập liệu dùng chung (thay cho confirm() / prompt() của trình duyệt) -->
     <div id="ui-dialog" class="hidden fixed inset-0 z-[70] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="ui-dialog-title" aria-describedby="ui-dialog-message">
         <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
@@ -4080,6 +4103,8 @@
 
                         ${statusBanner}
 
+                        ${renderMatchStreamBar(m, isLiveNow, finished)}
+
                         <div class="grid grid-cols-1 sm:grid-cols-11 gap-3 sm:gap-2 items-stretch pt-1">
                             <!-- Đội A -->
                             <div class="sm:col-span-5 p-3.5 sm:p-4 rounded-2xl bg-td-body border border-td-border flex flex-col justify-between space-y-3">
@@ -4121,6 +4146,155 @@
                     </div>
                 `;
             }).join('');
+        }
+
+        // ==================== LIVESTREAM TỪNG TRẬN (YouTube / Facebook) ====================
+        // BTC gắn link phát trực tiếp cho từng trận (lưu ở match.streamUrl, đồng bộ Firebase cùng lịch thi đấu).
+        // Khán giả bấm "Xem trực tiếp" để mở video trong cửa sổ riêng (không bị tải lại khi tỷ số cập nhật).
+        function parseStreamUrl(raw) {
+            let url;
+            try { url = new URL(String(raw || '').trim()); } catch (_) { return null; }
+            if (url.protocol !== 'https:') return null;
+            const host = url.hostname.replace(/^(www|m|mobile|web)\./, '');
+            if (host === 'youtu.be' || host === 'youtube.com' || host === 'music.youtube.com') {
+                let id = '';
+                if (host === 'youtu.be') id = url.pathname.slice(1).split('/')[0];
+                else if (url.searchParams.get('v')) id = url.searchParams.get('v');
+                else {
+                    const m = url.pathname.match(/^\/(live|shorts|embed)\/([A-Za-z0-9_-]{6,})/);
+                    if (m) id = m[2];
+                }
+                id = /^[A-Za-z0-9_-]{6,20}$/.test(id) ? id : '';
+                return {
+                    platform: 'YouTube',
+                    url: url.href,
+                    embed: id ? `https://www.youtube.com/embed/${id}?autoplay=1&rel=0&playsinline=1` : ''
+                };
+            }
+            if (host === 'facebook.com' || host === 'fb.watch' || host === 'fb.com') {
+                return {
+                    platform: 'Facebook',
+                    url: url.href,
+                    embed: `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(url.href)}&show_text=false&autoplay=true&allowfullscreen=true`
+                };
+            }
+            return null;
+        }
+
+        function renderMatchStreamBar(m, isLiveNow, finished) {
+            const stream = parseStreamUrl(m.streamUrl);
+            const btc = isBtcMode();
+            if (!stream && !btc) return '';
+
+            const icon = stream?.platform === 'Facebook' ? '📘' : '▶';
+            const watchLabel = finished ? 'Xem lại video trận đấu' : 'Xem trực tiếp';
+            const watchBtn = stream ? `
+                <button type="button" onclick="openMatchStream('${escapeHTML(m.id)}')" class="w-full whitespace-nowrap inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl ${finished ? 'bg-slate-700 hover:bg-slate-800' : 'bg-rose-600 hover:bg-rose-700'} text-white text-sm font-extrabold shadow-md transition">
+                    ${isLiveNow ? '<span class="w-2 h-2 rounded-full bg-white live-dot" aria-hidden="true"></span>' : ''}
+                    <span>${icon} ${watchLabel}</span>
+                    <span class="text-xs font-bold opacity-85">· ${stream.platform}</span>
+                </button>` : '';
+
+            if (!btc) return `<div class="flex">${watchBtn}</div>`;
+
+            return `
+                <div class="flex flex-wrap items-center gap-2 p-2.5 rounded-2xl bg-slate-50 border border-dashed border-slate-300">
+                    ${watchBtn || '<span class="w-full text-xs font-bold text-slate-500 px-1">📺 Chưa gắn link livestream cho trận này</span>'}
+                    <button type="button" onclick="editMatchStreamLink('${escapeHTML(m.id)}')" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white hover:bg-teal-50 border border-td-primary/40 text-td-dark text-xs font-extrabold transition">
+                        🔗 ${stream ? 'Sửa link' : 'Gắn link livestream'}
+                    </button>
+                    ${stream ? `
+                    <button type="button" onclick="removeMatchStreamLink('${escapeHTML(m.id)}')" aria-label="Gỡ link livestream" class="px-3 py-2.5 rounded-2xl bg-white hover:bg-rose-50 border border-rose-200 text-rose-700 text-xs font-extrabold transition">
+                        ✕ Gỡ link
+                    </button>` : ''}
+                </div>`;
+        }
+
+        async function editMatchStreamLink(matchId) {
+            if (!isBtcMode()) {
+                showToast('🔒 Chỉ chế độ BTC mới được gắn link livestream.');
+                openRoleAuthModal('BTC');
+                return;
+            }
+            const match = appState.matches.find(x => x.id === matchId);
+            if (!match) return;
+            const teamA = appState.teams[match.teamA]?.name || match.teamA;
+            const teamB = appState.teams[match.teamB]?.name || match.teamB;
+            const raw = await uiPrompt({
+                title: `Link livestream ${match.id}`,
+                message: `${teamA} vs ${teamB}\nDán link YouTube hoặc Facebook (VD: youtube.com/live/…, youtu.be/…, facebook.com/…/videos/…).`,
+                confirmText: 'Lưu link',
+                input: { label: 'Link phát trực tiếp', value: match.streamUrl || '', placeholder: 'https://youtube.com/live/...' }
+            });
+            if (raw === null) return;
+            if (!raw.trim()) { await removeMatchStreamLink(matchId, true); return; }
+            const stream = parseStreamUrl(raw);
+            if (!stream) {
+                showToast('⚠️ Link chưa hợp lệ: chỉ nhận link https của YouTube hoặc Facebook.');
+                return;
+            }
+            match.streamUrl = stream.url;
+            saveState();
+            renderOperationsView();
+            showToast(stream.embed
+                ? `📺 Đã gắn link ${stream.platform} cho trận ${match.id}.`
+                : `📺 Đã gắn link ${stream.platform}. Link kênh không xem được ngay trên trang, khán giả sẽ được mở sang ${stream.platform}.`);
+        }
+
+        async function removeMatchStreamLink(matchId, skipConfirm = false) {
+            if (!isBtcMode()) return;
+            const match = appState.matches.find(x => x.id === matchId);
+            if (!match || !match.streamUrl) return;
+            if (!skipConfirm && !(await uiConfirm({
+                title: 'Gỡ link livestream?',
+                message: `Khán giả sẽ không còn thấy nút Xem trực tiếp ở trận ${match.id}.`,
+                confirmText: 'Gỡ link',
+                danger: true
+            }))) return;
+            delete match.streamUrl;
+            saveState();
+            renderOperationsView();
+            showToast(`Đã gỡ link livestream trận ${match.id}.`);
+        }
+
+        function openMatchStream(matchId) {
+            const match = appState.matches.find(x => x.id === matchId);
+            const stream = parseStreamUrl(match?.streamUrl);
+            if (!match || !stream) return;
+            // Link không nhúng được (VD: link kênh YouTube) -> mở thẳng sang nền tảng
+            if (!stream.embed) {
+                window.open(stream.url, '_blank', 'noopener');
+                return;
+            }
+            const teamA = appState.teams[match.teamA]?.name || match.teamA;
+            const teamB = appState.teams[match.teamB]?.name || match.teamB;
+            document.getElementById('stream-modal-title').textContent = `${match.id} · ${teamA} vs ${teamB}`;
+            document.getElementById('stream-modal-sub').textContent = `${match.round || ''} · Phát trên ${stream.platform}`;
+            const targetPts = getTargetScore();
+            const finished = Number(match.scoreA) >= targetPts || Number(match.scoreB) >= targetPts;
+            const badge = document.getElementById('stream-modal-badge');
+            if (badge) {
+                badge.innerHTML = finished ? '🎬 VIDEO' : '<span class="w-2 h-2 rounded-full bg-white live-dot"></span>TRỰC TIẾP';
+                badge.classList.toggle('bg-rose-600', !finished);
+                badge.classList.toggle('bg-slate-600', finished);
+            }
+            const ext = document.getElementById('stream-modal-external');
+            ext.href = stream.url;
+            ext.textContent = `Mở trong ứng dụng ${stream.platform} ↗`;
+            document.getElementById('stream-modal-frame').src = stream.embed;
+            document.getElementById('stream-modal').classList.remove('hidden');
+            document.addEventListener('keydown', streamModalEscHandler);
+        }
+
+        function streamModalEscHandler(e) {
+            if (e.key === 'Escape') closeMatchStream();
+        }
+
+        function closeMatchStream() {
+            document.getElementById('stream-modal')?.classList.add('hidden');
+            const frame = document.getElementById('stream-modal-frame');
+            if (frame) frame.src = 'about:blank'; // dừng phát video
+            document.removeEventListener('keydown', streamModalEscHandler);
         }
 
         window.addEventListener('hashchange', syncPageFromHash);
