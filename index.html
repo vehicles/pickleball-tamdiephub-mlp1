@@ -169,12 +169,16 @@
                     <div class="logo-3d-badge w-14 h-14 sm:w-16 sm:h-16 shrink-0 ring-2 ring-teal-500/40" data-club-logo="header"></div>
                     <div class="flex flex-col leading-tight">
                         <span class="font-display font-extrabold text-base sm:text-lg text-td-dark tracking-tight">PickleHub</span>
-                        <span class="text-[10px] sm:text-[11px] font-extrabold text-td-primary tracking-wider uppercase whitespace-nowrap">TAM ĐIỆP · NINH BÌNH</span>
+                        <span class="text-[10px] sm:text-[11px] font-extrabold text-td-primary tracking-wider uppercase whitespace-nowrap">Giải MLP Tam Điệp 2026</span>
                     </div>
                 </a>
 
                 <!-- Desktop Navigation -->
                 <nav class="hidden lg:flex items-center gap-6 text-sm font-bold text-td-textMain">
+                    <a href="https://vehicles.github.io/pickleball-tamdiephub/" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-td-lightBg/80 border border-td-border text-td-dark hover:bg-td-lightBg transition-colors" title="Về trang Bảng xếp hạng điểm trình Tam Điệp (PickleHub)">
+                        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                        <span>Bảng xếp hạng</span>
+                    </a>
                     <a href="#trang-chu" id="nav-link-home" onclick="switchPageView('home'); return false;" class="nav-link-active hover:text-td-primary transition-colors py-2">Thư mời</a>
                     <a href="#danh-sach-doi" id="nav-link-teams" onclick="switchPageView('teams'); return false;" class="hover:text-td-primary transition-colors py-2 inline-flex items-center gap-1.5">
                         <span>Danh sách</span>
@@ -217,6 +221,10 @@
         <!-- Mobile Dropdown Menu -->
         <div id="mobile-menu" class="hidden lg:hidden bg-td-card border-t border-td-border px-4 pt-3 pb-6 shadow-xl rounded-b-3xl">
             <nav class="flex flex-col space-y-1 text-base font-bold text-td-textMain">
+                <a href="https://vehicles.github.io/pickleball-tamdiephub/" class="px-3.5 py-2.5 mb-1 rounded-xl bg-td-lightBg/70 border border-td-border text-td-dark flex items-center gap-2.5">
+                    <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                    <span>Về Bảng xếp hạng Tam Điệp</span>
+                </a>
                 <a href="#trang-chu" onclick="closeMobileMenu(); switchPageView('home'); return false;" class="px-3.5 py-2.5 rounded-xl hover:bg-td-body hover:text-td-primary">Thư mời</a>
                 <a href="#danh-sach-doi" onclick="closeMobileMenu(); switchPageView('teams'); return false;" class="px-3.5 py-2.5 rounded-xl hover:bg-td-body hover:text-td-primary flex items-center justify-between">
                     <span>Danh sách</span>
@@ -955,6 +963,7 @@
                         <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#FDE047]"></span><a href="#dang-ky" onclick="switchPageView('register'); return false;" class="hover:text-[#FDE047]">Đăng ký</a></li>
                         <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#FDE047]"></span><a href="#danh-sach-doi" onclick="switchPageView('teams'); return false;" class="hover:text-[#FDE047]">Danh sách</a></li>
                         <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#FDE047]"></span><a href="#dieu-hanh" onclick="switchPageView('operations'); return false;" class="hover:text-[#FDE047]">Điều hành giải</a></li>
+                        <li class="flex items-center gap-2 col-span-2"><span class="w-1.5 h-1.5 rounded-full bg-[#FDE047]"></span><a href="https://vehicles.github.io/pickleball-tamdiephub/" class="hover:text-[#FDE047]">← Bảng xếp hạng điểm trình Tam Điệp</a></li>
                     </ul>
                 </div>
 
@@ -1172,7 +1181,7 @@
         if (typeof lucide !== 'undefined') lucide.createIcons();
 
         // ==================== KHAI BÁO SRC LOGO & BACKDROP (CHỦ ĐỘNG CẬP NHẬT TẠI ĐÂY) ====================
-        const LOGO_SRC = 'td_hub.png';
+        const LOGO_SRC = 'td_hub.jpg';
         const BACKDROP_SRC = 'image_eede7e.jpg';
 
         // ==================== BIỂU TRƯNG TRÒN · TAM ĐIỆP PICKLEBALL CLUB (EST. 2026) ====================
