@@ -1102,10 +1102,11 @@
                 <input type="hidden" id="role-auth-target" value="REFEREE">
 
                 <p id="role-auth-hint" class="text-[11px] text-td-textMuted bg-td-body p-2.5 rounded-xl border border-td-border">
-                    Mật khẩu <strong>Trọng tài</strong> để điều hành bảng điểm trên sân.
+                    Đăng nhập bằng tài khoản BTC hoặc Trọng tài được cấp. Quyền được xác định theo tài khoản.
                 </p>
 
-                <input type="password" id="role-auth-password" required placeholder="Nhập mật khẩu..." class="w-full px-4 py-2.5 rounded-2xl border border-td-border focus:border-td-primary outline-none text-sm">
+                <input type="email" id="role-auth-email" required autocomplete="username" placeholder="Email..." class="w-full px-4 py-2.5 rounded-2xl border border-td-border focus:border-td-primary outline-none text-sm">
+                <input type="password" id="role-auth-password" required autocomplete="current-password" placeholder="Mật khẩu..." class="w-full px-4 py-2.5 rounded-2xl border border-td-border focus:border-td-primary outline-none text-sm">
 
                 <div class="flex gap-2 pt-1">
                     <button type="button" onclick="closeRoleAuthModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Đóng</button>
@@ -1305,11 +1306,7 @@
         // ==================== CẤU HÌNH DỮ LIỆU MLP TAM ĐIỆP TOUR 2026 ====================
         const STORAGE_KEY = 'mlp_tam_diep_state_v5';
 
-        const ROLE_PASSWORDS = {
-            REFEREE: 'tt2027',
-            BTC: 'fast2027',
-            BTC_ALT: '1956'
-        };
+        // Vai trò BTC / Trọng tài lấy từ Firebase Auth + nhánh tam_diep_admins / mlp_referees (không còn mật khẩu ghi cứng)
 
         const CLUB_LIST = [
             'CLB Hóa chất mỏ',
@@ -1454,19 +1451,44 @@
             return buildEmptyInitialState();
         }
 
-        function saveState() {
+        function stripPhoneV3(a) {
+            if (!a || typeof a !== 'object') return a;
+            const { phone, ...rest } = a;
+            return rest;
+        }
+
+        // Máy khách không lưu SĐT xuống bộ nhớ trình duyệt
+        function saveLocalOnly() {
             try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+                const toSave = isBtcMode()
+                    ? appState
+                    : { ...appState, athletes: (appState.athletes || []).map(stripPhoneV3) };
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
             } catch (_) {}
-            pushStateToFirebase(false);
+        }
+
+        // Chỉ BTC / Trọng tài (đã đăng nhập) mới đẩy trạng thái giải lên Firebase
+        function saveState() {
+            saveLocalOnly();
+            if (canScoreMatches()) pushStateToFirebase(false);
         }
 
         // ==================== LƯU DỮ LIỆU FIREBASE REALTIME DATABASE ====================
         const FB_CONFIG_KEY = 'mlp_tam_diep_firebase_cfg_v5';
         const FB_NODE_PATH = 'mlp_tam_diep_cup_v5';
+        const REG_NODE_PATH = 'mlp_registrations_v5';            // đăng ký của khách (chỉ được tạo mới)
+        const PRIVATE_PHONES_PATH = 'mlp_private/athlete_phones';  // SĐT, chỉ BTC đọc được
+        const DEFAULT_DB_URL = 'https://tamdiephub-default-rtdb.asia-southeast1.firebasedatabase.app';
+        const FIREBASE_API_KEY = 'AIzaSyAUgRtC6wgSO_ig4QIWnW9GWrJ0tHrLTps';
+        const AUTH_STORE_KEY = 'mlp_tam_diep_auth_v1';
         let fbEventSource = null;
+        let fbRegEventSource = null;
         let fbPollTimer = null;
         let fbLastPushAt = 0;
+        let authSession = null;
+        let remoteRegistrations = {};
+        let privateAthletePhones = {};
+        let lastRemoteMain = null;
 
         function loadFirebaseConfig() {
             try {
@@ -1481,7 +1503,8 @@
                     }
                 }
             } catch (_) {}
-            return { url: '', secret: '' };
+            // Mặc định dùng DB chung của Tam Điệp Hub: mọi thiết bị đều đồng bộ, không cần cấu hình tay
+            return { url: DEFAULT_DB_URL, secret: '' };
         }
 
         function setFirebaseStatus(text, tone = 'neutral') {
@@ -1612,52 +1635,229 @@
             }
         }
 
-        function buildFirebaseEndpoint(cfg) {
+        function buildFirebaseUrl(path, token = '') {
+            const cfg = loadFirebaseConfig();
             const base = (cfg.url || '').trim().replace(/\/+$/, '');
             if (!base) return '';
-            const query = cfg.secret ? `?auth=${encodeURIComponent(cfg.secret)}` : '';
-            return `${base}/${FB_NODE_PATH}.json${query}`;
+            const auth = token || cfg.secret || '';
+            const query = auth ? `?auth=${encodeURIComponent(auth)}` : '';
+            return path ? `${base}/${path}.json${query}` : `${base}/.json${query}`;
+        }
+
+        async function fbRest(method, path, body) {
+            const token = await getValidIdToken();
+            const url = buildFirebaseUrl(path, token);
+            if (!url) throw new Error('NO_DB_URL');
+            const opts = { method, cache: 'no-store' };
+            if (body !== undefined) {
+                opts.headers = { 'Content-Type': 'application/json' };
+                opts.body = JSON.stringify(body);
+            }
+            const res = await fetch(url, opts);
+            if (!res.ok) {
+                const errBody = await res.text().catch(() => '');
+                throw new Error(`HTTP ${res.status} ${errBody}`);
+            }
+            return res.json();
+        }
+
+        // ==================== ĐĂNG NHẬP BTC / TRỌNG TÀI (Firebase Auth) ====================
+        function saveAuthSession(s) {
+            authSession = s;
+            try {
+                if (s && s.refreshToken) {
+                    localStorage.setItem(AUTH_STORE_KEY, JSON.stringify({ refreshToken: s.refreshToken, uid: s.uid, email: s.email || '' }));
+                } else {
+                    localStorage.removeItem(AUTH_STORE_KEY);
+                }
+            } catch (_) {}
+        }
+
+        function loadAuthSession() {
+            try {
+                const raw = localStorage.getItem(AUTH_STORE_KEY);
+                return raw ? JSON.parse(raw) : null;
+            } catch (_) {
+                return null;
+            }
+        }
+
+        async function signInWithPassword(email, password) {
+            const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FIREBASE_API_KEY}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, password, returnSecureToken: true })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data?.error?.message || 'AUTH_FAILED');
+            return {
+                idToken: data.idToken,
+                refreshToken: data.refreshToken,
+                uid: data.localId,
+                email: data.email,
+                expiresAt: Date.now() + (Number(data.expiresIn) || 3600) * 1000 - 60000
+            };
+        }
+
+        async function refreshIdToken(refreshToken) {
+            const res = await fetch(`https://securetoken.googleapis.com/v1/token?key=${FIREBASE_API_KEY}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(refreshToken)}`
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data?.error?.message || 'REFRESH_FAILED');
+            return {
+                idToken: data.id_token,
+                refreshToken: data.refresh_token,
+                uid: data.user_id,
+                expiresAt: Date.now() + (Number(data.expires_in) || 3600) * 1000 - 60000
+            };
+        }
+
+        async function getValidIdToken() {
+            if (!authSession || !authSession.refreshToken) return '';
+            if (authSession.idToken && Date.now() < authSession.expiresAt) return authSession.idToken;
+            try {
+                const r = await refreshIdToken(authSession.refreshToken);
+                saveAuthSession({ ...authSession, ...r });
+                return r.idToken;
+            } catch (err) {
+                console.error('Token refresh error:', err);
+                // Chỉ đăng xuất khi phiên thật sự hết hạn / bị thu hồi, không phải do mất mạng
+                if (!/fetch|network/i.test(String(err?.message || ''))) {
+                    saveAuthSession(null);
+                    if (currentRole !== 'GUEST') {
+                        currentRole = 'GUEST';
+                        syncRoleUI();
+                        showToast('⚠️ Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.');
+                    }
+                }
+                return '';
+            }
+        }
+
+        async function resolveRoleForUid(uid) {
+            const [isAdmin, isRef] = await Promise.all([
+                fbRest('GET', `tam_diep_admins/${uid}`).catch(() => null),
+                fbRest('GET', `mlp_referees/${uid}`).catch(() => null)
+            ]);
+            if (isAdmin === true) return 'BTC';
+            if (isRef === true) return 'REFEREE';
+            return 'GUEST';
+        }
+
+        async function restoreAuthSession() {
+            const stored = loadAuthSession();
+            if (!stored || !stored.refreshToken) return;
+            authSession = { ...stored, idToken: '', expiresAt: 0 };
+            const token = await getValidIdToken();
+            if (!token) return;
+            const role = await resolveRoleForUid(authSession.uid);
+            if (role === 'GUEST') {
+                saveAuthSession(null);
+                return;
+            }
+            currentRole = role;
+            if (role === 'BTC') await loadPrivatePhones();
+            syncRoleUI();
+            pullFromFirebaseNow(false, true);
+        }
+
+        async function loadPrivatePhones() {
+            if (!isBtcMode()) {
+                privateAthletePhones = {};
+                return;
+            }
+            try {
+                privateAthletePhones = (await fbRest('GET', PRIVATE_PHONES_PATH)) || {};
+            } catch (err) {
+                console.error('Load phones error:', err);
+                return;
+            }
+            let changed = false;
+            (appState.athletes || []).forEach(a => {
+                const ph = privateAthletePhones[a.id];
+                if (ph && a.phone !== ph) {
+                    a.phone = ph;
+                    changed = true;
+                }
+            });
+            if (changed) saveLocalOnly();
+        }
+
+        async function deleteRegistrationRemote(athId) {
+            delete remoteRegistrations[athId];
+            delete privateAthletePhones[athId];
+            try {
+                await fbRest('PATCH', '', {
+                    [`${REG_NODE_PATH}/${athId}`]: null,
+                    [`${PRIVATE_PHONES_PATH}/${athId}`]: null
+                });
+            } catch (err) {
+                console.error('Delete registration error:', err);
+            }
         }
 
         async function pushStateToFirebase(showNotice = false) {
-            const cfg = loadFirebaseConfig();
-            const endpoint = buildFirebaseEndpoint(cfg);
-            if (!endpoint) return false;
+            if (!canScoreMatches()) return false;
+            if (!buildFirebaseUrl(FB_NODE_PATH)) return false;
 
             fbLastPushAt = Date.now();
             setFirebaseStatus('Đang đồng bộ lên Firebase...', 'sync');
             try {
                 const payload = {
                     ...appState,
+                    athletes: (appState.athletes || []).map(stripPhoneV3),
                     updatedAt: new Date().toISOString()
                 };
-                const res = await fetch(endpoint, {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
+                const updates = { [FB_NODE_PATH]: payload };
+                // Đăng ký đã nằm trong danh sách chính thì dọn khỏi nhánh chờ
+                (appState.athletes || []).forEach(a => {
+                    if (a && remoteRegistrations[a.id]) updates[`${REG_NODE_PATH}/${a.id}`] = null;
                 });
-                if (!res.ok) {
-                    const errBody = await res.text().catch(() => '');
-                    throw new Error(`HTTP ${res.status} ${errBody}`);
-                }
+                await fbRest('PATCH', '', updates);
+                lastRemoteMain = payload;
                 setFirebaseStatus('● Realtime LIVE · Firebase', 'ok');
                 if (showNotice) showToast('☁️ Đã lưu & đồng bộ dữ liệu lên Firebase!');
                 return true;
             } catch (err) {
                 const isAuthErr = /HTTP\s+(401|403)/.test(err.message || '');
                 setFirebaseStatus(isAuthErr ? 'Lỗi quyền/Rules Firebase' : 'Lỗi đồng bộ Firebase', 'err');
-                if (showNotice) {
-                    showToast(isAuthErr
-                        ? '⚠️ Bị từ chối quyền ghi (401/403): hãy mở Realtime Database Rules hoặc nhập Secret/Auth.'
-                        : '⚠️ Không thể ghi lên Firebase (kiểm tra URL hoặc kết nối mạng).');
-                }
+                showToast(isAuthErr
+                    ? '⚠️ Không có quyền ghi: hãy đăng nhập lại tài khoản BTC / Trọng tài.'
+                    : '⚠️ Không thể ghi lên Firebase (kiểm tra kết nối mạng).');
                 return false;
             }
         }
 
         function applyRemoteStateSnapshot(remoteData) {
-            if (!remoteData || typeof remoteData !== 'object') return false;
-            if (!remoteData.athletes) return false;
+            if (!remoteData || typeof remoteData !== 'object') remoteData = {};
+            lastRemoteMain = remoteData;
+
+            const baseAthletes = Array.isArray(remoteData.athletes)
+                ? remoteData.athletes
+                : (remoteData.athletes ? Object.values(remoteData.athletes) : []);
+            const athletes = baseAthletes.filter(Boolean).map(stripPhoneV3);
+            const known = new Set(athletes.map(a => a.id));
+            const idTs = (r) => Number(String(r.id || '').replace(/\D/g, '')) || 0;
+            Object.values(remoteRegistrations || {})
+                .filter(r => r && r.id && !known.has(r.id))
+                .sort((a, b) => idTs(a) - idTs(b))
+                .forEach(r => {
+                    athletes.push({
+                        ...stripPhoneV3(r),
+                        teamId: '',
+                        pendingApproval: true,
+                        order: athletes.length + 1
+                    });
+                });
+            if (isBtcMode()) {
+                athletes.forEach(a => {
+                    const ph = privateAthletePhones[a.id];
+                    if (ph) a.phone = ph;
+                });
+            }
 
             const normalizedIncoming = {
                 rosterLocked: Boolean(remoteData.rosterLocked),
@@ -1665,7 +1865,7 @@
                 waveInterval: Math.max(1, Math.min(30, Number(remoteData.waveInterval) || 5)),
                 targetScore: Math.max(11, Math.min(150, Number(remoteData.targetScore) || 45)),
                 teams: remoteData.teams || {},
-                athletes: Array.isArray(remoteData.athletes) ? remoteData.athletes : Object.values(remoteData.athletes),
+                athletes,
                 matches: Array.isArray(remoteData.matches) ? remoteData.matches : (remoteData.matches ? Object.values(remoteData.matches) : [])
             };
 
@@ -1682,7 +1882,7 @@
 
             if (currentSerialized !== incomingSerialized) {
                 appState = normalizedIncoming;
-                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (_) {}
+                saveLocalOnly();
                 populateTeamSelects();
                 syncDynamicSummaries();
                 syncRoleUI();
@@ -1691,23 +1891,22 @@
             return false;
         }
 
-        async function pullFromFirebaseNow(showNotice = false, silentPoll = false) {
-            const cfg = loadFirebaseConfig();
-            const endpoint = buildFirebaseEndpoint(cfg);
-            if (!endpoint) {
+        async function pullFromFirebaseNow(showNotice = false, silentPoll = false, includeRegs = true) {
+            if (!buildFirebaseUrl(FB_NODE_PATH)) {
                 if (showNotice) showToast('Vui lòng nhập Firebase Realtime Database URL trước.');
                 return false;
             }
 
             if (!silentPoll) setFirebaseStatus('Đang tải từ Firebase...', 'sync');
             try {
-                const res = await fetch(endpoint, { cache: 'no-store' });
-                if (!res.ok) {
-                    const errBody = await res.text().catch(() => '');
-                    throw new Error(`HTTP ${res.status} ${errBody}`);
-                }
-                const remoteData = await res.json();
-                if (remoteData === null) {
+                const [remoteData, regs] = await Promise.all([
+                    fbRest('GET', FB_NODE_PATH),
+                    includeRegs
+                        ? fbRest('GET', REG_NODE_PATH).catch(() => remoteRegistrations)
+                        : Promise.resolve(remoteRegistrations)
+                ]);
+                remoteRegistrations = regs || {};
+                if (remoteData === null && canScoreMatches()) {
                     await pushStateToFirebase(false);
                 } else {
                     applyRemoteStateSnapshot(remoteData);
@@ -1720,7 +1919,7 @@
                 setFirebaseStatus(isAuthErr ? 'Lỗi quyền/Rules Firebase' : 'Lỗi đọc Firebase', 'err');
                 if (showNotice) {
                     showToast(isAuthErr
-                        ? '⚠️ Bị từ chối quyền đọc (401/403): hãy mở Realtime Database Rules hoặc nhập Secret/Auth.'
+                        ? '⚠️ Bị từ chối quyền đọc (401/403): kiểm tra Realtime Database Rules.'
                         : '⚠️ Không thể tải dữ liệu từ Firebase.');
                 }
                 return false;
@@ -1744,10 +1943,8 @@
 
             if (!urlVal) {
                 localStorage.removeItem(FB_CONFIG_KEY);
-                if (fbEventSource) { fbEventSource.close(); fbEventSource = null; }
-                if (fbPollTimer) { clearInterval(fbPollTimer); fbPollTimer = null; }
-                setFirebaseStatus('Lưu cục bộ (localStorage)', 'neutral');
-                showToast('Đã xóa cấu hình Firebase (chỉ lưu localStorage).');
+                startFirebasePolling();
+                showToast('Đã xóa cấu hình riêng, dùng lại DB mặc định của Tam Điệp Hub.');
                 return;
             }
 
@@ -1763,13 +1960,16 @@
                 fbEventSource.close();
                 fbEventSource = null;
             }
+            if (fbRegEventSource) {
+                fbRegEventSource.close();
+                fbRegEventSource = null;
+            }
             if (fbPollTimer) {
                 clearInterval(fbPollTimer);
                 fbPollTimer = null;
             }
 
-            const cfg = loadFirebaseConfig();
-            const endpoint = buildFirebaseEndpoint(cfg);
+            const endpoint = buildFirebaseUrl(FB_NODE_PATH);
             if (!endpoint) return;
 
             pullFromFirebaseNow(false, true);
@@ -1785,7 +1985,7 @@
                                 applyRemoteStateSnapshot(packet.data);
                                 setFirebaseStatus('● Realtime LIVE · Firebase', 'ok');
                             } else if (packet && packet.path && packet.path !== '/') {
-                                pullFromFirebaseNow(false, true);
+                                pullFromFirebaseNow(false, true, false);
                             }
                         } catch (_) {}
                     };
@@ -1795,11 +1995,37 @@
                         setFirebaseStatus('● Realtime LIVE · Firebase', 'ok');
                     };
                 } catch (_) {}
+
+                // Luồng riêng cho đăng ký mới của khách (nhánh chỉ-tạo-mới)
+                try {
+                    fbRegEventSource = new EventSource(buildFirebaseUrl(REG_NODE_PATH));
+                    const handleRegEvent = async (ev) => {
+                        if (!ev || !ev.data) return;
+                        try {
+                            const packet = JSON.parse(ev.data);
+                            if (!packet) return;
+                            if (packet.path === '/') {
+                                remoteRegistrations = (ev.type === 'patch')
+                                    ? { ...remoteRegistrations, ...(packet.data || {}) }
+                                    : (packet.data || {});
+                            } else {
+                                remoteRegistrations = (await fbRest('GET', REG_NODE_PATH)) || {};
+                            }
+                            Object.keys(remoteRegistrations).forEach(k => {
+                                if (remoteRegistrations[k] === null) delete remoteRegistrations[k];
+                            });
+                            if (isBtcMode()) await loadPrivatePhones();
+                            if (lastRemoteMain) applyRemoteStateSnapshot(lastRemoteMain);
+                        } catch (_) {}
+                    };
+                    fbRegEventSource.addEventListener('put', handleRegEvent);
+                    fbRegEventSource.addEventListener('patch', handleRegEvent);
+                } catch (_) {}
             }
 
             fbPollTimer = setInterval(() => {
                 if (Date.now() - fbLastPushAt < 1200) return;
-                pullFromFirebaseNow(false, true);
+                pullFromFirebaseNow(false, true, false);
             }, 3000);
         }
 
@@ -2028,6 +2254,10 @@
             appState = buildEmptyInitialState();
             appState.waveInterval = curWave;
             appState.targetScore = curTarget;
+            remoteRegistrations = {};
+            privateAthletePhones = {};
+            fbRest('PATCH', '', { [REG_NODE_PATH]: null, [PRIVATE_PHONES_PATH]: null })
+                .catch(err => console.error('Clear registrations error:', err));
             saveState();
             populateTeamSelects();
             syncDynamicSummaries();
@@ -2265,22 +2495,23 @@
             if (targetRole === 'REFEREE') {
                 if (btnRef) btnRef.className = 'py-2.5 px-3 rounded-2xl border-2 border-td-primary bg-td-primary/10 text-td-dark text-xs font-extrabold transition';
                 if (btnBtc) btnBtc.className = 'py-2.5 px-3 rounded-2xl border border-td-border bg-white text-slate-600 text-xs font-extrabold transition';
-                if (hintEl) hintEl.innerHTML = 'Mật khẩu <strong>Trọng tài</strong> để điều hành bảng điểm trên sân.';
+                if (hintEl) hintEl.innerHTML = 'Đăng nhập tài khoản <strong>Trọng tài</strong> để điều hành bảng điểm trên sân.';
             } else {
                 if (btnBtc) btnBtc.className = 'py-2.5 px-3 rounded-2xl border-2 border-td-primary bg-td-primary/10 text-td-dark text-xs font-extrabold transition';
                 if (btnRef) btnRef.className = 'py-2.5 px-3 rounded-2xl border border-td-border bg-white text-slate-600 text-xs font-extrabold transition';
-                if (hintEl) hintEl.innerHTML = 'Mật khẩu <strong>Ban Tổ Chức (BTC)</strong> để duyệt VĐV, chuyển về đội & tạo lịch thi đấu.';
+                if (hintEl) hintEl.innerHTML = 'Đăng nhập tài khoản <strong>Ban Tổ Chức (BTC)</strong> để duyệt VĐV, chuyển về đội & tạo lịch thi đấu.';
             }
         }
 
         function openRoleAuthModal(defaultTarget = 'REFEREE') {
             const modal = document.getElementById('role-auth-modal');
             const passInp = document.getElementById('role-auth-password');
+            const emailInp = document.getElementById('role-auth-email');
             if (passInp) passInp.value = '';
             selectModalTargetRole(defaultTarget);
             syncModalStatusUI();
             modal?.classList.remove('hidden');
-            setTimeout(() => passInp?.focus(), 50);
+            setTimeout(() => (emailInp && !emailInp.value ? emailInp : passInp)?.focus(), 50);
             if (typeof lucide !== 'undefined') lucide.createIcons();
         }
 
@@ -2288,31 +2519,49 @@
             document.getElementById('role-auth-modal')?.classList.add('hidden');
         }
 
-        function submitRoleAuth(event) {
+        async function submitRoleAuth(event) {
             event.preventDefault();
-            const targetRole = document.getElementById('role-auth-target')?.value;
-            const pass = (document.getElementById('role-auth-password')?.value || '').trim();
-
-            if (targetRole === 'REFEREE' && pass === ROLE_PASSWORDS.REFEREE) {
-                currentRole = 'REFEREE';
+            const email = (document.getElementById('role-auth-email')?.value || '').trim();
+            const pass = document.getElementById('role-auth-password')?.value || '';
+            const btn = event.submitter;
+            if (btn) btn.disabled = true;
+            try {
+                const session = await signInWithPassword(email, pass);
+                saveAuthSession(session);
+                const role = await resolveRoleForUid(session.uid);
+                if (role === 'GUEST') {
+                    saveAuthSession(null);
+                    showToast('⚠️ Tài khoản này chưa được cấp quyền BTC / Trọng tài.');
+                    return;
+                }
+                currentRole = role;
+                if (role === 'BTC') await loadPrivatePhones();
+                document.getElementById('role-auth-password').value = '';
                 closeRoleAuthModal();
                 syncRoleUI();
-                showToast('⚖️ Đã đăng nhập Chế độ Trọng tài!');
-            } else if (targetRole === 'BTC' && (pass === ROLE_PASSWORDS.BTC || pass === ROLE_PASSWORDS.BTC_ALT)) {
-                currentRole = 'BTC';
-                closeRoleAuthModal();
-                syncRoleUI();
-                showToast('🛡️ Đã đăng nhập Chế độ BTC!');
-            } else {
-                showToast('⚠️ Mật khẩu không chính xác! Vui lòng kiểm tra lại.');
+                pullFromFirebaseNow(false, true);
+                showToast(role === 'BTC' ? '🛡️ Đã đăng nhập Chế độ BTC!' : '⚖️ Đã đăng nhập Chế độ Trọng tài!');
+            } catch (err) {
+                const code = String(err?.message || '');
+                let msg = 'Không đăng nhập được, vui lòng kiểm tra mạng và thử lại.';
+                if (/INVALID_LOGIN_CREDENTIALS|INVALID_PASSWORD|EMAIL_NOT_FOUND|INVALID_EMAIL/.test(code)) msg = 'Sai email hoặc mật khẩu.';
+                else if (/TOO_MANY_ATTEMPTS/.test(code)) msg = 'Đăng nhập sai quá nhiều lần, thử lại sau ít phút.';
+                else if (/USER_DISABLED/.test(code)) msg = 'Tài khoản đã bị khóa.';
+                showToast('⚠️ ' + msg);
+            } finally {
+                if (btn) btn.disabled = false;
             }
         }
 
         function logoutToGuest() {
+            saveAuthSession(null);
             currentRole = 'GUEST';
+            privateAthletePhones = {};
+            appState.athletes = (appState.athletes || []).map(stripPhoneV3);
+            saveLocalOnly();
             closeRoleAuthModal();
             syncRoleUI();
-            showToast('👁️ Đã chuyển về Chế độ Khách (mặc định).');
+            showToast('👁️ Đã đăng xuất, về Chế độ Khách (mặc định).');
         }
 
         function syncModalStatusUI() {
@@ -2701,7 +2950,7 @@
         }
 
         // Khi NSD đăng ký: đẩy về trang Danh sách ở trạng thái CHƯA DUYỆT (pendingApproval = true), BTC sẽ duyệt và chuyển về đội sau
-        function handleAthleteRegistration(event) {
+        async function handleAthleteRegistration(event) {
             event.preventDefault();
             if (!canSubmitRegistration()) {
                 showToast('🔒 Cổng đăng ký hiện đang khóa.');
@@ -2729,6 +2978,24 @@
                 phone,
                 avatar: pendingAvatars.reg || ''
             };
+
+            const submitBtn = event.submitter;
+            if (submitBtn) submitBtn.disabled = true;
+            try {
+                const updates = { [`${REG_NODE_PATH}/${newAth.id}`]: stripPhoneV3(newAth) };
+                if (phone) updates[`${PRIVATE_PHONES_PATH}/${newAth.id}`] = phone;
+                await fbRest('PATCH', '', updates);
+                remoteRegistrations[newAth.id] = stripPhoneV3(newAth);
+                if (phone && isBtcMode()) privateAthletePhones[newAth.id] = phone;
+            } catch (err) {
+                console.error('Registration error:', err);
+                showToast(/HTTP\s+(401|403)/.test(err.message || '')
+                    ? '🔒 Cổng đăng ký đã khóa hoặc thông tin không hợp lệ.'
+                    : '⚠️ Chưa gửi được đăng ký (lỗi mạng). Vui lòng thử lại.');
+                return;
+            } finally {
+                if (submitBtn) submitBtn.disabled = false;
+            }
 
             appState.athletes.push(newAth);
             if (!appState.teamsArranged) {
@@ -2903,6 +3170,11 @@
             ath.rating = Number(rating.toFixed(2));
             ath.phone = document.getElementById('edit-ath-phone').value.trim();
             ath.avatar = pendingAvatars.edit || '';
+            if ((ath.phone || '') !== (privateAthletePhones[ath.id] || '')) {
+                privateAthletePhones[ath.id] = ath.phone;
+                fbRest('PATCH', '', { [`${PRIVATE_PHONES_PATH}/${ath.id}`]: ath.phone || null })
+                    .catch(err => console.error('Save phone error:', err));
+            }
 
             if (oldTeamId && oldTeamId !== ath.teamId) {
                 normalizeTeamOrders(oldTeamId);
@@ -2928,6 +3200,7 @@
             const tid = target.teamId;
             appState.athletes = appState.athletes.filter(a => a.id !== athId);
             normalizeTeamOrders(tid);
+            deleteRegistrationRemote(athId);
             saveState();
             syncDynamicSummaries();
             renderTeamsView();
@@ -3501,6 +3774,7 @@
             syncRoleUI();
             syncPageFromHash();
             startFirebasePolling();
+            restoreAuthSession();
             if (typeof lucide !== 'undefined') lucide.createIcons();
         });
     </script>
