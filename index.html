@@ -2484,18 +2484,30 @@
         }
 
         // ==================== MODAL ĐĂNG NHẬP CHẾ ĐỘ ====================
+        // Trọng tài dùng chung 1 tài khoản: chỉ cần nhập mật khẩu (email ghi sẵn).
+        // Tạo tài khoản này trên Firebase Console > Authentication với đúng email dưới đây.
+        const REFEREE_EMAIL = 'trongtai@tamdiephub.app';
+
         function selectModalTargetRole(targetRole) {
             const targetInp = document.getElementById('role-auth-target');
             const btnRef = document.getElementById('role-pick-REFEREE');
             const btnBtc = document.getElementById('role-pick-BTC');
             const hintEl = document.getElementById('role-auth-hint');
+            const emailInp = document.getElementById('role-auth-email');
+            const passInp = document.getElementById('role-auth-password');
 
             if (targetInp) targetInp.value = targetRole;
+            if (emailInp) {
+                emailInp.classList.toggle('hidden', targetRole === 'REFEREE');
+                emailInp.required = targetRole !== 'REFEREE';
+            }
+            if (passInp) passInp.placeholder = targetRole === 'REFEREE' ? 'Mật khẩu Trọng tài...' : 'Mật khẩu...';
 
             if (targetRole === 'REFEREE') {
                 if (btnRef) btnRef.className = 'py-2.5 px-3 rounded-2xl border-2 border-td-primary bg-td-primary/10 text-td-dark text-xs font-extrabold transition';
                 if (btnBtc) btnBtc.className = 'py-2.5 px-3 rounded-2xl border border-td-border bg-white text-slate-600 text-xs font-extrabold transition';
-                if (hintEl) hintEl.innerHTML = 'Đăng nhập tài khoản <strong>Trọng tài</strong> để điều hành bảng điểm trên sân.';
+                if (hintEl) hintEl.innerHTML = 'Nhập <strong>mật khẩu Trọng tài</strong> do BTC cấp để điều hành bảng điểm trên sân.';
+                setTimeout(() => passInp?.focus(), 30);
             } else {
                 if (btnBtc) btnBtc.className = 'py-2.5 px-3 rounded-2xl border-2 border-td-primary bg-td-primary/10 text-td-dark text-xs font-extrabold transition';
                 if (btnRef) btnRef.className = 'py-2.5 px-3 rounded-2xl border border-td-border bg-white text-slate-600 text-xs font-extrabold transition';
@@ -2511,7 +2523,7 @@
             selectModalTargetRole(defaultTarget);
             syncModalStatusUI();
             modal?.classList.remove('hidden');
-            setTimeout(() => (emailInp && !emailInp.value ? emailInp : passInp)?.focus(), 50);
+            setTimeout(() => (defaultTarget !== 'REFEREE' && emailInp && !emailInp.value ? emailInp : passInp)?.focus(), 50);
             if (typeof lucide !== 'undefined') lucide.createIcons();
         }
 
@@ -2521,7 +2533,10 @@
 
         async function submitRoleAuth(event) {
             event.preventDefault();
-            const email = (document.getElementById('role-auth-email')?.value || '').trim();
+            const target = document.getElementById('role-auth-target')?.value || 'REFEREE';
+            const email = target === 'REFEREE'
+                ? REFEREE_EMAIL
+                : (document.getElementById('role-auth-email')?.value || '').trim();
             const pass = document.getElementById('role-auth-password')?.value || '';
             const btn = event.submitter;
             if (btn) btn.disabled = true;
