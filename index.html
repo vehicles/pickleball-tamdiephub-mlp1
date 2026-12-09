@@ -3234,11 +3234,13 @@
                     const sx = Math.floor((img.width - side) / 2);
                     const sy = Math.floor((img.height - side) / 2);
                     const canvas = document.createElement('canvas');
-                    canvas.width = 240;
-                    canvas.height = 240;
+                    const AV_SIZE = Math.min(400, side);
+                    canvas.width = AV_SIZE;
+                    canvas.height = AV_SIZE;
                     const ctx = canvas.getContext('2d');
-                    ctx.drawImage(img, sx, sy, side, side, 0, 0, 240, 240);
-                    const compressed = canvas.toDataURL('image/jpeg', 0.72);
+                    ctx.imageSmoothingQuality = 'high';
+                    ctx.drawImage(img, sx, sy, side, side, 0, 0, AV_SIZE, AV_SIZE);
+                    const compressed = canvas.toDataURL('image/jpeg', 0.82);
                     setAvatarPreviewBox(prefix, compressed);
                     showToast('Đã nén & gắn ảnh chân dung cho thẻ VĐV!');
                 };
@@ -3602,6 +3604,11 @@
             const canvas = document.createElement('canvas');
             canvas.width = W; canvas.height = H;
             const ctx = canvas.getContext('2d');
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            // Bo góc theo viền vàng: phần ngoài viền trong suốt khi xuất PNG
+            const CARD_R = 64;
+            canvasRoundRect(ctx, 0, 0, W, H, CARD_R); ctx.clip();
             const team = (ath.teamId && appState.teams[ath.teamId]) ? appState.teams[ath.teamId].name
                 : (ath.pendingApproval ? 'Chờ BTC duyệt & xếp đội' : 'Chờ BTC phân đội');
             const isApproved = !ath.pendingApproval;
@@ -3625,24 +3632,22 @@
             ctx.beginPath(); ctx.moveTo(W / 2, 230); ctx.lineTo(W / 2, 450); ctx.moveTo(W / 2, 870); ctx.lineTo(W / 2, 1090); ctx.stroke();
             ctx.restore();
 
-            // Viền vàng
-            ctx.lineWidth = 8; ctx.strokeStyle = '#E5C158';
-            canvasRoundRect(ctx, 20, 20, W - 40, H - 40, 56); ctx.stroke();
-
             // Dải tiêu đề
-            ctx.save();
-            canvasRoundRect(ctx, 24, 24, W - 48, H - 48, 52); ctx.clip();
-            ctx.fillStyle = 'rgba(0,31,33,0.88)'; ctx.fillRect(24, 24, W - 48, 170);
-            ctx.fillStyle = 'rgba(229,193,88,0.55)'; ctx.fillRect(24, 192, W - 48, 3);
-            ctx.restore();
+            ctx.fillStyle = 'rgba(0,31,33,0.88)'; ctx.fillRect(0, 0, W, 194);
+            ctx.fillStyle = 'rgba(229,193,88,0.55)'; ctx.fillRect(0, 192, W, 3);
+
+            // Viền vàng sát mép ảnh
+            ctx.lineWidth = 12; ctx.strokeStyle = '#E5C158';
+            canvasRoundRect(ctx, 6, 6, W - 12, H - 12, CARD_R - 6); ctx.stroke();
 
             if (withLogo) {
                 const logo = await loadCanvasImage(LOGO_SRC);
                 if (logo) {
+                    // Giống logo trên web: phóng 1.24 lần để phủ kín vòng tròn, không còn khoảng trắng
                     ctx.save();
-                    ctx.beginPath(); ctx.arc(116, 109, 60, 0, Math.PI * 2); ctx.closePath();
-                    ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.clip();
-                    drawCover(ctx, logo, 56, 49, 120, 120);
+                    ctx.beginPath(); ctx.arc(116, 109, 60, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
+                    const LS = 120 * 1.24;
+                    drawCover(ctx, logo, 116 - LS / 2, 109 - LS / 2, LS, LS);
                     ctx.restore();
                     ctx.lineWidth = 5; ctx.strokeStyle = '#FDE047';
                     ctx.beginPath(); ctx.arc(116, 109, 60, 0, Math.PI * 2); ctx.stroke();
