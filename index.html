@@ -154,6 +154,15 @@
         input.direct-score-input {
             -moz-appearance: textfield;
         }
+
+        /* Điện thoại: chữ ô nhập >= 16px để iPhone không tự phóng to khi chạm vào ô */
+        @media (max-width: 767px) {
+            input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+            select,
+            textarea {
+                font-size: 16px !important;
+            }
+        }
     </style>
 </head>
 <body class="bg-td-body text-td-textMain antialiased selection:bg-td-orange selection:text-white flex flex-col min-h-screen">
@@ -594,7 +603,7 @@
                                     <p class="text-xs text-td-textMuted mt-0.5">Tìm tên hoặc mã <strong>TD-xxx</strong> để điền sẵn họ tên, CLB, giới tính và <strong>điểm trình chính thức</strong>. Chưa có hồ sơ thì bỏ qua, điền tay bên dưới.</p>
                                 </div>
                                 <div id="reg-hub-search-row" class="flex gap-2">
-                                    <input type="text" id="reg-hub-query" placeholder="VD: Nguyễn Văn A hoặc TD-005" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();searchHubForRegistration();}" class="flex-1 min-w-0 px-4 py-3 rounded-2xl border border-td-border focus:border-td-primary outline-none text-sm bg-white">
+                                    <input type="text" id="reg-hub-query" placeholder="Tên hoặc mã TD-xxx" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();searchHubForRegistration();}" class="flex-1 min-w-0 px-4 py-3 rounded-2xl border border-td-border focus:border-td-primary outline-none text-sm bg-white">
                                     <button type="button" onclick="searchHubForRegistration()" class="shrink-0 px-4 py-3 rounded-2xl btn-td-primary text-sm font-bold">Tìm</button>
                                 </div>
                                 <div id="reg-hub-results" class="space-y-2"></div>
@@ -607,7 +616,7 @@
                                 </div>
                                 <div>
                                     <label class="block text-xs font-bold text-td-textMain uppercase tracking-wider mb-1.5">Đội / Câu Lạc Bộ *</label>
-                                    <input type="text" id="reg-club" required maxlength="80" list="club-suggestions" autocomplete="off" onfocus="refreshClubSuggestions()" placeholder="CLB bạn đang sinh hoạt (VD: CLB Quang Trung)" class="w-full px-4 py-3 rounded-2xl border border-td-border focus:border-td-primary outline-none text-sm font-semibold text-td-dark bg-white">
+                                    <input type="text" id="reg-club" required maxlength="80" list="club-suggestions" autocomplete="off" onfocus="refreshClubSuggestions()" placeholder="VD: CLB Quang Trung" class="w-full px-4 py-3 rounded-2xl border border-td-border focus:border-td-primary outline-none text-sm font-semibold text-td-dark bg-white">
                                 </div>
                             </div>
 
@@ -621,7 +630,7 @@
                                 </div>
                                 <div>
                                     <label class="block text-xs font-bold text-td-textMain uppercase tracking-wider mb-1.5">Điểm trình *</label>
-                                    <input type="number" id="reg-rating" oninput="updateRatingLimitHint()" required step="0.05" min="1.50" max="6.00" value="" placeholder="VD: 3.00" class="w-full px-4 py-3 rounded-2xl border border-td-border focus:border-td-primary outline-none text-sm font-mono font-bold text-td-dark">
+                                    <input type="number" id="reg-rating" oninput="updateRatingLimitHint()" required step="0.05" min="1.50" max="6.00" value="" placeholder="VD: 2.50" class="w-full px-4 py-3 rounded-2xl border border-td-border focus:border-td-primary outline-none text-sm font-mono font-bold text-td-dark">
                                     <p id="reg-rating-limit" class="hidden mt-1.5 text-xs leading-snug"></p>
                                 </div>
                                 <div>
@@ -3683,7 +3692,18 @@
 
             switchPageView('teams');
             showToast(`⏳ Đã gửi đăng ký ${name} (${code}) vào Danh sách chờ BTC duyệt!`);
+            resetMobileZoom();
             highlightAthleteRow(newAth.id);
+        }
+
+        // Đưa trang về cỡ chuẩn sau khi gửi form (iPhone không tự thu nhỏ lại sau khi đã phóng to)
+        function resetMobileZoom() {
+            if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur();
+            const meta = document.querySelector('meta[name="viewport"]');
+            if (!meta || !/iP(hone|ad|od)/.test(navigator.userAgent)) return;
+            const original = meta.getAttribute('content');
+            meta.setAttribute('content', 'width=device-width, initial-scale=1.0, maximum-scale=1.0');
+            setTimeout(() => meta.setAttribute('content', original), 400);
         }
 
         // Cuộn tới & tô sáng dòng VĐV (dùng sau khi đăng ký để NSD thấy mình ở mục Chờ BTC duyệt)
