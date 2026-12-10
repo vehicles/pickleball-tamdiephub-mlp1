@@ -169,21 +169,25 @@
                     <div class="logo-3d-badge w-14 h-14 sm:w-16 sm:h-16 shrink-0 ring-2 ring-teal-500/40" data-club-logo="header"></div>
                     <div class="flex flex-col leading-tight">
                         <span class="font-display font-extrabold text-base sm:text-lg text-td-dark tracking-tight">PickleHub</span>
-                        <span class="text-[10px] sm:text-[11px] font-extrabold text-td-primary tracking-wider uppercase whitespace-nowrap">TAM ĐIỆP · NINH BÌNH</span>
+                        <span class="text-xs sm:text-xs font-extrabold text-td-primary tracking-wider uppercase whitespace-nowrap">Giải MLP Tam Điệp 2026</span>
                     </div>
                 </a>
 
                 <!-- Desktop Navigation -->
                 <nav class="hidden lg:flex items-center gap-6 text-sm font-bold text-td-textMain">
+                    <a href="https://vehicles.github.io/pickleball-tamdiephub/" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-td-lightBg/80 border border-td-border text-td-dark hover:bg-td-lightBg transition-colors" title="Về trang Bảng xếp hạng điểm trình Tam Điệp (PickleHub)">
+                        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                        <span>Bảng xếp hạng</span>
+                    </a>
                     <a href="#trang-chu" id="nav-link-home" onclick="switchPageView('home'); return false;" class="nav-link-active hover:text-td-primary transition-colors py-2">Thư mời</a>
                     <a href="#danh-sach-doi" id="nav-link-teams" onclick="switchPageView('teams'); return false;" class="hover:text-td-primary transition-colors py-2 inline-flex items-center gap-1.5">
                         <span>Danh sách</span>
-                        <span id="nav-locked-pill" class="hidden px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold">🔒 Đã chốt</span>
+                        <span id="nav-locked-pill" class="hidden px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-extrabold">🔒 Đã chốt</span>
                     </a>
-                    <a href="#dieu-hanh" id="nav-link-operations" onclick="switchPageView('operations'); return false;" class="inline-flex items-center gap-1.5 text-td-orange hover:text-td-dark transition-colors py-2">
-                        <i data-lucide="trophy" class="w-4 h-4"></i>
-                        <span>Điều hành giải</span>
-                        <span id="nav-live-pill" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black tracking-wider">
+                    <a href="#truc-tiep" id="nav-link-operations" onclick="switchPageView('operations'); return false;" class="inline-flex items-center gap-1.5 text-td-orange hover:text-td-dark transition-colors py-2">
+                        <i data-lucide="radio" class="w-4 h-4"></i>
+                        <span data-ops-label>Xem trực tiếp</span>
+                        <span id="nav-live-pill" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-600 text-white text-xs font-black tracking-wider">
                             <span class="w-1.5 h-1.5 rounded-full bg-white live-dot"></span>LIVE
                         </span>
                     </a>
@@ -201,7 +205,7 @@
                         <span>Đăng ký</span>
                     </a>
 
-                    <button type="button" onclick="openRoleAuthModal()" id="header-role-btn" title="Chế độ: Khách (Nhấn để đăng nhập Trọng tài / BTC)" class="p-2.5 rounded-2xl text-td-textMuted hover:text-td-dark hover:bg-td-lightBg/60 transition-colors relative">
+                    <button type="button" onclick="openRoleAuthModal()" id="header-role-btn" aria-label="Đăng nhập Trọng tài / BTC" title="Chế độ: Khách (Nhấn để đăng nhập Trọng tài / BTC)" class="p-2.5 rounded-2xl text-td-textMuted hover:text-td-dark hover:bg-td-lightBg/60 transition-colors relative">
                         <i data-lucide="shield-check" class="w-5 h-5"></i>
                         <span id="header-role-dot" class="hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white"></span>
                     </button>
@@ -217,14 +221,18 @@
         <!-- Mobile Dropdown Menu -->
         <div id="mobile-menu" class="hidden lg:hidden bg-td-card border-t border-td-border px-4 pt-3 pb-6 shadow-xl rounded-b-3xl">
             <nav class="flex flex-col space-y-1 text-base font-bold text-td-textMain">
+                <a href="https://vehicles.github.io/pickleball-tamdiephub/" class="px-3.5 py-2.5 mb-1 rounded-xl bg-td-lightBg/70 border border-td-border text-td-dark flex items-center gap-2.5">
+                    <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                    <span>Về Bảng xếp hạng Tam Điệp</span>
+                </a>
                 <a href="#trang-chu" onclick="closeMobileMenu(); switchPageView('home'); return false;" class="px-3.5 py-2.5 rounded-xl hover:bg-td-body hover:text-td-primary">Thư mời</a>
                 <a href="#danh-sach-doi" onclick="closeMobileMenu(); switchPageView('teams'); return false;" class="px-3.5 py-2.5 rounded-xl hover:bg-td-body hover:text-td-primary flex items-center justify-between">
                     <span>Danh sách</span>
-                    <span id="mobile-locked-pill" class="hidden px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold">🔒 Đã chốt</span>
+                    <span id="mobile-locked-pill" class="hidden px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-extrabold">🔒 Đã chốt</span>
                 </a>
-                <a href="#dieu-hanh" onclick="closeMobileMenu(); switchPageView('operations'); return false;" class="px-3.5 py-2.5 rounded-xl text-td-orange hover:bg-td-body flex items-center justify-between">
-                    <span>Điều hành giải</span>
-                    <span id="mobile-live-pill" class="hidden px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black">● LIVE</span>
+                <a href="#truc-tiep" onclick="closeMobileMenu(); switchPageView('operations'); return false;" class="px-3.5 py-2.5 rounded-xl text-td-orange hover:bg-td-body flex items-center justify-between">
+                    <span class="inline-flex items-center gap-2"><i data-lucide="radio" class="w-4 h-4"></i><span data-ops-label>Xem trực tiếp</span></span>
+                    <span id="mobile-live-pill" class="hidden px-2 py-0.5 rounded-full bg-rose-600 text-white text-xs font-black">● LIVE</span>
                 </a>
                 <a href="#" onclick="closeMobileMenu(); openRoleAuthModal(); return false;" class="px-3.5 py-2.5 rounded-xl text-td-textMuted hover:bg-td-body flex items-center justify-between">
                     <span id="mobile-role-menu-label">Quản trị Trọng tài / BTC (Chế độ: Khách)</span>
@@ -292,9 +300,11 @@
                                         <i data-lucide="user-plus" class="w-5 h-5"></i>
                                         <span>Đăng ký VĐV</span>
                                     </a>
-                                    <button type="button" onclick="switchPageView('operations')" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-4 rounded-2xl font-bold text-sm sm:text-base text-white bg-white/15 hover:bg-white/25 border border-white/35 transition-all">
-                                        <i data-lucide="trophy" class="w-5 h-5 text-[#FDE047]"></i>
-                                        <span>Điều hành giải</span>
+                                    <button type="button" id="hero-live-btn" onclick="switchPageView('operations')" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-4 rounded-2xl font-bold text-sm sm:text-base text-white bg-white/15 hover:bg-white/25 border border-white/35 transition-all">
+                                        <span data-live-dot class="hidden w-2.5 h-2.5 rounded-full bg-rose-500 live-dot" aria-hidden="true"></span>
+                                        <i data-lucide="radio" class="w-5 h-5 text-[#FDE047]"></i>
+                                        <span data-ops-label>Xem trực tiếp</span>
+                                        <span data-live-count class="hidden px-2 py-0.5 rounded-full bg-rose-600 text-white text-xs font-black tracking-wider">LIVE</span>
                                     </button>
                                     <a href="#" data-zalo-link target="_blank" rel="noopener noreferrer" class="hidden w-full sm:w-auto items-center justify-center gap-2 px-6 py-4 rounded-2xl font-bold text-sm sm:text-base text-white bg-[#0068FF] hover:bg-[#0055D4] shadow-lg transition-all">
                                         <i data-lucide="message-circle" class="w-5 h-5"></i>
@@ -334,8 +344,8 @@
                                     <i data-lucide="calendar-clock" class="w-3.5 h-3.5 shrink-0"></i>
                                     <span>Thời gian & Địa điểm</span>
                                 </div>
-                                <p class="font-display font-bold text-white text-sm sm:text-base">Cập nhật theo Thông báo</p>
-                                <p class="text-xs text-white/85">Khu vực TP. Tam Điệp</p>
+                                <p id="spec-time-main" class="font-display font-bold text-white text-sm sm:text-base">Cập nhật theo Thông báo</p>
+                                <p id="spec-time-sub" class="text-xs text-white/85">Khu vực TP. Tam Điệp</p>
                             </div>
                             <div class="p-4 rounded-2xl bg-white/10 border border-white/20 backdrop-blur-sm">
                                 <div class="flex items-center gap-2 text-[#FDE047] text-xs font-bold uppercase tracking-wider mb-1">
@@ -397,7 +407,11 @@
                                 </div>
                             </div>
                             <div class="flex flex-wrap gap-2">
-                                <button type="button" onclick="copyDirectRegisterLink()" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-[#FF6B35] hover:bg-[#E85A24] text-white font-bold text-xs transition shadow">
+                                <a href="#dang-ky" onclick="switchPageView('register'); return false;" class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-3 sm:py-2.5 rounded-2xl btn-td-orange font-bold text-sm sm:text-xs shadow">
+                                    <i data-lucide="user-plus" class="w-4 h-4"></i>
+                                    <span>Đăng ký tham dự</span>
+                                </a>
+                                <button type="button" onclick="copyDirectRegisterLink()" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white/15 hover:bg-white/25 text-white border border-white/25 font-bold text-xs transition">
                                     <i data-lucide="link" class="w-3.5 h-3.5"></i>
                                     <span>Copy Link Đăng Ký</span>
                                 </button>
@@ -412,18 +426,18 @@
                             <p class="font-display font-extrabold text-lg sm:text-xl text-[#FDE047]">
                                 Kính gửi: Ban Chủ nhiệm các Câu lạc bộ, Quý Đối tác, Nhà tài trợ cùng Toàn thể Vận động viên yêu thích bộ môn Pickleball,
                             </p>
-                            <p>
+                            <p data-invite-long class="hidden sm:block">
                                 Nhằm thúc đẩy phong trào rèn luyện thể dục thể thao, nâng cao sức khỏe và thắt chặt tình đoàn kết, giao lưu học hỏi giữa các câu lạc bộ, hội nhóm và cộng đồng người chơi Pickleball tại <strong class="text-[#FDE047]">khu vực Tam Điệp</strong>, <strong class="text-white">Tam Điệp Pickleball Club</strong> trân trọng kính mời Quý Đơn vị cùng toàn thể các Vận động viên tham dự <strong class="text-[#FDE047]">MLP Tam Điệp Tour 2026</strong>.
                             </p>
-                            <p>
+                            <p data-invite-long class="hidden sm:block">
                                 Giải đấu được tổ chức theo thể thức đồng đội <strong class="text-[#FDE047]">MLP Cuộn Sóng</strong> hấp dẫn và giàu tính gắn kết — nơi tinh thần đồng đội, chiến thuật xoay vòng nhịp nhàng và sự cổ vũ sôi nổi tạo nên những màn tranh tài kịch tính trên từng điểm số.
                             </p>
 
                             <div class="grid sm:grid-cols-2 gap-4 my-4 p-5 rounded-2xl bg-[#00282A]/55 border border-[#E5C158]/50 backdrop-blur-xs text-xs sm:text-sm">
                                 <div class="space-y-1.5">
                                     <div class="font-extrabold text-[#FDE047] uppercase tracking-wider text-xs">📅 Thời gian & Địa điểm</div>
-                                    <p class="text-teal-50">• <strong class="text-white">Thời gian:</strong> Sẽ được Ban Tổ Chức thông báo chính thức sau khi duyệt danh sách VĐV.</p>
-                                    <p class="text-teal-50">• <strong class="text-white">Địa điểm:</strong> Cụm sân Pickleball khu vực TP. Tam Điệp.</p>
+                                    <p class="text-teal-50">• <strong class="text-white">Thời gian:</strong> <span id="invite-time-text">Sẽ được Ban Tổ Chức thông báo chính thức sau khi duyệt danh sách VĐV.</span></p>
+                                    <p class="text-teal-50">• <strong class="text-white">Địa điểm:</strong> <span id="invite-place-text">Cụm sân Pickleball khu vực TP. Tam Điệp.</span></p>
                                 </div>
                                 <div class="space-y-1.5">
                                     <div class="font-extrabold text-[#FDE047] uppercase tracking-wider text-xs">🏆 Đối tượng & Thể thức</div>
@@ -432,7 +446,10 @@
                                 </div>
                             </div>
 
-                            <p>
+                            <button type="button" id="invite-expand-btn" onclick="toggleInviteFullText()" aria-expanded="false" class="sm:hidden w-full py-3 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/25 text-sm font-bold text-[#FDE047]">
+                                Xem toàn văn thư mời ▾
+                            </button>
+                            <p data-invite-long class="hidden sm:block">
                                 Sự hiện diện, tham gia thi đấu nhiệt huyết và cổ vũ hết mình của Quý Câu lạc bộ, Quý Đối tác cùng các Vận động viên là niềm vinh hạnh lớn, góp phần tạo nên thành công rực rỡ cho ngày hội Pickleball tại Tam Điệp.
                             </p>
                             <p class="font-bold text-white pt-2">
@@ -470,7 +487,7 @@
                                 <div class="flex items-center justify-between border-b border-slate-100 pb-3 flex-wrap gap-2">
                                     <span class="px-3 py-1 rounded-xl bg-td-primary text-white font-display font-extrabold text-xs">TIMELINE THI ĐẤU</span>
                                 </div>
-                                <ul id="home-morning-schedule-list" class="space-y-3 text-xs sm:text-sm text-td-textMain"></ul>
+                                <ul id="home-morning-schedule-list" class="space-y-3 text-sm text-td-textMain"></ul>
                             </div>
 
                             <div class="bg-td-card rounded-3xl p-6 sm:p-7 border-2 border-td-gold/70 shadow-sm space-y-4">
@@ -506,7 +523,7 @@
                                 </div>
                             </div>
                             <button type="button" onclick="switchPageView('operations')" class="w-full py-3.5 rounded-2xl btn-td-orange font-display font-bold text-sm shadow-lg">
-                                Mở Bảng Điều Hành Trận Đấu →
+                                <span data-ops-label-long>Xem tỷ số trực tiếp →</span>
                             </button>
                         </div>
                     </div>
@@ -618,19 +635,19 @@
                                     <label class="block text-xs font-bold text-td-dark uppercase tracking-wider">
                                         Ảnh chân dung gắn Thẻ VĐV MLP Tam Điệp Tour 2026
                                     </label>
-                                    <span class="text-[11px] text-td-textMuted">Tự nén vuông 240×240px</span>
+                                    <span class="text-xs text-td-textMuted">Tự nén vuông 240×240px</span>
                                 </div>
                                 <div class="flex flex-col sm:flex-row items-center gap-4">
                                     <div class="w-24 h-24 rounded-2xl bg-white border-2 border-dashed border-td-primary/40 flex items-center justify-center overflow-hidden shrink-0 shadow-xs">
                                         <img id="reg-avatar-preview" src="" alt="Ảnh VĐV" class="hidden w-full h-full object-cover">
                                         <div id="reg-avatar-placeholder" class="text-center text-slate-400 p-2">
                                             <i data-lucide="camera" class="w-6 h-6 mx-auto mb-1 text-td-primary"></i>
-                                            <span class="text-[10px] font-semibold block">Chưa chọn ảnh</span>
+                                            <span class="text-xs font-semibold block">Chưa chọn ảnh</span>
                                         </div>
                                     </div>
                                     <div class="flex-1 w-full space-y-2">
                                         <input type="file" id="reg-avatar-file" accept="image/png,image/jpeg,image/webp" onchange="handleAvatarUpload(event, 'reg')" class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-td-primary/10 file:text-td-dark hover:file:bg-td-primary/20 cursor-pointer">
-                                        <div class="flex items-center justify-between text-[11px] text-td-textMuted">
+                                        <div class="flex items-center justify-between text-xs text-td-textMuted">
                                             <span>Hỗ trợ JPG, PNG, WEBP. Nếu bỏ trống, thẻ sẽ tự tạo avatar chữ cái tên VĐV.</span>
                                             <button type="button" id="reg-avatar-clear" onclick="clearAvatarUpload('reg')" class="hidden text-red-500 hover:underline font-bold shrink-0 ml-2">Xóa ảnh</button>
                                         </div>
@@ -671,7 +688,7 @@
                 <div id="btc-firebase-panel" class="hidden p-5 sm:p-6 rounded-3xl bg-td-card border-2 border-amber-400/70 shadow-sm space-y-4">
                     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                         <div>
-                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-amber-700">LƯU TRỮ ĐÁM MÂY · FIREBASE</span>
+                            <span class="text-xs font-extrabold uppercase tracking-wider text-amber-700">LƯU TRỮ ĐÁM MÂY · FIREBASE</span>
                             <h3 class="font-display font-extrabold text-lg text-td-dark">
                                 Đồng Bộ Dữ Liệu Trực Tuyến (Firebase Realtime Database)
                             </h3>
@@ -700,7 +717,7 @@
                         <div id="fb-input-json-box" class="space-y-2">
                             <div class="flex items-center justify-between gap-2 flex-wrap">
                                 <label class="block text-xs font-bold text-td-textMain uppercase">JSON cấu hình Firebase (Realtime Database URL, Secret/Auth)</label>
-                                <button type="button" onclick="fillSampleFirebaseJson()" class="text-[11px] font-bold text-td-primary hover:underline">
+                                <button type="button" onclick="fillSampleFirebaseJson()" class="text-xs font-bold text-td-primary hover:underline">
                                     Chèn mẫu JSON
                                 </button>
                             </div>
@@ -733,7 +750,7 @@
                 <div id="btc-dynamic-teams-panel" class="hidden p-5 sm:p-6 rounded-3xl bg-td-card border-2 border-td-primary/35 shadow-sm space-y-5">
                     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
                         <div>
-                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-td-primary">BẢNG ĐIỀU HÀNH BAN TỔ CHỨC (BTC)</span>
+                            <span class="text-xs font-extrabold uppercase tracking-wider text-td-primary">BẢNG ĐIỀU HÀNH BAN TỔ CHỨC (BTC)</span>
                             <h3 class="font-display font-extrabold text-lg text-td-dark">
                                 Duyệt Hồ Sơ VĐV, Cấu Hình Cuộn Sóng & Xếp Đội Tạo Lịch
                             </h3>
@@ -804,7 +821,7 @@
                         </div>
 
                         <div class="pt-2.5 border-t border-amber-200/70 flex flex-wrap items-center justify-between gap-2">
-                            <span class="text-[11px] text-td-textMuted">Tiện ích kiểm thử & quản trị nhanh của BTC:</span>
+                            <span class="text-xs text-td-textMuted">Tiện ích kiểm thử & quản trị nhanh của BTC:</span>
                             <div class="flex flex-wrap items-center gap-2">
                                 <button type="button" onclick="approveAllPendingAthletes()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-2xs transition">
                                     ✅ Duyệt tất cả VĐV chờ duyệt
@@ -873,8 +890,8 @@
                         <span class="inline-block px-3.5 py-1 rounded-full bg-td-orange/15 text-td-orange text-xs font-extrabold uppercase tracking-wider mb-2">
                             TRUNG TÂM TRỌNG TÀI & BẢNG ĐIỂM TRỰC TIẾP
                         </span>
-                        <h2 class="font-display font-extrabold text-2xl sm:text-4xl text-td-dark">
-                            Điều Hành Giải · MLP Tam Điệp Tour 2026
+                        <h2 id="ops-heading" class="font-display font-extrabold text-2xl sm:text-4xl text-td-dark">
+                            Tỷ Số Trực Tiếp · MLP Tam Điệp Tour 2026
                         </h2>
                         <p id="ops-rule-subtitle" class="text-xs sm:text-sm text-td-textMuted mt-1">
                             Luật hiện hành: Đổi cặp cuộn sóng mỗi <strong>5 điểm</strong> · Chạm <strong>45 điểm</strong> kết thúc trận.
@@ -894,12 +911,12 @@
                             <i data-lucide="award" class="w-5 h-5 text-[#FDE047] shrink-0"></i>
                             <span>Bảng Xếp Hạng</span>
                         </h3>
-                        <span class="text-[11px] sm:text-xs text-amber-200 font-semibold">Thắng +1đ · Thua 0đ · Xét hiệu số điểm</span>
+                        <span class="text-xs sm:text-xs text-amber-200 font-semibold">Thắng +1đ · Thua 0đ · Xét hiệu số điểm</span>
                     </div>
                     <div class="overflow-x-auto">
                         <table class="w-full text-left border-collapse text-xs sm:text-sm">
                             <thead>
-                                <tr class="bg-slate-50 text-slate-500 text-[11px] sm:text-xs font-bold uppercase tracking-wider border-b border-td-border">
+                                <tr class="bg-slate-50 text-slate-500 text-xs sm:text-xs font-bold uppercase tracking-wider border-b border-td-border">
                                     <th class="py-3.5 pl-4 pr-2 sm:pl-6">Hạng</th>
                                     <th class="py-3.5 px-2 sm:px-4">Đội</th>
                                     <th class="py-3.5 px-2 sm:px-4 text-center whitespace-nowrap">Tổng trình</th>
@@ -954,7 +971,8 @@
                         <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#FDE047]"></span><a href="#trang-chu" onclick="switchPageView('home'); return false;" class="hover:text-[#FDE047]">Thư mời</a></li>
                         <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#FDE047]"></span><a href="#dang-ky" onclick="switchPageView('register'); return false;" class="hover:text-[#FDE047]">Đăng ký</a></li>
                         <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#FDE047]"></span><a href="#danh-sach-doi" onclick="switchPageView('teams'); return false;" class="hover:text-[#FDE047]">Danh sách</a></li>
-                        <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#FDE047]"></span><a href="#dieu-hanh" onclick="switchPageView('operations'); return false;" class="hover:text-[#FDE047]">Điều hành giải</a></li>
+                        <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#FDE047]"></span><a href="#truc-tiep" onclick="switchPageView('operations'); return false;" class="hover:text-[#FDE047]" data-ops-label>Xem trực tiếp</a></li>
+                        <li class="flex items-center gap-2 col-span-2"><span class="w-1.5 h-1.5 rounded-full bg-[#FDE047]"></span><a href="https://vehicles.github.io/pickleball-tamdiephub/" class="hover:text-[#FDE047]">← Bảng xếp hạng điểm trình Tam Điệp</a></li>
                     </ul>
                 </div>
 
@@ -996,9 +1014,9 @@
     ====================================================================== -->
     <div id="lookup-modal" class="fixed inset-0 z-50 hidden overflow-y-auto" role="dialog" aria-modal="true">
         <div class="flex items-center justify-center min-h-screen px-4 pt-6 pb-20 text-center sm:p-0">
-            <div onclick="closeLookupModal()" class="fixed inset-0 bg-td-deeper/75 backdrop-blur-sm"></div>
+            <div onclick="closeLookupModal()" aria-label="Đóng" class="fixed inset-0 bg-td-deeper/75 backdrop-blur-sm"></div>
             <div class="relative inline-block w-full max-w-lg p-6 sm:p-8 my-8 overflow-hidden text-left align-middle bg-td-card shadow-2xl rounded-3xl z-10 border border-td-border">
-                <button type="button" onclick="closeLookupModal()" class="absolute top-5 right-5 p-2 rounded-2xl text-td-textMuted hover:bg-td-body"><i data-lucide="x" class="w-5 h-5"></i></button>
+                <button type="button" onclick="closeLookupModal()" aria-label="Đóng" class="absolute top-5 right-5 p-2 rounded-2xl text-td-textMuted hover:bg-td-body"><i data-lucide="x" class="w-5 h-5"></i></button>
                 <h3 class="font-display font-extrabold text-2xl text-td-dark mb-2">Tra Cứu Thẻ VĐV</h3>
                 <form onsubmit="handleLookupSubmit(event)" class="flex gap-2 mb-4">
                     <input type="text" id="lookup-query" required placeholder="Nhập mã TĐP-XXXX, tên VĐV hoặc SĐT..." class="flex-1 px-4 py-3 rounded-2xl border border-td-border outline-none text-sm">
@@ -1078,9 +1096,9 @@
 
     <div id="card-preview-modal" class="fixed inset-0 z-50 hidden overflow-y-auto" role="dialog" aria-modal="true">
         <div class="flex items-center justify-center min-h-screen px-4 py-8 text-center">
-            <div onclick="closeCardPreviewModal()" class="fixed inset-0 bg-td-deeper/85 backdrop-blur-sm"></div>
+            <div onclick="closeCardPreviewModal()" aria-label="Đóng" class="fixed inset-0 bg-td-deeper/85 backdrop-blur-sm"></div>
             <div class="relative inline-block w-full max-w-lg text-left align-middle z-10">
-                <button type="button" onclick="closeCardPreviewModal()" class="absolute -top-3 -right-3 z-30 w-10 h-10 rounded-full bg-[#00282A] hover:bg-td-orange text-white border border-[#E5C158] shadow-xl flex items-center justify-center">
+                <button type="button" onclick="closeCardPreviewModal()" aria-label="Đóng" class="absolute -top-3 -right-3 z-30 w-10 h-10 rounded-full bg-[#00282A] hover:bg-td-orange text-white border border-[#E5C158] shadow-xl flex items-center justify-center">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
                 <div id="card-preview-modal-body"></div>
@@ -1091,9 +1109,9 @@
     <!-- Modal Chỉnh sửa & Chuyển Đội VĐV (Chỉ mở được trong Chế độ BTC) -->
     <div id="edit-athlete-modal" class="fixed inset-0 z-50 hidden overflow-y-auto" role="dialog" aria-modal="true">
         <div class="flex items-center justify-center min-h-screen px-4 pt-6 pb-20 text-center sm:p-0">
-            <div onclick="closeEditAthleteModal()" class="fixed inset-0 bg-td-deeper/80 backdrop-blur-sm"></div>
+            <div onclick="closeEditAthleteModal()" aria-label="Đóng" class="fixed inset-0 bg-td-deeper/80 backdrop-blur-sm"></div>
             <div class="relative inline-block w-full max-w-xl p-6 sm:p-8 my-8 overflow-hidden text-left align-middle bg-td-card shadow-2xl rounded-3xl z-10 border border-td-border">
-                <button type="button" onclick="closeEditAthleteModal()" class="absolute top-5 right-5 p-2 rounded-2xl text-td-textMuted hover:bg-td-body">
+                <button type="button" onclick="closeEditAthleteModal()" aria-label="Đóng" class="absolute top-5 right-5 p-2 rounded-2xl text-td-textMuted hover:bg-td-body">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
                 <span class="inline-block px-3 py-1 rounded-full bg-td-primary/10 text-td-dark text-xs font-extrabold uppercase mb-1">QUẢN TRỊ BTC · DUYỆT & CHUYỂN ĐỘI</span>
@@ -1168,14 +1186,14 @@
                                 </div>
                             </div>
                             <div class="flex-1 space-y-1">
-                                <input type="file" id="edit-avatar-file" accept="image/png,image/jpeg,image/webp" onchange="handleAvatarUpload(event, 'edit')" class="block w-full text-[11px] text-slate-600 file:mr-2 file:py-1.5 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-td-primary/10 file:text-td-dark cursor-pointer">
-                                <button type="button" id="edit-avatar-clear" onclick="clearAvatarUpload('edit')" class="hidden text-[11px] text-rose-600 hover:underline font-bold">Xóa ảnh</button>
+                                <input type="file" id="edit-avatar-file" accept="image/png,image/jpeg,image/webp" onchange="handleAvatarUpload(event, 'edit')" class="block w-full text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-td-primary/10 file:text-td-dark cursor-pointer">
+                                <button type="button" id="edit-avatar-clear" onclick="clearAvatarUpload('edit')" class="hidden text-xs text-rose-600 hover:underline font-bold">Xóa ảnh</button>
                             </div>
                         </div>
                     </div>
 
                     <div class="pt-2 flex justify-end gap-3">
-                        <button type="button" onclick="closeEditAthleteModal()" class="px-5 py-2.5 rounded-2xl text-sm font-semibold text-td-textMuted hover:bg-td-body">Hủy</button>
+                        <button type="button" onclick="closeEditAthleteModal()" aria-label="Đóng" class="px-5 py-2.5 rounded-2xl text-sm font-semibold text-td-textMuted hover:bg-td-body">Hủy</button>
                         <button type="submit" class="px-6 py-2.5 rounded-2xl text-sm font-bold btn-td-primary shadow-md">Lưu thay đổi</button>
                     </div>
                 </form>
@@ -1187,7 +1205,7 @@
         <div class="bg-td-card rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-td-border space-y-4">
             <div class="flex items-center justify-between gap-2">
                 <h3 class="font-display font-extrabold text-lg text-td-dark">Quản Trị Trọng Tài / BTC</h3>
-                <span id="role-auth-indicator" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">Chế độ: Khách</span>
+                <span id="role-auth-indicator" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">Chế độ: Khách</span>
             </div>
             <p class="text-xs text-td-textMuted leading-relaxed">
                 Mặc định là <strong>Chế độ Khách</strong>. Chọn vai trò điều hành bên dưới và nhập mật khẩu tương ứng:
@@ -1205,7 +1223,7 @@
 
                 <input type="hidden" id="role-auth-target" value="REFEREE">
 
-                <p id="role-auth-hint" class="text-[11px] text-td-textMuted bg-td-body p-2.5 rounded-xl border border-td-border">
+                <p id="role-auth-hint" class="text-xs text-td-textMuted bg-td-body p-2.5 rounded-xl border border-td-border">
                     Đăng nhập bằng tài khoản BTC hoặc Trọng tài được cấp. Quyền được xác định theo tài khoản.
                 </p>
 
@@ -1227,6 +1245,68 @@
         </div>
     </div>
 
+    <!-- Ảnh thẻ VĐV đã tạo (điện thoại): nhấn giữ để lưu, hoặc Chia sẻ / Tải về -->
+    <div id="card-export-modal" class="hidden fixed inset-0 z-[65] bg-black/85 backdrop-blur-sm flex items-center justify-center p-3" role="dialog" aria-modal="true" aria-labelledby="card-export-title" onclick="if (event.target === this) closeCardExportModal()">
+        <div class="w-full max-w-sm bg-white rounded-3xl p-4 space-y-3 max-h-[96vh] overflow-y-auto shadow-2xl">
+            <div class="flex items-center justify-between gap-2">
+                <h3 id="card-export-title" class="font-extrabold text-lg text-slate-900">Ảnh thẻ VĐV</h3>
+                <button type="button" onclick="closeCardExportModal()" aria-label="Đóng" class="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">✕</button>
+            </div>
+            <img id="card-export-img" src="" alt="Ảnh thẻ VĐV để lưu về máy" class="w-full rounded-2xl border border-slate-200 shadow">
+            <p class="text-sm text-slate-700 bg-amber-50 border border-amber-200 rounded-2xl p-3 leading-relaxed">
+                📱 <strong>Nhấn giữ vào ảnh</strong> → chọn <strong>Lưu ảnh</strong> (hoặc <strong>Thêm vào Ảnh</strong>), rồi đăng lên Facebook, Zalo…
+            </p>
+            <div class="grid gap-2">
+                <button type="button" id="card-export-share" onclick="shareAthleteCardImage()" class="hidden w-full py-3.5 rounded-2xl btn-td-orange font-extrabold text-sm shadow">📤 Chia sẻ / Lưu vào Ảnh</button>
+                <a id="card-export-download" href="#" download class="w-full py-3.5 rounded-2xl bg-teal-700 hover:bg-teal-800 text-white text-center font-extrabold text-sm">⬇️ Tải ảnh về máy</a>
+                <button type="button" onclick="pickCardHdPhoto(cardExportAthId)" class="w-full py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm">📷 Ảnh bị mờ? Chọn ảnh nét từ máy</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cửa sổ xem livestream từng trận (YouTube / Facebook) -->
+    <div id="stream-modal" class="hidden fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="stream-modal-title" onclick="if (event.target === this) closeMatchStream()">
+        <div class="w-full max-w-4xl bg-[#00282A] rounded-3xl overflow-hidden shadow-2xl border-2 border-[#E5C158]">
+            <div class="flex items-start justify-between gap-3 px-4 sm:px-5 py-3 text-white">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <span id="stream-modal-badge" class="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-xs font-black tracking-wider"><span class="w-2 h-2 rounded-full bg-white live-dot"></span>TRỰC TIẾP</span>
+                        <h3 id="stream-modal-title" class="font-display font-extrabold text-sm sm:text-base truncate"></h3>
+                    </div>
+                    <p id="stream-modal-sub" class="text-xs text-teal-100/85 mt-0.5"></p>
+                </div>
+                <button type="button" onclick="closeMatchStream()" aria-label="Đóng video" class="shrink-0 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white text-lg font-bold">✕</button>
+            </div>
+            <div class="relative w-full aspect-video bg-black">
+                <iframe id="stream-modal-frame" src="about:blank" title="Video phát trực tiếp trận đấu" class="absolute inset-0 w-full h-full" frameborder="0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3 text-xs text-teal-100/90">
+                <span>Video không phát? Mở trực tiếp trên ứng dụng.</span>
+                <a id="stream-modal-external" href="#" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold">Mở trong ứng dụng ↗</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hộp thoại xác nhận / nhập liệu dùng chung (thay cho confirm() / prompt() của trình duyệt) -->
+    <div id="ui-dialog" class="hidden fixed inset-0 z-[70] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="ui-dialog-title" aria-describedby="ui-dialog-message">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-start gap-3">
+                <div id="ui-dialog-icon" class="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-lg" aria-hidden="true"></div>
+                <div class="space-y-1.5 min-w-0">
+                    <h3 id="ui-dialog-title" class="font-extrabold text-lg text-slate-900 leading-snug"></h3>
+                    <p id="ui-dialog-message" class="text-sm text-slate-600 leading-relaxed whitespace-pre-line"></p>
+                </div>
+            </div>
+            <div id="ui-dialog-input-wrap" class="hidden space-y-1.5">
+                <label id="ui-dialog-input-label" for="ui-dialog-input" class="block text-sm font-bold text-slate-700"></label>
+                <input id="ui-dialog-input" type="text" autocomplete="off" class="w-full px-4 py-3 rounded-2xl border border-slate-300 focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20 outline-none text-base">
+            </div>
+            <div class="flex gap-2 pt-1">
+                <button type="button" id="ui-dialog-cancel" class="flex-1 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold transition">Hủy</button>
+                <button type="button" id="ui-dialog-ok" class="flex-1 py-3 rounded-2xl text-white text-sm font-extrabold transition">Đồng ý</button>
+            </div>
+        </div>
+    </div>
     <!-- Toast Notification -->
     <div id="toast-box" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
         <div class="flex items-center gap-3 px-5 py-3.5 rounded-2xl bg-td-dark text-white shadow-2xl border border-td-gold text-sm font-medium">
@@ -1239,7 +1319,7 @@
         if (typeof lucide !== 'undefined') lucide.createIcons();
 
         // ==================== KHAI BÁO SRC LOGO & BACKDROP (CHỦ ĐỘNG CẬP NHẬT TẠI ĐÂY) ====================
-        const LOGO_SRC = 'td_hub.png';
+        const LOGO_SRC = 'td_hub.jpg';
         const BACKDROP_SRC = 'image_eede7e.jpg';
 
         // ==================== BIỂU TRƯNG TRÒN · TAM ĐIỆP PICKLEBALL CLUB (EST. 2026) ====================
@@ -1998,8 +2078,10 @@
                 populateTeamSelects();
                 syncDynamicSummaries();
                 syncRoleUI();
+                tryOpenPendingCard();
                 return true;
             }
+            tryOpenPendingCard();
             return false;
         }
 
@@ -2158,24 +2240,61 @@
             }, 3000);
         }
 
+        // Lấy thông tin từ sự kiện tương ứng trên TamDiepHub (sự kiện có link đăng ký trỏ về trang này):
+        // link nhóm Zalo + Ngày giờ & Địa điểm. BTC chỉ cần nhập 1 lần ở mục "Sự kiện" của Hub.
         async function loadZaloLinkFromHub() {
             const getJson = (p, query = '') => fetch(`${DEFAULT_DB_URL}/${p}.json${query}`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).catch(() => null);
             const ids = Object.keys((await getJson('tam_diep_events', '?shallow=true')) || {});
+            let zaloDone = false;
+            let infoDone = false;
             for (const id of ids) {
-                const [zalo, reg, app, status] = await Promise.all(
-                    ['zaloLink', 'registerUrl', 'appLink', 'status'].map(k => getJson(`tam_diep_events/${id}/${k}`))
+                const [zalo, reg, app, status, date, location] = await Promise.all(
+                    ['zaloLink', 'registerUrl', 'appLink', 'status', 'date', 'location'].map(k => getJson(`tam_diep_events/${id}/${k}`))
                 );
-                if (!zalo || !/^https:\/\//i.test(zalo) || status === 'Đã hoàn thành') continue;
-                const pointsHere = /pickleball-tamdiephub-mlp1/i.test(`${reg || ''} ${app || ''}`) || !reg;
+                if (status === 'Đã hoàn thành') continue;
+                const linksHere = /pickleball-tamdiephub-mlp1/i.test(`${reg || ''} ${app || ''}`);
+                const pointsHere = linksHere || !reg;
                 if (!pointsHere) continue;
-                document.querySelectorAll('[data-zalo-link]').forEach(a => {
-                    a.href = zalo;
-                    a.classList.remove('hidden');
-                    a.classList.add('inline-flex');
-                });
-                document.querySelectorAll('[data-zalo-wrap]').forEach(el => el.classList.remove('hidden'));
-                return;
+
+                if (!zaloDone && zalo && /^https:\/\//i.test(zalo)) {
+                    document.querySelectorAll('[data-zalo-link]').forEach(a => {
+                        a.href = zalo;
+                        a.classList.remove('hidden');
+                        a.classList.add('inline-flex');
+                    });
+                    document.querySelectorAll('[data-zalo-wrap]').forEach(el => el.classList.remove('hidden'));
+                    zaloDone = true;
+                }
+                // Bỏ qua giá trị tạm như "Dự kiến", "Chưa xác định"... để giữ câu mặc định "BTC sẽ thông báo"
+                const isPlaceholder = (v) => typeof v !== 'string' || !v.trim()
+                    || /^(dự kiến|du kien|chưa (xác định|có|cập nhật)|đang cập nhật|sẽ thông báo|tba|tbd|n\/a)\.?$/i.test(v.normalize('NFC').trim());
+                const dateText = isPlaceholder(date) ? '' : date.normalize('NFC').trim();
+                const placeText = isPlaceholder(location) ? '' : location.normalize('NFC').trim();
+                // Ngày giờ / địa điểm chỉ lấy từ sự kiện có link trỏ đúng về trang này, tránh lấy nhầm giải khác
+                if (!infoDone && linksHere && (dateText || placeText)) {
+                    applyEventScheduleInfo(dateText, placeText);
+                    infoDone = true;
+                }
+                if (zaloDone && infoDone) return;
             }
+        }
+
+        function applyEventScheduleInfo(dateText, placeText) {
+            const mapsUrl = placeText
+                ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(/tam đi[eệ]p/i.test(placeText) ? placeText : placeText + ', Tam Điệp, Ninh Bình')}`
+                : '';
+            const mapsLink = mapsUrl
+                ? ` <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" class="underline decoration-dotted underline-offset-2 hover:text-[#FDE047] whitespace-nowrap">📍 Chỉ đường</a>`
+                : '';
+            const mainEl = document.getElementById('spec-time-main');
+            const subEl = document.getElementById('spec-time-sub');
+            if (dateText && mainEl) mainEl.textContent = dateText;
+            if (placeText && subEl) subEl.innerHTML = `${escapeHTML(placeText)}${mapsLink}`;
+
+            const inviteTime = document.getElementById('invite-time-text');
+            const invitePlace = document.getElementById('invite-place-text');
+            if (dateText && inviteTime) inviteTime.textContent = dateText;
+            if (placeText && invitePlace) invitePlace.innerHTML = `${escapeHTML(placeText)}${mapsLink}`;
         }
 
         function escapeHTML(str) {
@@ -2185,6 +2304,70 @@
                 .replace(/>/g, '&gt;')
                 .replace(/"/g, '&quot;')
                 .replace(/'/g, '&#39;');
+        }
+
+        // ==================== HỘP THOẠI XÁC NHẬN / NHẬP LIỆU (thay confirm/prompt của trình duyệt) ====================
+        // uiConfirm(...) trả về true/false; uiPrompt(...) trả về chuỗi đã nhập hoặc null nếu hủy.
+        // danger: true -> nút đỏ, con trỏ mặc định ở nút Hủy. input.mustType: bắt gõ đúng chữ mới bật nút xác nhận.
+        function uiDialog({ title = '', message = '', confirmText = 'Đồng ý', cancelText = 'Hủy', danger = false, input = null } = {}) {
+            return new Promise((resolve) => {
+                const box = document.getElementById('ui-dialog');
+                if (!box) { resolve(input ? null : false); return; }
+                const okBtn = document.getElementById('ui-dialog-ok');
+                const cancelBtn = document.getElementById('ui-dialog-cancel');
+                const wrap = document.getElementById('ui-dialog-input-wrap');
+                const inp = document.getElementById('ui-dialog-input');
+                const icon = document.getElementById('ui-dialog-icon');
+
+                document.getElementById('ui-dialog-title').textContent = title;
+                document.getElementById('ui-dialog-message').textContent = message;
+                icon.textContent = danger ? '⚠️' : (input ? '✏️' : '❓');
+                icon.className = 'w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-lg ' + (danger ? 'bg-rose-100' : 'bg-teal-50');
+                okBtn.textContent = confirmText;
+                cancelBtn.textContent = cancelText;
+                okBtn.className = 'flex-1 py-3 rounded-2xl text-white text-sm font-extrabold transition disabled:opacity-40 disabled:cursor-not-allowed '
+                    + (danger ? 'bg-rose-600 hover:bg-rose-700' : 'bg-teal-700 hover:bg-teal-800');
+
+                const mustType = input && input.mustType ? String(input.mustType).toUpperCase() : '';
+                wrap.classList.toggle('hidden', !input);
+                if (input) {
+                    document.getElementById('ui-dialog-input-label').textContent = input.label || '';
+                    inp.value = input.value || '';
+                    inp.placeholder = input.placeholder || '';
+                }
+                const syncOk = () => { okBtn.disabled = Boolean(mustType) && inp.value.trim().toUpperCase() !== mustType; };
+                syncOk();
+
+                const prevFocus = document.activeElement;
+                const onKey = (e) => {
+                    if (e.key === 'Escape') { e.preventDefault(); finish(input ? null : false); }
+                    else if (e.key === 'Enter' && input && document.activeElement === inp) { e.preventDefault(); onOk(); }
+                };
+                const finish = (val) => {
+                    box.classList.add('hidden');
+                    document.removeEventListener('keydown', onKey);
+                    okBtn.onclick = cancelBtn.onclick = box.onclick = inp.oninput = null;
+                    if (prevFocus && typeof prevFocus.focus === 'function') prevFocus.focus();
+                    resolve(val);
+                };
+                const onOk = () => { if (!okBtn.disabled) finish(input ? inp.value : true); };
+
+                okBtn.onclick = onOk;
+                cancelBtn.onclick = () => finish(input ? null : false);
+                box.onclick = (e) => { if (e.target === box) finish(input ? null : false); };
+                inp.oninput = syncOk;
+                document.addEventListener('keydown', onKey);
+                box.classList.remove('hidden');
+                setTimeout(() => (input ? inp : (danger ? cancelBtn : okBtn)).focus(), 30);
+            });
+        }
+
+        function uiConfirm(opts) {
+            return uiDialog({ ...opts, input: null });
+        }
+
+        function uiPrompt(opts) {
+            return uiDialog({ ...opts, input: opts.input || {} });
         }
 
         let toastTimer = null;
@@ -2236,7 +2419,7 @@
                 switchPageView('register', false);
             } else if (hash === '#danh-sach-doi' || hash === '#danh-sach' || pageParam === 'teams') {
                 switchPageView('teams', false);
-            } else if (hash === '#dieu-hanh' || pageParam === 'operations') {
+            } else if (hash === '#dieu-hanh' || hash === '#truc-tiep' || pageParam === 'operations' || pageParam === 'live') {
                 switchPageView('operations', false);
             }
         }
@@ -2354,13 +2537,17 @@
             showToast(`✅ Đã duyệt & chuyển ${ath.name} về ${tName}!`);
         }
 
-        function loadSampleTestAthletes() {
+        async function loadSampleTestAthletes() {
             if (!isBtcMode()) {
                 showToast('Chỉ chế độ BTC mới được nạp dữ liệu test.');
                 openRoleAuthModal('BTC');
                 return;
             }
-            if (appState.athletes.length > 0 && !confirm('Nạp thêm 24 VĐV mẫu (đã duyệt sẵn, đủ 4 Nam + 2 Nữ cho 4 đội) vào danh sách để test?')) {
+            if (appState.athletes.length > 0 && !(await uiConfirm({
+                title: 'Nạp VĐV mẫu để thử?',
+                message: 'Thêm 24 VĐV mẫu (đã duyệt sẵn, đủ 4 Nam + 2 Nữ cho 4 đội) vào danh sách hiện có.',
+                confirmText: 'Nạp VĐV mẫu'
+            }))) {
                 return;
             }
 
@@ -2392,32 +2579,6 @@
             showToast(`🧪 Đã nạp ${SAMPLE_PLAYERS.length} VĐV mẫu đã duyệt! Hãy bấm "Xếp đội & Tạo lịch thi đấu".`);
         }
 
-        // Thu nhỏ ảnh đại diện (cắt vuông giữa ảnh) để dữ liệu giải gọn nhẹ khi đồng bộ
-        function shrinkAvatarDataUrl(dataUrl, size = 96, quality = 0.68) {
-            return new Promise(resolve => {
-                if (!dataUrl || !String(dataUrl).startsWith('data:image/')) return resolve('');
-                const img = new Image();
-                img.onload = () => {
-                    try {
-                        const side = Math.min(img.naturalWidth, img.naturalHeight) || 1;
-                        const sx = (img.naturalWidth - side) / 2;
-                        const sy = (img.naturalHeight - side) / 2;
-                        const canvas = document.createElement('canvas');
-                        canvas.width = size;
-                        canvas.height = size;
-                        const ctx = canvas.getContext('2d');
-                        ctx.fillStyle = '#ffffff';
-                        ctx.fillRect(0, 0, size, size);
-                        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
-                        const out = canvas.toDataURL('image/jpeg', quality);
-                        resolve(out.length <= 150000 ? out : '');
-                    } catch (e) { resolve(''); }
-                };
-                img.onerror = () => resolve('');
-                img.src = dataUrl;
-            });
-        }
-
         // Lấy VĐV đã duyệt trên TamDiepHub (tam_diep_players) làm dữ liệu tạm, rồi tự xếp đội
         async function importAthletesFromHub() {
             if (!isBtcMode()) {
@@ -2438,25 +2599,6 @@
                 .filter(p => p && p.status === 'approved' && String(p.name || '').trim());
             const existingHub = new Set(appState.athletes.map(a => a.hubId).filter(Boolean));
             const fresh = list.filter(p => !existingHub.has(p.id));
-
-            // VĐV đã lấy trước đó nhưng chưa có ảnh: bổ sung ảnh từ Hub
-            const hubById = {};
-            list.forEach(p => { hubById[String(p.id)] = p; });
-            let filled = 0;
-            for (const a of appState.athletes) {
-                const src = a.hubId && !a.avatar && hubById[a.hubId] ? hubById[a.hubId].avatar : '';
-                if (!src) continue;
-                const small = await shrinkAvatarDataUrl(src);
-                if (small) { a.avatar = small; filled++; }
-            }
-            if (filled > 0 && !fresh.length) {
-                saveState();
-                syncDynamicSummaries();
-                syncRoleUI();
-                showToast(`🖼️ Đã bổ sung ảnh cho ${filled} VĐV từ TamDiepHub.`);
-                return;
-            }
-
             if (!fresh.length) {
                 showToast(list.length ? 'Tất cả VĐV từ TamDiepHub đã có trong danh sách.' : 'TamDiepHub chưa có VĐV nào được duyệt.');
                 return;
@@ -2464,10 +2606,12 @@
             const size = Math.max(0, parseInt(document.getElementById('btc-team-size-select')?.value || '5', 10) || 0) || 5;
             const totalApproved = appState.athletes.filter(a => !a.pendingApproval).length + fresh.length;
             const teamCount = Math.max(2, Math.min(8, Math.floor(totalApproved / size)));
-            if (!confirm(`Lấy ${fresh.length} VĐV đã duyệt từ TamDiepHub (kèm ảnh, không gồm SĐT) rồi xếp ${teamCount} đội × ${size} người và tạo lịch thi đấu?`)) return;
+            if (!(await uiConfirm({
+                title: 'Lấy VĐV từ TamDiepHub?',
+                message: `Lấy ${fresh.length} VĐV đã duyệt từ TamDiepHub (không gồm SĐT; ảnh đại diện hiển thị trực tiếp từ Hub), rồi xếp ${teamCount} đội × ${size} người và tạo lịch thi đấu.`,
+                confirmText: 'Lấy VĐV & xếp đội'
+            }))) return;
 
-            showToast('⏳ Đang lấy dữ liệu & ảnh VĐV từ TamDiepHub...');
-            const smallAvatars = await Promise.all(fresh.map(p => shrinkAvatarDataUrl(p.avatar)));
             const baseIdx = appState.athletes.length;
             fresh.forEach((p, idx) => {
                 const rating = Number(p.tdScore ?? p.score ?? p.refScore);
@@ -2482,7 +2626,7 @@
                     name: String(p.name).trim().slice(0, 100),
                     gender: p.gender === 'Nữ' ? 'Nữ' : 'Nam',
                     rating: Number.isFinite(rating) && rating >= 0 && rating <= 10 ? Math.round(rating * 100) / 100 : 3.0,
-                    avatar: smallAvatars[idx] || ''
+                    avatar: ''
                 });
             });
 
@@ -2494,12 +2638,18 @@
             arrangeTeamsAndScheduleFromRegistered();
         }
 
-        function clearAllAthletesAndSchedule() {
+        async function clearAllAthletesAndSchedule() {
             if (!isBtcMode()) {
                 showToast('Chỉ chế độ BTC mới được xóa danh sách.');
                 return;
             }
-            const typed = prompt('XÓA TOÀN BỘ dữ liệu giải: VĐV, đăng ký chờ duyệt, đội hình, lịch & tỷ số (không khôi phục được).\n\nGõ XOA để xác nhận:');
+            const typed = await uiPrompt({
+                title: 'Xóa toàn bộ dữ liệu giải?',
+                message: 'Sẽ xóa: VĐV, đăng ký chờ duyệt, đội hình, lịch thi đấu và tỷ số.\nKhông thể khôi phục sau khi xóa.',
+                confirmText: 'Xóa vĩnh viễn',
+                danger: true,
+                input: { label: 'Gõ XOA để xác nhận', placeholder: 'XOA', mustType: 'XOA' }
+            });
             if (typed === null) return;
             if (typed.trim().toUpperCase() !== 'XOA') { showToast('Đã hủy: chưa gõ đúng XOA.'); return; }
             const curWave = getWaveInterval();
@@ -2509,7 +2659,8 @@
             appState.targetScore = curTarget;
             remoteRegistrations = {};
             privateAthletePhones = {};
-            fbRest('PATCH', '', { [REG_NODE_PATH]: null, [PRIVATE_PHONES_PATH]: null })
+            remoteAthleteEdits = {};
+            fbRest('PATCH', '', { [REG_NODE_PATH]: null, [PRIVATE_PHONES_PATH]: null, [SELF_EDITS_PATH]: null, [EDIT_PROOFS_PATH]: null })
                 .catch(err => console.error('Clear registrations error:', err));
             saveState();
             populateTeamSelects();
@@ -2518,7 +2669,7 @@
             showToast('🗑️ Đã xóa trắng danh sách VĐV và lịch thi đấu!');
         }
 
-        function arrangeTeamsAndScheduleFromRegistered() {
+        async function arrangeTeamsAndScheduleFromRegistered() {
             if (!isBtcMode()) {
                 showToast('Chỉ chế độ BTC mới được xếp đội và tạo lịch thi đấu.');
                 openRoleAuthModal('BTC');
@@ -2538,7 +2689,12 @@
                 return;
             }
 
-            if (appState.teamsArranged && !confirm(`Xếp lại ${approvedAthletes.length} VĐV đã duyệt vào ${teamCount} đội và tạo lại lịch thi đấu vòng tròn (${teamCount * (teamCount - 1) / 2} trận)?`)) {
+            if (appState.teamsArranged && !(await uiConfirm({
+                title: 'Xếp lại đội & lịch thi đấu?',
+                message: `Xếp lại ${approvedAthletes.length} VĐV đã duyệt vào ${teamCount} đội và tạo lại lịch vòng tròn (${teamCount * (teamCount - 1) / 2} trận).\nĐội hình, lịch và tỷ số hiện tại sẽ được thay mới.`,
+                confirmText: 'Xếp lại',
+                danger: true
+            }))) {
                 return;
             }
 
@@ -2690,12 +2846,12 @@
                     ? appState.matches.map(m => {
                         const nameA = appState.teams[m.teamA]?.name || m.teamA;
                         const nameB = appState.teams[m.teamB]?.name || m.teamB;
-                        return `<li class="flex gap-2.5 text-xs text-slate-600 pl-2 border-l-2 border-td-primary/40">
+                        return `<li class="flex gap-2.5 text-sm text-slate-700 pl-2 border-l-2 border-td-primary/40">
                             <span class="font-mono font-bold text-td-dark shrink-0">${escapeHTML(m.id)}:</span>
                             <span><strong>${escapeHTML(nameA)}</strong> vs <strong>${escapeHTML(nameB)}</strong> (${escapeHTML(m.round)})</span>
                         </li>`;
                     }).join('')
-                    : `<li class="text-xs text-slate-500 italic pl-2 border-l-2 border-amber-300">Danh sách cặp đấu vòng tròn sẽ hiển thị tự động ngay sau khi Ban Tổ Chức duyệt VĐV, xếp đội & tạo lịch thi đấu.</li>`;
+                    : `<li class="text-sm text-slate-500 italic pl-2 border-l-2 border-amber-300">Danh sách cặp đấu vòng tròn sẽ hiển thị tự động ngay sau khi Ban Tổ Chức duyệt VĐV, xếp đội & tạo lịch thi đấu.</li>`;
 
                 morningList.innerHTML = `
                     <li class="flex gap-3"><strong class="w-28 shrink-0 font-mono text-td-dark">Giai đoạn 1</strong><span>Mở cổng đăng ký VĐV theo Câu lạc bộ & cập nhật Điểm trình.</span></li>
@@ -2732,7 +2888,7 @@
         }
 
         // ==================== CHỐT DANH SÁCH (CHẾ ĐỘ BTC) ====================
-        function toggleRosterLock() {
+        async function toggleRosterLock() {
             if (!isBtcMode()) {
                 showToast('Chỉ chế độ BTC mới có quyền Chốt / Mở khóa danh sách.');
                 openRoleAuthModal('BTC');
@@ -2742,7 +2898,11 @@
             const confirmMsg = nextLocked
                 ? 'Xác nhận CHỐT DANH SÁCH VĐV? Sau khi chốt, người dùng bên ngoài sẽ không thể đăng ký thêm VĐV mới.'
                 : 'Mở khóa lại cổng đăng ký để cho phép VĐV đăng ký bổ sung?';
-            if (!confirm(confirmMsg)) return;
+            if (!(await uiConfirm({
+                title: nextLocked ? 'Chốt danh sách VĐV?' : 'Mở lại cổng đăng ký?',
+                message: confirmMsg,
+                confirmText: nextLocked ? 'Chốt danh sách' : 'Mở khóa'
+            }))) return;
 
             appState.rosterLocked = nextLocked;
             saveState();
@@ -2856,14 +3016,14 @@
             if (currentRole === 'GUEST') {
                 if (ind) {
                     ind.textContent = 'Chế độ: Khách';
-                    ind.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600';
+                    ind.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600';
                 }
                 footer?.classList.add('hidden');
             } else {
                 const roleTitle = currentRole === 'BTC' ? 'Ban Tổ Chức (BTC)' : 'Trọng tài';
                 if (ind) {
                     ind.textContent = `Đã xác thực: ${currentRole}`;
-                    ind.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700';
+                    ind.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700';
                 }
                 if (label) label.textContent = `Đang ở chế độ: ${roleTitle}`;
                 footer?.classList.remove('hidden');
@@ -2891,6 +3051,20 @@
                 headerDot?.classList.remove('hidden');
                 if (mobRoleLabel) mobRoleLabel.textContent = `Quản trị Trọng tài / BTC (Đang mở: ${roleLabel})`;
             }
+
+            // Khách thấy "Xem trực tiếp"; BTC / Trọng tài thấy "Điều hành giải"
+            const isStaff = canScoreMatches();
+            document.querySelectorAll('[data-ops-label]').forEach(el => {
+                el.textContent = isStaff ? 'Điều hành giải' : 'Xem trực tiếp';
+            });
+            document.querySelectorAll('[data-ops-label-long]').forEach(el => {
+                el.textContent = isStaff ? 'Mở Bảng Điều Hành Trận Đấu →' : 'Xem tỷ số trực tiếp →';
+            });
+            document.getElementById('nav-link-operations')?.setAttribute('href', isStaff ? '#dieu-hanh' : '#truc-tiep');
+            const opsHeading = document.getElementById('ops-heading');
+            if (opsHeading) opsHeading.textContent = isStaff
+                ? 'Điều Hành Giải · MLP Tam Điệp Tour 2026'
+                : 'Tỷ Số Trực Tiếp · MLP Tam Điệp Tour 2026';
 
             const locked = Boolean(appState.rosterLocked);
             document.getElementById('nav-locked-pill')?.classList.toggle('hidden', !locked);
@@ -2940,7 +3114,7 @@
             if (currentRole === 'GUEST') {
                 if (banner) banner.className = 'p-4 rounded-2xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm text-amber-900';
                 if (iconEl) iconEl.textContent = '👁️';
-                if (textEl) textEl.innerHTML = 'Bạn đang ở <strong>Chế độ Khách</strong> (mặc định): chỉ xem bảng xếp hạng & tỷ số trực tiếp. Nhấn biểu tượng <strong>🛡️</strong> ở góc phải thanh menu để đăng nhập <strong>Trọng tài</strong> hoặc <strong>BTC</strong>.';
+                if (textEl) textEl.innerHTML = 'Bạn đang <strong>xem trực tiếp</strong>: tỷ số và bảng xếp hạng tự cập nhật sau vài giây, không cần tải lại trang. <span class="text-amber-800/80">(Trọng tài / BTC: nhấn biểu tượng 🛡️ trên menu để đăng nhập.)</span>';
                 toolbar?.classList.add('hidden');
             } else if (currentRole === 'REFEREE') {
                 if (banner) banner.className = 'p-4 rounded-2xl bg-teal-50 border border-td-primary/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm text-td-dark';
@@ -2975,6 +3149,18 @@
                 navPill?.classList.add('hidden');
                 mobPill?.classList.add('hidden');
                 if (summaryEl) summaryEl.textContent = '';
+            }
+
+            // Nút "Xem trực tiếp" ở đầu trang: chấm đỏ + số trận khi đang có trận LIVE
+            document.querySelectorAll('[data-live-dot]').forEach(el => el.classList.toggle('hidden', liveCount === 0));
+            document.querySelectorAll('[data-live-count]').forEach(el => {
+                el.classList.toggle('hidden', liveCount === 0);
+                el.textContent = liveCount > 0 ? `${liveCount} trận LIVE` : 'LIVE';
+            });
+            const heroLiveBtn = document.getElementById('hero-live-btn');
+            if (heroLiveBtn) {
+                heroLiveBtn.classList.toggle('ring-2', liveCount > 0);
+                heroLiveBtn.classList.toggle('ring-rose-400', liveCount > 0);
             }
         }
 
@@ -3020,7 +3206,7 @@
                     home: '#trang-chu',
                     register: '#dang-ky',
                     teams: '#danh-sach-doi',
-                    operations: '#dieu-hanh'
+                    operations: canScoreMatches() ? '#dieu-hanh' : '#truc-tiep'
                 };
                 try {
                     window.history.replaceState(null, '', hashMap[view] || '#trang-chu');
@@ -3046,6 +3232,17 @@
         }
 
         // ==================== THƯ MỜI CHUNG ====================
+        // Trên điện thoại chỉ hiện phần chính (Kính gửi, Thời gian, Thể thức); bấm để xem toàn văn
+        function toggleInviteFullText() {
+            const btn = document.getElementById('invite-expand-btn');
+            const expanded = btn?.getAttribute('aria-expanded') === 'true';
+            document.querySelectorAll('[data-invite-long]').forEach(el => el.classList.toggle('hidden', expanded));
+            if (btn) {
+                btn.setAttribute('aria-expanded', String(!expanded));
+                btn.textContent = expanded ? 'Xem toàn văn thư mời ▾' : 'Thu gọn thư mời ▴';
+            }
+        }
+
         function copyInvitationLetter() {
             const waveStep = getWaveInterval();
             const targetPts = getTargetScore();
@@ -3054,6 +3251,8 @@
                 'THƯ MỜI THAM DỰ MLP TAM ĐIỆP TOUR 2026 · TAM ĐIỆP PICKLEBALL CLUB (EST. 2026)',
                 'Kính gửi: Ban Chủ nhiệm các Câu lạc bộ, Quý Đối tác, Nhà tài trợ cùng Toàn thể Vận động viên yêu thích bộ môn Pickleball,',
                 'Nhằm thúc đẩy phong trào rèn luyện thể dục thể thao, nâng cao sức khỏe và thắt chặt tình đoàn kết, giao lưu học hỏi giữa các câu lạc bộ, hội nhóm và cộng đồng người chơi Pickleball tại khu vực Tam Điệp, Tam Điệp Pickleball Club trân trọng kính mời Quý Đơn vị cùng toàn thể các Vận động viên tham dự MLP Tam Điệp Tour 2026.',
+                `- Thời gian: ${document.getElementById('invite-time-text')?.textContent.trim() || 'BTC sẽ thông báo.'}`,
+                `- Địa điểm: ${(document.getElementById('invite-place-text')?.textContent || '').replace('📍 Chỉ đường', '').trim() || 'Khu vực TP. Tam Điệp.'}`,
                 `- Thể thức thi đấu: Đồng đội MLP Cuộn sóng ${waveStep} điểm chạm ${targetPts} điểm.`,
                 `- Link đăng ký trực tiếp: ${regLink}`,
                 'Trân trọng kính mời! - Ban Tổ Chức MLP Tam Điệp Tour 2026 · Tam Điệp Pickleball Club'
@@ -3063,8 +3262,43 @@
         }
 
         // ==================== AVATAR & THẺ VĐV ĐIỆN TỬ CAO CẤP (TÊN 1 DÒNG KHÔNG XUỐNG DÒNG) ====================
+        // Ảnh VĐV lấy từ TamDiepHub: VĐV nhập từ Hub (có hubId) không chép ảnh vào dữ liệu giải
+        // (để dữ liệu đồng bộ 3 giây/lần luôn nhẹ), mà tải riêng ảnh từng người khi thẻ được hiển thị.
+        // Cache: hubId -> chuỗi ảnh | '' (Hub không có ảnh) | null (đang tải)
+        const hubAvatarCache = new Map();
+        const SAFE_IMAGE_DATA_URL = /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/;
+
+        function safeHubId(ath) {
+            return String(ath?.hubId || '').replace(/[^A-Za-z0-9_-]/g, '');
+        }
+
+        // Gắn vào thẻ <img> để khi ảnh Hub tải xong thì cập nhật ngay, không cần vẽ lại cả trang
+        function hubAvatarAttr(ath) {
+            const id = safeHubId(ath);
+            return id && !(ath.avatar && ath.avatar.startsWith('data:image/')) ? `data-hub-avatar="${id}"` : '';
+        }
+
+        function loadHubAvatar(hubId) {
+            if (!hubId || hubAvatarCache.has(hubId)) return;
+            hubAvatarCache.set(hubId, null);
+            fetch(`${DEFAULT_DB_URL}/tam_diep_players/${hubId}/avatar.json`, { cache: 'no-store' })
+                .then(r => (r.ok ? r.json() : null))
+                .then(v => {
+                    const ok = typeof v === 'string' && SAFE_IMAGE_DATA_URL.test(v);
+                    hubAvatarCache.set(hubId, ok ? v : '');
+                    if (ok) document.querySelectorAll(`img[data-hub-avatar="${hubId}"]`).forEach(img => { img.src = v; });
+                })
+                .catch(() => hubAvatarCache.set(hubId, ''));
+        }
+
         function getAthleteAvatarSrc(ath) {
             if (ath && ath.avatar && ath.avatar.startsWith('data:image/')) return ath.avatar;
+            const hubId = safeHubId(ath);
+            if (hubId) {
+                const cached = hubAvatarCache.get(hubId);
+                if (cached) return cached;
+                if (cached === undefined) loadHubAvatar(hubId);
+            }
             const initials = encodeURIComponent((ath?.name || 'TD').trim().slice(0, 2).toUpperCase());
             return `https://ui-avatars.com/api/?name=${initials}&background=00686B&color=FDE047&size=256&bold=true`;
         }
@@ -3096,11 +3330,13 @@
                     const sx = Math.floor((img.width - side) / 2);
                     const sy = Math.floor((img.height - side) / 2);
                     const canvas = document.createElement('canvas');
-                    canvas.width = 240;
-                    canvas.height = 240;
+                    const AV_SIZE = Math.min(400, side);
+                    canvas.width = AV_SIZE;
+                    canvas.height = AV_SIZE;
                     const ctx = canvas.getContext('2d');
-                    ctx.drawImage(img, sx, sy, side, side, 0, 0, 240, 240);
-                    const compressed = canvas.toDataURL('image/jpeg', 0.72);
+                    ctx.imageSmoothingQuality = 'high';
+                    ctx.drawImage(img, sx, sy, side, side, 0, 0, AV_SIZE, AV_SIZE);
+                    const compressed = canvas.toDataURL('image/jpeg', 0.82);
                     setAvatarPreviewBox(prefix, compressed);
                     showToast('Đã nén & gắn ảnh chân dung cho thẻ VĐV!');
                 };
@@ -3124,8 +3360,8 @@
             const clubName = ath.club || 'VĐV Tự do Tam Điệp';
             const isApproved = !ath.pendingApproval;
             const statusBadge = isApproved
-                ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-300/45 text-emerald-200 font-bold text-[11px] whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full bg-emerald-300"></span>Đã duyệt</span>`
-                : `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/45 text-amber-200 font-bold text-[11px] whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full bg-amber-300 animate-pulse"></span>Chờ duyệt</span>`;
+                ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-300/45 text-emerald-200 font-bold text-xs whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full bg-emerald-300"></span>Đã duyệt</span>`
+                : `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/45 text-amber-200 font-bold text-xs whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full bg-amber-300 animate-pulse"></span>Chờ duyệt</span>`;
 
             // Tự động điều chỉnh cỡ chữ tên theo độ dài để tên VĐV luôn nằm gọn trên 1 dòng duy nhất
             const nameLen = (ath.name || '').trim().length;
@@ -3169,16 +3405,16 @@
                         <div class="flex items-center gap-4 sm:gap-5">
                             <div class="relative shrink-0">
                                 <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl p-1 bg-gradient-to-br from-[#FDE047] via-[#F5B316] to-[#FF6B35] shadow-[0_10px_25px_rgba(0,0,0,0.4)]">
-                                    <img src="${avatarSrc}" alt="${escapeHTML(ath.name)}" class="w-full h-full object-cover rounded-[13px] bg-white">
+                                    <img src="${avatarSrc}" ${hubAvatarAttr(ath)} alt="${escapeHTML(ath.name)}" class="w-full h-full object-cover rounded-[13px] bg-white">
                                 </div>
-                                <span class="absolute -bottom-2.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-[#001F21] border border-[#FDE047] text-[#FDE047] font-mono text-[11px] font-black shadow whitespace-nowrap">
+                                <span class="absolute -bottom-2.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-[#001F21] border border-[#FDE047] text-[#FDE047] font-mono text-xs font-black shadow whitespace-nowrap">
                                     STT #${ath.order}
                                 </span>
                             </div>
 
                             <div class="min-w-0 flex-1 space-y-1.5">
                                 <div class="flex items-center gap-1.5">
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-[#FDE047]/15 border border-[#FDE047]/45 text-[11px] font-extrabold uppercase tracking-wide text-[#FDE047] whitespace-nowrap">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-[#FDE047]/15 border border-[#FDE047]/45 text-xs font-extrabold uppercase tracking-wide text-[#FDE047] whitespace-nowrap">
                                         ${escapeHTML(clubName)}
                                     </span>
                                 </div>
@@ -3196,7 +3432,7 @@
                         <!-- Khối thông số 3 cột nổi bật: Điểm trình · Đội thi đấu · Trạng thái -->
                         <div class="grid grid-cols-12 gap-2.5 pt-1">
                             <div class="col-span-4 p-3 rounded-2xl bg-gradient-to-br from-[#FDE047]/25 to-amber-500/10 border border-[#FDE047]/45 text-center flex flex-col justify-center">
-                                <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-200/95 whitespace-nowrap">Điểm trình</span>
+                                <span class="text-xs font-extrabold uppercase tracking-wider text-amber-200/95 whitespace-nowrap">Điểm trình</span>
                                 <span class="font-mono font-black text-xl sm:text-2xl text-[#FDE047] leading-tight mt-0.5 whitespace-nowrap">${ratingStr}</span>
                             </div>
                             <div class="col-span-8 p-3 rounded-2xl bg-[#001F21]/60 border border-white/15 flex flex-col justify-between space-y-1.5">
@@ -3211,10 +3447,13 @@
                             </div>
                         </div>
 
-                        <!-- Footer thẻ VĐV -->
-                        <div class="pt-2.5 border-t border-white/15 flex items-center justify-between text-[11px] text-amber-100/90">
-                            <span class="italic truncate">“Kết nối đam mê · Chinh phục đỉnh cao”</span>
-                            <span class="font-mono font-bold text-[#FDE047] shrink-0 whitespace-nowrap ml-2">EST. 2026</span>
+                        <!-- Footer thẻ VĐV: khẩu hiệu + mã QR mở lại thẻ này -->
+                        <div class="pt-2.5 border-t border-white/15 flex items-center justify-between gap-3 text-xs text-amber-100/90">
+                            <div class="min-w-0 space-y-1">
+                                <span class="block italic truncate">“Kết nối đam mê · Chinh phục đỉnh cao”</span>
+                                <span class="block font-mono font-bold text-[#FDE047] whitespace-nowrap">EST. 2026</span>
+                            </div>
+                            <div data-card-qr="${escapeHTML(ath.id)}" class="w-[72px] h-[72px] shrink-0 rounded-xl bg-white p-1.5 shadow-md" aria-label="Mã QR mở thẻ VĐV ${escapeHTML(ath.name)}" role="img"></div>
                         </div>
                     </div>
                 </div>
@@ -3484,30 +3723,426 @@
                 (a.phone && a.phone.includes(q))
             );
             res.innerHTML = found
-                ? buildAthleteBadgeHtml(found)
+                ? buildAthleteBadgeHtml(found) + buildCardActionsHtml(found)
                 : `<div class="p-4 rounded-2xl bg-td-body border border-td-border text-center text-xs text-slate-600">Không tìm thấy VĐV phù hợp.</div>`;
+            if (found) renderCardQrCodes();
         }
 
         function openCardPreviewModal(athId) {
             const ath = appState.athletes.find(a => a.id === athId);
             if (!ath) return;
-            document.getElementById('card-preview-modal-body').innerHTML = buildAthleteBadgeHtml(ath);
+            document.getElementById('card-preview-modal-body').innerHTML = buildAthleteBadgeHtml(ath) + buildCardActionsHtml(ath);
             document.getElementById('card-preview-modal')?.classList.remove('hidden');
+            renderCardQrCodes();
             if (typeof lucide !== 'undefined') lucide.createIcons();
         }
         function closeCardPreviewModal() {
             document.getElementById('card-preview-modal')?.classList.add('hidden');
         }
 
+        // ==================== MÃ QR & TẢI ẢNH THẺ VĐV (ĐĂNG MẠNG XÃ HỘI) ====================
+        // Ảnh thẻ khổ 1080×1350 (4:5, hợp Facebook / Instagram / Zalo). Mã QR mở lại đúng thẻ VĐV trên trang.
+        const PUBLIC_MLP_URL = 'https://vehicles.github.io/pickleball-tamdiephub-mlp1/';
+        const QR_LIB_URL = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';
+        let qrLibPromise = null;
+
+        function ensureQrLib() {
+            if (window.qrcode) return Promise.resolve(window.qrcode);
+            if (!qrLibPromise) {
+                qrLibPromise = new Promise((resolve, reject) => {
+                    const s = document.createElement('script');
+                    s.src = QR_LIB_URL;
+                    s.onload = () => (window.qrcode ? resolve(window.qrcode) : reject(new Error('qr lib')));
+                    s.onerror = () => { qrLibPromise = null; reject(new Error('qr lib')); };
+                    document.head.appendChild(s);
+                });
+            }
+            return qrLibPromise;
+        }
+
+        function getAthleteCardUrl(ath) {
+            const base = /^https?:$/.test(window.location.protocol)
+                ? window.location.href.split('#')[0].split('?')[0]
+                : PUBLIC_MLP_URL;
+            // Chỉ dùng ký tự ASCII trong link (mã TĐP-… được mã hóa %) để QR đọc chuẩn
+            return `${base}?vdv=${encodeURIComponent(String(ath.code || '').normalize('NFC'))}`;
+        }
+
+        function buildQrMatrix(text) {
+            const qr = window.qrcode(0, 'M');
+            qr.addData(text);
+            qr.make();
+            const n = qr.getModuleCount();
+            return { n, isDark: (r, c) => qr.isDark(r, c) };
+        }
+
+        function qrSvgMarkup(text) {
+            const { n, isDark } = buildQrMatrix(text);
+            let d = '';
+            for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
+            return `<svg viewBox="0 0 ${n} ${n}" class="w-full h-full block" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg"><path d="${d}" fill="#00282A"/></svg>`;
+        }
+
+        async function renderCardQrCodes() {
+            const boxes = document.querySelectorAll('[data-card-qr]');
+            if (!boxes.length) return;
+            try { await ensureQrLib(); } catch (_) { return; }
+            boxes.forEach(box => {
+                const ath = appState.athletes.find(a => a.id === box.getAttribute('data-card-qr'));
+                if (ath) box.innerHTML = qrSvgMarkup(getAthleteCardUrl(ath));
+            });
+        }
+
+        function buildCardActionsHtml(ath) {
+            const id = escapeHTML(ath.id);
+            return `
+                <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button type="button" onclick="downloadAthleteCard('${id}', this)" class="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl btn-td-orange font-display font-extrabold text-sm shadow-lg">
+                        ⬇️ <span>Tải thẻ về máy</span>
+                    </button>
+                    <button type="button" onclick="pickCardHdPhoto('${id}')" class="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-sm shadow">
+                        📷 <span>Chọn ảnh nét từ máy để tải thẻ</span>
+                    </button>
+                </div>
+                <p class="mt-2.5 text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-center leading-relaxed">Ảnh đại diện lưu trên web nhỏ nên thẻ có thể mờ. Chọn ảnh gốc trong máy để thẻ đăng Facebook nét hơn (ảnh chỉ dùng để tạo thẻ, không tải lên web).</p>`;
+        }
+
+        // Ảnh gốc độ phân giải cao chọn từ máy, chỉ giữ trong trình duyệt để vẽ thẻ (không lưu lên Firebase)
+        const cardHdPhotos = {};
+        function pickCardHdPhoto(athId) {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = 'image/*';
+            input.onchange = () => {
+                const file = input.files && input.files[0];
+                if (!file) return;
+                const url = URL.createObjectURL(file);
+                const img = new Image();
+                img.onload = () => {
+                    cardHdPhotos[athId] = img;
+                    downloadAthleteCard(athId, null);
+                };
+                img.onerror = () => { URL.revokeObjectURL(url); showToast('⚠️ Không đọc được ảnh này, hãy chọn ảnh JPG/PNG khác.'); };
+                img.src = url;
+            };
+            input.click();
+        }
+        let cardExportAthId = '';
+
+        function copyAthleteCardLink(athId) {
+            const ath = appState.athletes.find(a => a.id === athId);
+            if (!ath) return;
+            const url = getAthleteCardUrl(ath);
+            if (navigator.clipboard) navigator.clipboard.writeText(url).catch(() => {});
+            showToast(`🔗 Đã sao chép link thẻ ${ath.name}`);
+        }
+
+        function slugAscii(s) {
+            return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd')
+                .replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'VDV';
+        }
+
+        function loadCanvasImage(src) {
+            return new Promise((resolve) => {
+                if (!src) { resolve(null); return; }
+                const img = new Image();
+                img.onload = () => resolve(img);
+                img.onerror = () => resolve(null);
+                img.src = src;
+            });
+        }
+
+        function canvasRoundRect(ctx, x, y, w, h, r) {
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.arcTo(x + w, y, x + w, y + h, r);
+            ctx.arcTo(x + w, y + h, x, y + h, r);
+            ctx.arcTo(x, y + h, x, y, r);
+            ctx.arcTo(x, y, x + w, y, r);
+            ctx.closePath();
+        }
+
+        // Thu nhỏ cỡ chữ cho vừa chiều rộng; trả về cỡ chữ đã dùng
+        function fitCanvasFont(ctx, text, maxW, size, minSize, weight, family) {
+            let s = size;
+            do {
+                ctx.font = `${weight} ${s}px ${family}`;
+                if (ctx.measureText(text).width <= maxW) break;
+                s -= 2;
+            } while (s > minSize);
+            return s;
+        }
+
+        function drawCover(ctx, img, x, y, w, h) {
+            const ratio = Math.max(w / img.width, h / img.height);
+            const sw = w / ratio, sh = h / ratio;
+            ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, w, h);
+        }
+
+        async function renderAthleteCardCanvas(ath, withLogo = true) {
+            const W = 1080, H = 1350;
+            const FONT = '"Be Vietnam Pro", "Segoe UI", Arial, sans-serif';
+            const MONO = 'ui-monospace, "SFMono-Regular", Consolas, monospace';
+            try {
+                await Promise.all(['400', '500', '700'].map(w => document.fonts.load(`${w} 40px "Be Vietnam Pro"`, 'Tam Điệp ĐƯỢC')));
+            } catch (_) {}
+            await ensureQrLib().catch(() => null);
+
+            const canvas = document.createElement('canvas');
+            canvas.width = W; canvas.height = H;
+            const ctx = canvas.getContext('2d');
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            // Bo góc theo viền vàng: phần ngoài viền trong suốt khi xuất PNG
+            const CARD_R = 64;
+            canvasRoundRect(ctx, 0, 0, W, H, CARD_R); ctx.clip();
+            const team = (ath.teamId && appState.teams[ath.teamId]) ? appState.teams[ath.teamId].name
+                : (ath.pendingApproval ? 'Chờ BTC duyệt & xếp đội' : 'Chờ BTC phân đội');
+            const isApproved = !ath.pendingApproval;
+
+            // Nền thẻ
+            const bg = ctx.createLinearGradient(0, 0, W, H);
+            bg.addColorStop(0, '#002C2E'); bg.addColorStop(0.48, '#005A5D'); bg.addColorStop(1, '#008B90');
+            ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+            const glow1 = ctx.createRadialGradient(W * 0.92, H * 0.08, 0, W * 0.92, H * 0.08, 560);
+            glow1.addColorStop(0, 'rgba(253,224,71,0.30)'); glow1.addColorStop(1, 'rgba(253,224,71,0)');
+            ctx.fillStyle = glow1; ctx.fillRect(0, 0, W, H);
+            const glow2 = ctx.createRadialGradient(W * 0.06, H * 0.94, 0, W * 0.06, H * 0.94, 600);
+            glow2.addColorStop(0, 'rgba(255,107,53,0.26)'); glow2.addColorStop(1, 'rgba(255,107,53,0)');
+            ctx.fillStyle = glow2; ctx.fillRect(0, 0, W, H);
+
+            // Họa tiết sân pickleball chìm
+            ctx.save();
+            ctx.globalAlpha = 0.07; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 5;
+            canvasRoundRect(ctx, 70, 230, W - 140, 860, 30); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(70, 660); ctx.lineTo(W - 70, 660); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(W / 2, 230); ctx.lineTo(W / 2, 450); ctx.moveTo(W / 2, 870); ctx.lineTo(W / 2, 1090); ctx.stroke();
+            ctx.restore();
+
+            // Dải tiêu đề
+            ctx.fillStyle = 'rgba(0,31,33,0.88)'; ctx.fillRect(0, 0, W, 194);
+            ctx.fillStyle = 'rgba(229,193,88,0.55)'; ctx.fillRect(0, 192, W, 3);
+
+            // Viền vàng sát mép ảnh
+            ctx.lineWidth = 12; ctx.strokeStyle = '#E5C158';
+            canvasRoundRect(ctx, 6, 6, W - 12, H - 12, CARD_R - 6); ctx.stroke();
+
+            if (withLogo) {
+                const logo = await loadCanvasImage(LOGO_SRC);
+                if (logo) {
+                    // Giống logo trên web: phóng 1.24 lần để phủ kín vòng tròn, không còn khoảng trắng
+                    ctx.save();
+                    ctx.beginPath(); ctx.arc(116, 109, 60, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
+                    const LS = 120 * 1.24;
+                    drawCover(ctx, logo, 116 - LS / 2, 109 - LS / 2, LS, LS);
+                    ctx.restore();
+                    ctx.lineWidth = 5; ctx.strokeStyle = '#FDE047';
+                    ctx.beginPath(); ctx.arc(116, 109, 60, 0, Math.PI * 2); ctx.stroke();
+                }
+            }
+            const titleX = withLogo ? 196 : 64;
+            ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+            ctx.fillStyle = '#FDE047'; ctx.font = `700 44px ${FONT}`;
+            ctx.fillText('MLP TAM ĐIỆP TOUR 2026', titleX, 104);
+            ctx.fillStyle = '#99F6E4'; ctx.font = `600 25px ${FONT}`;
+            ctx.fillText('TAM ĐIỆP PICKLEBALL CLUB · THẺ VẬN ĐỘNG VIÊN', titleX, 146);
+
+            // Mã VĐV (góc phải)
+            const code = String(ath.code || '');
+            ctx.font = `800 36px ${MONO}`;
+            const codeW = ctx.measureText(code).width + 48;
+            const pillGrad = ctx.createLinearGradient(W - 64 - codeW, 0, W - 64, 0);
+            pillGrad.addColorStop(0, '#FF6B35'); pillGrad.addColorStop(1, '#E85520');
+            ctx.fillStyle = pillGrad;
+            canvasRoundRect(ctx, W - 64 - codeW, 222, codeW, 64, 22); ctx.fill();
+            ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center';
+            ctx.fillText(code, W - 64 - codeW / 2, 266);
+
+            // Ảnh đại diện
+            const AV = 400, avX = (W - AV) / 2, avY = 290;
+            const frame = ctx.createLinearGradient(avX, avY, avX + AV, avY + AV);
+            frame.addColorStop(0, '#FDE047'); frame.addColorStop(0.5, '#F5B316'); frame.addColorStop(1, '#FF6B35');
+            ctx.save();
+            ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 16;
+            ctx.fillStyle = frame; canvasRoundRect(ctx, avX, avY, AV, AV, 52); ctx.fill();
+            ctx.restore();
+            const avatarSrc = getAthleteAvatarSrc(ath);
+            const avatarImg = cardHdPhotos[ath.id]
+                || (avatarSrc.startsWith('data:image/') ? await loadCanvasImage(avatarSrc) : null);
+            ctx.save();
+            canvasRoundRect(ctx, avX + 10, avY + 10, AV - 20, AV - 20, 44); ctx.clip();
+            if (avatarImg) {
+                ctx.fillStyle = '#FFFFFF'; ctx.fillRect(avX, avY, AV, AV);
+                drawCover(ctx, avatarImg, avX + 10, avY + 10, AV - 20, AV - 20);
+            } else {
+                ctx.fillStyle = '#00686B'; ctx.fillRect(avX, avY, AV, AV);
+                const initials = (ath.name || 'TD').trim().split(/\s+/).slice(-2).map(w => w[0]).join('').toUpperCase();
+                ctx.fillStyle = '#FDE047'; ctx.font = `700 170px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText(initials, W / 2, avY + AV / 2 + 8);
+                ctx.textBaseline = 'alphabetic';
+            }
+            ctx.restore();
+
+            // STT
+            const stt = `STT #${ath.order || '-'}`;
+            ctx.font = `800 30px ${MONO}`;
+            const sttW = ctx.measureText(stt).width + 44;
+            ctx.fillStyle = '#001F21'; canvasRoundRect(ctx, (W - sttW) / 2, avY + AV - 26, sttW, 56, 28); ctx.fill();
+            ctx.lineWidth = 3; ctx.strokeStyle = '#FDE047'; ctx.stroke();
+            ctx.fillStyle = '#FDE047'; ctx.textAlign = 'center';
+            ctx.fillText(stt, W / 2, avY + AV + 12);
+
+            // CLB
+            const club = String(ath.club || 'VĐV Tự do Tam Điệp').toUpperCase();
+            fitCanvasFont(ctx, club, 760, 30, 20, 700, FONT);
+            const clubW = Math.min(ctx.measureText(club).width + 56, 820);
+            ctx.fillStyle = 'rgba(253,224,71,0.16)'; canvasRoundRect(ctx, (W - clubW) / 2, 752, clubW, 58, 18); ctx.fill();
+            ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(253,224,71,0.55)'; ctx.stroke();
+            ctx.fillStyle = '#FDE047'; ctx.fillText(club, W / 2, 792);
+
+            // Tên VĐV (1 dòng, tự thu nhỏ)
+            const name = String(ath.name || '').trim();
+            fitCanvasFont(ctx, name, 940, 86, 44, 700, FONT);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 4;
+            ctx.fillText(name, W / 2, 892);
+            ctx.restore();
+            ctx.fillStyle = '#CCFBF1'; ctx.font = `500 30px ${FONT}`;
+            ctx.fillText(`${ath.gender || ''} • Tam Điệp Pickleball Club`, W / 2, 942);
+
+            // Ô thông số
+            const boxY = 978, boxH = 150;
+            const g1 = ctx.createLinearGradient(64, boxY, 384, boxY + boxH);
+            g1.addColorStop(0, 'rgba(253,224,71,0.28)'); g1.addColorStop(1, 'rgba(245,158,11,0.10)');
+            ctx.fillStyle = g1; canvasRoundRect(ctx, 64, boxY, 320, boxH, 28); ctx.fill();
+            ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(253,224,71,0.55)'; ctx.stroke();
+            ctx.fillStyle = '#FDE68A'; ctx.font = `700 24px ${FONT}`; ctx.fillText('ĐIỂM TRÌNH', 224, boxY + 46);
+            ctx.fillStyle = '#FDE047'; ctx.font = `800 70px ${MONO}`; ctx.fillText(formatRating(ath.rating), 224, boxY + 122);
+
+            ctx.fillStyle = 'rgba(0,31,33,0.62)'; canvasRoundRect(ctx, 404, boxY, W - 468, boxH, 28); ctx.fill();
+            ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.stroke();
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#99F6E4'; ctx.font = `500 26px ${FONT}`; ctx.fillText('Đội thi đấu', 436, boxY + 48);
+            fitCanvasFont(ctx, team, W - 520, 38, 22, 700, FONT);
+            ctx.fillStyle = '#FFFFFF'; ctx.fillText(team, 436, boxY + 96);
+            ctx.fillStyle = isApproved ? '#6EE7B7' : '#FCD34D'; ctx.font = `700 24px ${FONT}`;
+            ctx.fillText(isApproved ? '● Hồ sơ đã duyệt' : '● Hồ sơ chờ duyệt', 436, boxY + 132);
+
+            // Chân thẻ + QR
+            const qrSize = 160, qrX = W - 64 - qrSize, qrY = 1154 + 40;
+            ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(64, 1160, qrX - 100, 2);
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#FDE68A'; ctx.font = `italic 400 28px ${FONT}`;
+            ctx.fillText('“Kết nối đam mê · Chinh phục đỉnh cao”', 64, 1232);
+            ctx.fillStyle = '#FDE047'; ctx.font = `700 26px ${FONT}`;
+            ctx.fillText('EST. 2026', 64, 1284);
+
+            if (window.qrcode) {
+                ctx.fillStyle = '#FFFFFF'; canvasRoundRect(ctx, qrX, qrY - 40, qrSize, qrSize, 20); ctx.fill();
+                const { n, isDark } = buildQrMatrix(getAthleteCardUrl(ath));
+                const pad = 14, cell = (qrSize - pad * 2) / n;
+                ctx.fillStyle = '#00282A';
+                for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+                    if (isDark(r, c)) ctx.fillRect(qrX + pad + c * cell, qrY - 40 + pad + r * cell, Math.ceil(cell), Math.ceil(cell));
+                }
+            }
+            return canvas;
+        }
+
+        function canvasToBlob(canvas) {
+            return new Promise((resolve, reject) => {
+                try { canvas.toBlob(b => (b ? resolve(b) : reject(new Error('blob'))), 'image/png'); }
+                catch (e) { reject(e); }
+            });
+        }
+
+        let cardExportUrl = '';
+        let cardExportFile = null;
+
+        async function downloadAthleteCard(athId, btn) {
+            const ath = appState.athletes.find(a => a.id === athId);
+            if (!ath) return;
+            cardExportAthId = athId;
+            if (!btn) showToast('⏳ Đang tạo ảnh thẻ…');
+            const label = btn?.querySelector('span');
+            const oldText = label?.textContent;
+            if (btn) btn.disabled = true;
+            if (label) label.textContent = 'Đang tạo ảnh…';
+            try {
+                let canvas = await renderAthleteCardCanvas(ath, true);
+                let blob;
+                try { blob = await canvasToBlob(canvas); }
+                catch (_) { // logo không đọc được (VD: mở file trực tiếp trên máy) -> vẽ lại không logo
+                    canvas = await renderAthleteCardCanvas(ath, false);
+                    blob = await canvasToBlob(canvas);
+                }
+                const fileName = `The-VDV-${slugAscii(ath.code)}-${slugAscii(ath.name)}.png`;
+                if (cardExportUrl) URL.revokeObjectURL(cardExportUrl);
+                cardExportUrl = URL.createObjectURL(blob);
+                cardExportFile = new File([blob], fileName, { type: 'image/png' });
+
+                const isTouch = window.matchMedia('(pointer: coarse)').matches;
+                if (!isTouch) {
+                    // Máy tính: tải thẳng về thư mục Tải xuống
+                    const a = document.createElement('a');
+                    a.href = cardExportUrl; a.download = fileName;
+                    document.body.appendChild(a); a.click(); a.remove();
+                    showToast(`⬇️ Đã tải ảnh thẻ ${ath.name} về máy.`);
+                    return;
+                }
+                // Điện thoại: hiện ảnh + nút Chia sẻ/Lưu vào Ảnh (nếu máy hỗ trợ) + Tải về; luôn nhấn giữ ảnh để lưu được
+                document.getElementById('card-export-img').src = canvas.toDataURL('image/png');
+                const dl = document.getElementById('card-export-download');
+                dl.href = cardExportUrl; dl.download = fileName;
+                const canShareFile = Boolean(navigator.canShare && navigator.canShare({ files: [cardExportFile] }));
+                document.getElementById('card-export-share').classList.toggle('hidden', !canShareFile);
+                document.getElementById('card-export-modal').classList.remove('hidden');
+            } catch (err) {
+                console.error('Card export error:', err);
+                showToast('⚠️ Chưa tạo được ảnh thẻ, vui lòng thử lại.');
+            } finally {
+                if (btn) btn.disabled = false;
+                if (label && oldText) label.textContent = oldText;
+            }
+        }
+
+        async function shareAthleteCardImage() {
+            if (!cardExportFile) return;
+            try {
+                await navigator.share({ files: [cardExportFile], title: 'Thẻ VĐV · MLP Tam Điệp Tour 2026' });
+            } catch (err) {
+                if (err?.name !== 'AbortError') showToast('Máy chưa hỗ trợ chia sẻ ảnh. Hãy nhấn giữ ảnh để lưu.');
+            }
+        }
+
+        function closeCardExportModal() {
+            document.getElementById('card-export-modal')?.classList.add('hidden');
+        }
+
+        // Mở thẻ VĐV khi vào trang bằng link / mã QR (?vdv=MÃ-VĐV), chờ dữ liệu tải xong
+        let pendingCardCode = new URLSearchParams(window.location.search || '').get('vdv') || '';
+        function tryOpenPendingCard() {
+            if (!pendingCardCode) return;
+            const norm = s => String(s || '').normalize('NFC').trim().toUpperCase();
+            const ath = appState.athletes.find(a => norm(a.code) === norm(pendingCardCode));
+            if (!ath) return;
+            pendingCardCode = '';
+            openCardPreviewModal(ath.id);
+        }
+
         // ==================== QUẢN TRỊ DANH SÁCH (CHỈ CHẾ ĐỘ BTC MỚI ĐƯỢC DUYỆT / SỬA / CHUYỂN ĐỘI) ====================
-        function renameTeam(teamId) {
+        async function renameTeam(teamId) {
             if (!isBtcMode()) {
                 showToast('🔒 Chỉ chế độ BTC mới có quyền đổi tên đội.');
                 return;
             }
             const team = appState.teams[teamId];
             if (!team) return;
-            const nextName = prompt('Nhập tên mới cho đội thi đấu:', team.name);
+            const nextName = await uiPrompt({
+                title: 'Đổi tên đội',
+                confirmText: 'Lưu tên đội',
+                input: { label: 'Tên đội mới', value: team.name, placeholder: 'VD: Tam Điệp Xanh' }
+            });
             if (nextName && nextName.trim()) {
                 team.name = nextName.trim();
                 saveState();
@@ -3641,14 +4276,19 @@
             showToast(`✅ Đã lưu hồ sơ VĐV ${ath.name}!`);
         }
 
-        function removeAthlete(athId) {
+        async function removeAthlete(athId) {
             if (!isBtcMode()) {
                 showToast('🔒 Chỉ chế độ BTC mới có quyền xóa VĐV.');
                 return;
             }
             const target = appState.athletes.find(a => a.id === athId);
             if (!target) return;
-            if (!confirm(`Xóa VĐV "${target.name}" khỏi danh sách?`)) return;
+            if (!(await uiConfirm({
+                title: 'Xóa VĐV khỏi danh sách?',
+                message: `“${target.name}” sẽ bị xóa khỏi danh sách giải, kèm hồ sơ đăng ký của VĐV này.`,
+                confirmText: 'Xóa VĐV',
+                danger: true
+            }))) return;
 
             const tid = target.teamId;
             appState.athletes = appState.athletes.filter(a => a.id !== athId);
@@ -3668,8 +4308,8 @@
 
             const moveControls = btcEditable ? `
                 <div class="flex flex-col gap-0.5 shrink-0">
-                    <button type="button" onclick="moveAthleteOrder('${m.id}', -1)" ${idx === 0 ? 'disabled' : ''} title="Di chuyển lên" class="w-6 h-4 rounded bg-slate-200 hover:bg-td-primary hover:text-white disabled:opacity-30 text-[9px] font-black leading-none flex items-center justify-center">▲</button>
-                    <button type="button" onclick="moveAthleteOrder('${m.id}', 1)" ${idx === totalLen - 1 ? 'disabled' : ''} title="Di chuyển xuống" class="w-6 h-4 rounded bg-slate-200 hover:bg-td-primary hover:text-white disabled:opacity-30 text-[9px] font-black leading-none flex items-center justify-center">▼</button>
+                    <button type="button" onclick="moveAthleteOrder('${m.id}', -1)" ${idx === 0 ? 'disabled' : ''} title="Di chuyển lên" class="w-6 h-4 rounded bg-slate-200 hover:bg-td-primary hover:text-white disabled:opacity-30 text-xs font-black leading-none flex items-center justify-center">▲</button>
+                    <button type="button" onclick="moveAthleteOrder('${m.id}', 1)" ${idx === totalLen - 1 ? 'disabled' : ''} title="Di chuyển xuống" class="w-6 h-4 rounded bg-slate-200 hover:bg-td-primary hover:text-white disabled:opacity-30 text-xs font-black leading-none flex items-center justify-center">▼</button>
                 </div>
             ` : '';
 
@@ -3678,7 +4318,7 @@
                 : TEAM_PRESETS.slice(0, 4);
 
             const quickMoveSelect = btcEditable ? `
-                <select onchange="if(this.value) quickAssignAthleteToTeam('${m.id}', this.value)" title="Duyệt & chuyển nhanh về đội" class="px-2 py-1 rounded-xl border border-td-primary/35 bg-white text-[11px] font-bold text-td-dark outline-none">
+                <select onchange="if(this.value) quickAssignAthleteToTeam('${m.id}', this.value)" title="Duyệt & chuyển nhanh về đội" class="px-2 py-1 rounded-xl border border-td-primary/35 bg-white text-xs font-bold text-td-dark outline-none">
                     <option value="">↳ Chuyển đội...</option>
                     ${availableTeams.map(t => `<option value="${t.id}" ${m.teamId === t.id ? 'selected' : ''}>${escapeHTML(t.name)}</option>`).join('')}
                 </select>
@@ -3692,31 +4332,31 @@
             ` : '';
 
             const statusBadge = m.pendingApproval
-                ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-extrabold whitespace-nowrap">⏳ Chờ BTC duyệt</span>'
-                : '<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold whitespace-nowrap">✓ Đã duyệt</span>';
+                ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-xs font-extrabold whitespace-nowrap">⏳ Chờ BTC duyệt</span>'
+                : '<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-extrabold whitespace-nowrap">✓ Đã duyệt</span>';
 
             return `
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-2xl ${m.pendingApproval ? 'bg-amber-50/50 border-amber-300/80' : 'bg-td-body border-td-border'} border hover:border-td-primary transition">
+                <div class="flex flex-col ${btcEditable ? '' : 'sm:flex-row sm:items-center'} justify-between gap-2.5 p-3 rounded-2xl ${m.pendingApproval ? 'bg-amber-50/50 border-amber-300/80' : 'bg-td-body border-td-border'} border hover:border-td-primary transition">
                     <div class="flex items-center gap-3 min-w-0 flex-1">
                         ${moveControls}
                         <span class="w-8 h-8 rounded-xl bg-td-dark text-[#FDE047] font-mono font-black text-xs flex items-center justify-center shrink-0">
                             #${m.order}
                         </span>
-                        <img src="${getAthleteAvatarSrc(m)}" alt="${escapeHTML(m.name)}" class="w-11 h-11 rounded-xl object-cover border-2 border-td-gold/60 bg-white shadow-2xs shrink-0">
+                        <img src="${getAthleteAvatarSrc(m)}" ${hubAvatarAttr(m)} alt="${escapeHTML(m.name)}" class="w-11 h-11 rounded-xl object-cover border-2 border-td-gold/60 bg-white shadow-2xs shrink-0">
                         <div class="min-w-0 flex-1">
-                            <div class="flex items-center gap-2 flex-nowrap">
-                                <span class="font-bold text-sm sm:text-[15px] text-td-textMain leading-snug whitespace-nowrap truncate" title="${escapeHTML(m.name)}">${escapeHTML(m.name)}</span>
+                            <div class="flex items-center gap-x-2 gap-y-1 flex-wrap">
+                                <span class="font-bold text-sm sm:text-[15px] text-td-textMain leading-snug break-words" title="${escapeHTML(m.name)}">${escapeHTML(m.name)}</span>
                                 ${statusBadge}
                             </div>
-                            <div class="text-[11px] text-td-textMuted font-mono mt-0.5 flex items-center gap-2 flex-wrap">
+                            <div class="text-xs text-td-textMuted font-mono mt-0.5 flex items-center gap-2 flex-wrap">
                                 <span>${escapeHTML(m.code)} · ${escapeHTML(m.club || 'VĐV Tự do Tam Điệp')}</span>
                                 <span class="px-2 py-0.5 rounded-md bg-teal-100/80 text-td-dark font-extrabold">Trình: ${formatRating(m.rating)}</span>
                             </div>
                         </div>
                     </div>
-                    <div class="flex items-center justify-end gap-1.5 flex-wrap shrink-0 pl-11 sm:pl-0">
-                        <span class="px-2.5 py-0.5 rounded-lg border text-[11px] font-bold ${genderCls}">${escapeHTML(m.gender)}</span>
-                        <button type="button" onclick="openCardPreviewModal('${m.id}')" class="px-2.5 py-1 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-xs">Thẻ</button>
+                    <div class="flex items-center ${btcEditable ? 'justify-start pt-2 border-t border-slate-200/80' : 'justify-end sm:pl-0'} gap-1.5 flex-wrap shrink-0 pl-11">
+                        <span class="px-2.5 py-0.5 rounded-lg border text-xs font-bold ${genderCls}">${escapeHTML(m.gender)}</span>
+                        <button type="button" onclick="openCardPreviewModal('${m.id}')" title="Xem & tải thẻ VĐV" class="px-2.5 py-1 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-xs whitespace-nowrap">🪪 Thẻ VĐV</button>
                         ${btcActionBtns}
                     </div>
                 </div>
@@ -3743,7 +4383,7 @@
                 <div class="bg-amber-50/90 rounded-3xl p-5 sm:p-6 border-2 border-amber-300 shadow-sm space-y-4">
                     <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-amber-200/80">
                         <div>
-                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-amber-800">HỒ SƠ ĐĂNG KÝ MỚI</span>
+                            <span class="text-xs font-extrabold uppercase tracking-wider text-amber-800">HỒ SƠ ĐĂNG KÝ MỚI</span>
                             <h3 class="font-display font-extrabold text-lg sm:text-xl text-amber-950">
                                 ⏳ Danh Sách VĐV Chờ BTC Duyệt (${pendingList.length} VĐV)
                             </h3>
@@ -3763,7 +4403,7 @@
                 <div class="bg-td-card rounded-3xl p-5 sm:p-6 border border-td-primary/35 shadow-sm space-y-4">
                     <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
                         <div>
-                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-td-primary">ĐÃ DUYỆT HỢP LỆ · CHỜ PHÂN ĐỘI</span>
+                            <span class="text-xs font-extrabold uppercase tracking-wider text-td-primary">ĐÃ DUYỆT HỢP LỆ · CHỜ PHÂN ĐỘI</span>
                             <h3 class="font-display font-extrabold text-lg sm:text-xl text-td-dark">
                                 ✅ VĐV Đã Duyệt Chưa Phân Đội (${approvedUnassigned.length} VĐV)
                             </h3>
@@ -3790,7 +4430,7 @@
                         const maleCount = members.filter(m => m.gender === 'Nam').length;
                         const femaleCount = members.filter(m => m.gender === 'Nữ').length;
                         const rStats = getTeamRatingStats(teamId);
-                        const statusBadge = `<span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">${members.length} VĐV (${maleCount} Nam · ${femaleCount} Nữ)</span>`;
+                        const statusBadge = `<span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold">${members.length} VĐV (${maleCount} Nam · ${femaleCount} Nữ)</span>`;
 
                         const renameBtn = btcEditable
                             ? `<button type="button" onclick="renameTeam('${teamId}')" title="Đổi tên đội" class="text-xs text-slate-400 hover:text-td-primary">✏️</button>`
@@ -3802,7 +4442,7 @@
                             <div class="bg-td-card rounded-3xl p-5 sm:p-6 border border-td-border shadow-sm space-y-4">
                                 <div class="flex items-start justify-between gap-2 pb-3 border-b border-slate-100 flex-wrap">
                                     <div>
-                                        <span class="text-[10px] font-extrabold uppercase tracking-wider text-td-primary">${escapeHTML(team.badge)}</span>
+                                        <span class="text-xs font-extrabold uppercase tracking-wider text-td-primary">${escapeHTML(team.badge)}</span>
                                         <div class="flex items-center gap-2 mt-0.5">
                                             <h3 class="font-display font-extrabold text-lg sm:text-xl text-td-dark">${escapeHTML(team.name)}</h3>
                                             ${renameBtn}
@@ -3810,7 +4450,7 @@
                                     </div>
                                     <div class="flex flex-col items-end gap-1">
                                         ${statusBadge}
-                                        <span class="px-2.5 py-0.5 rounded-full bg-teal-50 text-td-dark border border-td-primary/30 text-[11px] font-mono font-extrabold">
+                                        <span class="px-2.5 py-0.5 rounded-full bg-teal-50 text-td-dark border border-td-primary/30 text-xs font-mono font-extrabold">
                                             Tổng trình: ${rStats.total} (TB: ${rStats.avg})
                                         </span>
                                     </div>
@@ -3985,12 +4625,17 @@
             }
         }
 
-        function resetAllMatches() {
+        async function resetAllMatches() {
             if (!isBtcMode()) {
                 showToast('Chỉ chế độ BTC mới được đặt lại toàn bộ tỷ số.');
                 return;
             }
-            if (!confirm('Đặt lại tỷ số toàn bộ trận đấu về 0 - 0?')) return;
+            if (!(await uiConfirm({
+                title: 'Đặt lại toàn bộ tỷ số?',
+                message: 'Tất cả các trận sẽ về 0 – 0. Không thể hoàn tác.',
+                confirmText: 'Đặt lại tỷ số',
+                danger: true
+            }))) return;
             appState.matches.forEach(m => {
                 m.scoreA = 0;
                 m.scoreB = 0;
@@ -4069,7 +4714,7 @@
                         const diffText = diff > 0 ? `+${diff}` : `${diff}`;
                         const diffColor = diff > 0 ? 'text-emerald-700' : (diff < 0 ? 'text-rose-600' : 'text-slate-600');
                         const rankBadge = idx === 0
-                            ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-[#FDE047] text-[#00282A] font-black text-[11px] sm:text-xs">🥇 #1</span>`
+                            ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-[#FDE047] text-[#00282A] font-black text-xs sm:text-xs">🥇 #1</span>`
                             : `<span class="font-mono font-bold text-slate-600 pl-1">#${idx + 1}</span>`;
                         return `
                             <tr class="border-b border-slate-100 last:border-none hover:bg-td-body">
@@ -4123,11 +4768,11 @@
 
                 let matchStateBadge = '';
                 if (finished) {
-                    matchStateBadge = `<span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-extrabold text-[11px] shrink-0">✓ KẾT THÚC</span>`;
+                    matchStateBadge = `<span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-extrabold text-xs shrink-0">✓ KẾT THÚC</span>`;
                 } else if (isLiveNow) {
-                    matchStateBadge = `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-600 text-white font-black text-[11px] tracking-wider shadow-xs shrink-0"><span class="w-2 h-2 rounded-full bg-white live-dot"></span>LIVE</span>`;
+                    matchStateBadge = `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-600 text-white font-black text-xs tracking-wider shadow-xs shrink-0"><span class="w-2 h-2 rounded-full bg-white live-dot"></span>LIVE</span>`;
                 } else {
-                    matchStateBadge = `<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 font-bold text-[11px] shrink-0">CHƯA ĐẤU</span>`;
+                    matchStateBadge = `<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 font-bold text-xs shrink-0">CHƯA ĐẤU</span>`;
                 }
 
                 let statusBanner = '';
@@ -4169,24 +4814,26 @@
                 return `
                     <div class="bg-td-card rounded-3xl p-4 sm:p-6 border ${cardBorderCls} shadow-sm space-y-3.5 sm:space-y-4 transition-all">
                         <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                            <span class="px-3 py-1 rounded-xl bg-td-dark text-white font-mono text-[11px] sm:text-xs font-extrabold truncate">${escapeHTML(m.id)} · ${escapeHTML(m.round)}</span>
+                            <span class="px-3 py-1 rounded-xl bg-td-dark text-white font-mono text-xs sm:text-xs font-extrabold truncate">${escapeHTML(m.id)} · ${escapeHTML(m.round)}</span>
                             ${matchStateBadge}
                         </div>
 
                         ${statusBanner}
+
+                        ${renderMatchStreamBar(m, isLiveNow, finished)}
 
                         <div class="grid grid-cols-1 sm:grid-cols-11 gap-3 sm:gap-2 items-stretch pt-1">
                             <!-- Đội A -->
                             <div class="sm:col-span-5 p-3.5 sm:p-4 rounded-2xl bg-td-body border border-td-border flex flex-col justify-between space-y-3">
                                 <div class="flex sm:flex-col items-center justify-between sm:justify-center gap-2 text-left sm:text-center">
                                     <div class="min-w-0 flex-1 sm:w-full">
-                                        <span class="text-[10px] font-extrabold uppercase tracking-wider text-td-primary block sm:hidden">ĐỘI A</span>
+                                        <span class="text-xs font-extrabold uppercase tracking-wider text-td-primary block sm:hidden">ĐỘI A</span>
                                         <div class="font-display font-extrabold text-sm sm:text-base text-td-dark leading-snug break-words">${escapeHTML(teamA.name)}</div>
                                     </div>
                                     ${scoreDisplayA}
                                 </div>
                                 ${controlsA}
-                                <div class="pt-2 border-t border-slate-200/80 text-xs sm:text-[11px] text-left sm:text-center space-y-0.5">
+                                <div class="pt-2 border-t border-slate-200/80 text-xs sm:text-xs text-left sm:text-center space-y-0.5">
                                     <div><span class="font-extrabold text-td-orange">Cặp sân (${pairA.label}) · Trình ${pairA.pairRating}:</span></div>
                                     <div class="text-slate-600 font-medium">${escapeHTML(pairA.pairText)}</div>
                                 </div>
@@ -4194,20 +4841,20 @@
 
                             <!-- Ngăn cách VS -->
                             <div class="sm:col-span-1 flex items-center justify-center">
-                                <span class="px-2.5 py-0.5 rounded-full bg-slate-100 sm:bg-transparent font-display font-black text-[11px] sm:text-xs text-slate-400">VS</span>
+                                <span class="px-2.5 py-0.5 rounded-full bg-slate-100 sm:bg-transparent font-display font-black text-xs sm:text-xs text-slate-400">VS</span>
                             </div>
 
                             <!-- Đội B -->
                             <div class="sm:col-span-5 p-3.5 sm:p-4 rounded-2xl bg-td-body border border-td-border flex flex-col justify-between space-y-3">
                                 <div class="flex sm:flex-col items-center justify-between sm:justify-center gap-2 text-left sm:text-center">
                                     <div class="min-w-0 flex-1 sm:w-full">
-                                        <span class="text-[10px] font-extrabold uppercase tracking-wider text-td-orange block sm:hidden">ĐỘI B</span>
+                                        <span class="text-xs font-extrabold uppercase tracking-wider text-td-orange block sm:hidden">ĐỘI B</span>
                                         <div class="font-display font-extrabold text-sm sm:text-base text-td-dark leading-snug break-words">${escapeHTML(teamB.name)}</div>
                                     </div>
                                     ${scoreDisplayB}
                                 </div>
                                 ${controlsB}
-                                <div class="pt-2 border-t border-slate-200/80 text-xs sm:text-[11px] text-left sm:text-center space-y-0.5">
+                                <div class="pt-2 border-t border-slate-200/80 text-xs sm:text-xs text-left sm:text-center space-y-0.5">
                                     <div><span class="font-extrabold text-td-primary">Cặp sân (${pairB.label}) · Trình ${pairB.pairRating}:</span></div>
                                     <div class="text-slate-600 font-medium">${escapeHTML(pairB.pairText)}</div>
                                 </div>
@@ -4216,6 +4863,155 @@
                     </div>
                 `;
             }).join('');
+        }
+
+        // ==================== LIVESTREAM TỪNG TRẬN (YouTube / Facebook) ====================
+        // BTC gắn link phát trực tiếp cho từng trận (lưu ở match.streamUrl, đồng bộ Firebase cùng lịch thi đấu).
+        // Khán giả bấm "Xem trực tiếp" để mở video trong cửa sổ riêng (không bị tải lại khi tỷ số cập nhật).
+        function parseStreamUrl(raw) {
+            let url;
+            try { url = new URL(String(raw || '').trim()); } catch (_) { return null; }
+            if (url.protocol !== 'https:') return null;
+            const host = url.hostname.replace(/^(www|m|mobile|web)\./, '');
+            if (host === 'youtu.be' || host === 'youtube.com' || host === 'music.youtube.com') {
+                let id = '';
+                if (host === 'youtu.be') id = url.pathname.slice(1).split('/')[0];
+                else if (url.searchParams.get('v')) id = url.searchParams.get('v');
+                else {
+                    const m = url.pathname.match(/^\/(live|shorts|embed)\/([A-Za-z0-9_-]{6,})/);
+                    if (m) id = m[2];
+                }
+                id = /^[A-Za-z0-9_-]{6,20}$/.test(id) ? id : '';
+                return {
+                    platform: 'YouTube',
+                    url: url.href,
+                    embed: id ? `https://www.youtube.com/embed/${id}?autoplay=1&rel=0&playsinline=1` : ''
+                };
+            }
+            if (host === 'facebook.com' || host === 'fb.watch' || host === 'fb.com') {
+                return {
+                    platform: 'Facebook',
+                    url: url.href,
+                    embed: `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(url.href)}&show_text=false&autoplay=true&allowfullscreen=true`
+                };
+            }
+            return null;
+        }
+
+        function renderMatchStreamBar(m, isLiveNow, finished) {
+            const stream = parseStreamUrl(m.streamUrl);
+            const btc = isBtcMode();
+            if (!stream && !btc) return '';
+
+            const icon = stream?.platform === 'Facebook' ? '📘' : '▶';
+            const watchLabel = finished ? 'Xem lại video trận đấu' : 'Xem trực tiếp';
+            const watchBtn = stream ? `
+                <button type="button" onclick="openMatchStream('${escapeHTML(m.id)}')" class="w-full whitespace-nowrap inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl ${finished ? 'bg-slate-700 hover:bg-slate-800' : 'bg-rose-600 hover:bg-rose-700'} text-white text-sm font-extrabold shadow-md transition">
+                    ${isLiveNow ? '<span class="w-2 h-2 rounded-full bg-white live-dot" aria-hidden="true"></span>' : ''}
+                    <span>${icon} ${watchLabel}</span>
+                    <span class="text-xs font-bold opacity-85">· ${stream.platform}</span>
+                </button>` : '';
+
+            if (!btc) return `<div class="flex">${watchBtn}</div>`;
+
+            return `
+                <div class="flex flex-wrap items-center gap-2 p-2.5 rounded-2xl bg-slate-50 border border-dashed border-slate-300">
+                    ${watchBtn || '<span class="w-full text-xs font-bold text-slate-500 px-1">📺 Chưa gắn link livestream cho trận này</span>'}
+                    <button type="button" onclick="editMatchStreamLink('${escapeHTML(m.id)}')" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white hover:bg-teal-50 border border-td-primary/40 text-td-dark text-xs font-extrabold transition">
+                        🔗 ${stream ? 'Sửa link' : 'Gắn link livestream'}
+                    </button>
+                    ${stream ? `
+                    <button type="button" onclick="removeMatchStreamLink('${escapeHTML(m.id)}')" aria-label="Gỡ link livestream" class="px-3 py-2.5 rounded-2xl bg-white hover:bg-rose-50 border border-rose-200 text-rose-700 text-xs font-extrabold transition">
+                        ✕ Gỡ link
+                    </button>` : ''}
+                </div>`;
+        }
+
+        async function editMatchStreamLink(matchId) {
+            if (!isBtcMode()) {
+                showToast('🔒 Chỉ chế độ BTC mới được gắn link livestream.');
+                openRoleAuthModal('BTC');
+                return;
+            }
+            const match = appState.matches.find(x => x.id === matchId);
+            if (!match) return;
+            const teamA = appState.teams[match.teamA]?.name || match.teamA;
+            const teamB = appState.teams[match.teamB]?.name || match.teamB;
+            const raw = await uiPrompt({
+                title: `Link livestream ${match.id}`,
+                message: `${teamA} vs ${teamB}\nDán link YouTube hoặc Facebook (VD: youtube.com/live/…, youtu.be/…, facebook.com/…/videos/…).`,
+                confirmText: 'Lưu link',
+                input: { label: 'Link phát trực tiếp', value: match.streamUrl || '', placeholder: 'https://youtube.com/live/...' }
+            });
+            if (raw === null) return;
+            if (!raw.trim()) { await removeMatchStreamLink(matchId, true); return; }
+            const stream = parseStreamUrl(raw);
+            if (!stream) {
+                showToast('⚠️ Link chưa hợp lệ: chỉ nhận link https của YouTube hoặc Facebook.');
+                return;
+            }
+            match.streamUrl = stream.url;
+            saveState();
+            renderOperationsView();
+            showToast(stream.embed
+                ? `📺 Đã gắn link ${stream.platform} cho trận ${match.id}.`
+                : `📺 Đã gắn link ${stream.platform}. Link kênh không xem được ngay trên trang, khán giả sẽ được mở sang ${stream.platform}.`);
+        }
+
+        async function removeMatchStreamLink(matchId, skipConfirm = false) {
+            if (!isBtcMode()) return;
+            const match = appState.matches.find(x => x.id === matchId);
+            if (!match || !match.streamUrl) return;
+            if (!skipConfirm && !(await uiConfirm({
+                title: 'Gỡ link livestream?',
+                message: `Khán giả sẽ không còn thấy nút Xem trực tiếp ở trận ${match.id}.`,
+                confirmText: 'Gỡ link',
+                danger: true
+            }))) return;
+            delete match.streamUrl;
+            saveState();
+            renderOperationsView();
+            showToast(`Đã gỡ link livestream trận ${match.id}.`);
+        }
+
+        function openMatchStream(matchId) {
+            const match = appState.matches.find(x => x.id === matchId);
+            const stream = parseStreamUrl(match?.streamUrl);
+            if (!match || !stream) return;
+            // Link không nhúng được (VD: link kênh YouTube) -> mở thẳng sang nền tảng
+            if (!stream.embed) {
+                window.open(stream.url, '_blank', 'noopener');
+                return;
+            }
+            const teamA = appState.teams[match.teamA]?.name || match.teamA;
+            const teamB = appState.teams[match.teamB]?.name || match.teamB;
+            document.getElementById('stream-modal-title').textContent = `${match.id} · ${teamA} vs ${teamB}`;
+            document.getElementById('stream-modal-sub').textContent = `${match.round || ''} · Phát trên ${stream.platform}`;
+            const targetPts = getTargetScore();
+            const finished = Number(match.scoreA) >= targetPts || Number(match.scoreB) >= targetPts;
+            const badge = document.getElementById('stream-modal-badge');
+            if (badge) {
+                badge.innerHTML = finished ? '🎬 VIDEO' : '<span class="w-2 h-2 rounded-full bg-white live-dot"></span>TRỰC TIẾP';
+                badge.classList.toggle('bg-rose-600', !finished);
+                badge.classList.toggle('bg-slate-600', finished);
+            }
+            const ext = document.getElementById('stream-modal-external');
+            ext.href = stream.url;
+            ext.textContent = `Mở trong ứng dụng ${stream.platform} ↗`;
+            document.getElementById('stream-modal-frame').src = stream.embed;
+            document.getElementById('stream-modal').classList.remove('hidden');
+            document.addEventListener('keydown', streamModalEscHandler);
+        }
+
+        function streamModalEscHandler(e) {
+            if (e.key === 'Escape') closeMatchStream();
+        }
+
+        function closeMatchStream() {
+            document.getElementById('stream-modal')?.classList.add('hidden');
+            const frame = document.getElementById('stream-modal-frame');
+            if (frame) frame.src = 'about:blank'; // dừng phát video
+            document.removeEventListener('keydown', streamModalEscHandler);
         }
 
         window.addEventListener('hashchange', syncPageFromHash);
@@ -4227,6 +5023,7 @@
             syncDynamicSummaries();
             syncRoleUI();
             syncPageFromHash();
+            tryOpenPendingCard();
             startFirebasePolling();
             restoreAuthSession();
             loadZaloLinkFromHub();
