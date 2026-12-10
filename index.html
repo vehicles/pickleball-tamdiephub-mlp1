@@ -607,16 +607,7 @@
                                 </div>
                                 <div>
                                     <label class="block text-xs font-bold text-td-textMain uppercase tracking-wider mb-1.5">Đội / Câu Lạc Bộ *</label>
-                                    <select id="reg-club" required class="w-full px-4 py-3 rounded-2xl border border-td-border focus:border-td-primary outline-none text-sm font-semibold text-td-dark bg-white">
-                                        <option value="CLB Hóa chất mỏ">CLB Hóa chất mỏ</option>
-                                        <option value="CLB Family">CLB Family</option>
-                                        <option value="CLB Quang Trung">CLB Quang Trung</option>
-                                        <option value="CLB Vietinbank">CLB Vietinbank</option>
-                                        <option value="CLB Nam Sơn">CLB Nam Sơn</option>
-                                        <option value="CLB Quang Ngân">CLB Quang Ngân</option>
-                                        <option value="CLB Pick 35">CLB Pick 35</option>
-                                        <option value="VĐV Tự do Tam Điệp">VĐV Tự do Tam Điệp</option>
-                                    </select>
+                                    <input type="text" id="reg-club" required maxlength="80" list="club-suggestions" autocomplete="off" onfocus="refreshClubSuggestions()" placeholder="CLB bạn đang sinh hoạt (VD: CLB Quang Trung)" class="w-full px-4 py-3 rounded-2xl border border-td-border focus:border-td-primary outline-none text-sm font-semibold text-td-dark bg-white">
                                 </div>
                             </div>
 
@@ -1068,7 +1059,7 @@
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-td-textMain uppercase tracking-wider mb-1.5">Đội / Câu Lạc Bộ *</label>
-                        <select id="self-edit-club" required class="w-full px-4 py-3 rounded-2xl border border-td-border bg-white text-sm font-semibold text-td-dark"></select>
+                        <input type="text" id="self-edit-club" required maxlength="80" list="club-suggestions" autocomplete="off" onfocus="refreshClubSuggestions()" placeholder="CLB bạn đang sinh hoạt" class="w-full px-4 py-3 rounded-2xl border border-td-border bg-white text-sm font-semibold text-td-dark">
                     </div>
                     <div class="grid grid-cols-2 gap-3">
                         <div>
@@ -1102,6 +1093,8 @@
             </div>
         </div>
     </div>
+
+    <datalist id="club-suggestions"></datalist>
 
     <div id="card-preview-modal" class="fixed inset-0 z-50 hidden overflow-y-auto" role="dialog" aria-modal="true">
         <div class="flex items-center justify-center min-h-screen px-4 py-8 text-center">
@@ -1147,16 +1140,7 @@
                     <div class="grid sm:grid-cols-2 gap-4">
                         <div>
                             <label class="block text-xs font-bold text-td-textMain uppercase mb-1">Đội / Câu Lạc Bộ *</label>
-                            <select id="edit-ath-club" required class="w-full px-3.5 py-2.5 rounded-2xl border border-td-border focus:border-td-primary outline-none text-sm font-semibold text-td-dark bg-white">
-                                <option value="CLB Hóa chất mỏ">CLB Hóa chất mỏ</option>
-                                <option value="CLB Family">CLB Family</option>
-                                <option value="CLB Quang Trung">CLB Quang Trung</option>
-                                <option value="CLB Vietinbank">CLB Vietinbank</option>
-                                <option value="CLB Nam Sơn">CLB Nam Sơn</option>
-                                <option value="CLB Quang Ngân">CLB Quang Ngân</option>
-                                <option value="CLB Pick 35">CLB Pick 35</option>
-                                <option value="VĐV Tự do Tam Điệp">VĐV Tự do Tam Điệp</option>
-                            </select>
+                            <input type="text" id="edit-ath-club" required maxlength="80" list="club-suggestions" autocomplete="off" onfocus="refreshClubSuggestions()" placeholder="Tên CLB" class="w-full px-3.5 py-2.5 rounded-2xl border border-td-border focus:border-td-primary outline-none text-sm font-semibold text-td-dark bg-white">
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-td-textMain uppercase mb-1">Chuyển về Đội thi đấu</label>
@@ -1500,6 +1484,29 @@
         const STORAGE_KEY = 'mlp_tam_diep_state_v5';
 
         // Vai trò BTC / Trọng tài lấy từ Firebase Auth + nhánh tam_diep_admins / mlp_referees (không còn mật khẩu ghi cứng)
+
+        // Gợi ý CLB: danh sách gốc + các CLB đang có trong giải. Gõ tự do; trùng (không phân biệt hoa/dấu) thì dùng tên chuẩn.
+        function getKnownClubs() {
+            const seen = new Map();
+            [...CLUB_LIST, ...(appState?.athletes || []).map(a => a && a.club)].forEach(c => {
+                const name = String(c || '').trim().replace(/\s+/g, ' ');
+                if (!name) return;
+                const key = normalizeSearchV3(name);
+                if (!seen.has(key)) seen.set(key, name);
+            });
+            return [...seen.values()].sort((a, b) => a.localeCompare(b, 'vi'));
+        }
+        function refreshClubSuggestions() {
+            const dl = document.getElementById('club-suggestions');
+            if (!dl) return;
+            dl.innerHTML = getKnownClubs().map(c => `<option value="${escapeHtmlV3(c)}"></option>`).join('');
+        }
+        function canonicalClub(v) {
+            const name = String(v || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+            if (!name) return '';
+            const key = normalizeSearchV3(name);
+            return getKnownClubs().find(c => normalizeSearchV3(c) === key) || name;
+        }
 
         const CLUB_LIST = [
             'CLB Hóa chất mỏ',
@@ -3538,7 +3545,11 @@
             }
 
             const name = document.getElementById('reg-name').value.trim();
-            const club = document.getElementById('reg-club').value;
+            const club = canonicalClub(document.getElementById('reg-club').value);
+            if (!club) {
+                showToast('⚠️ Vui lòng nhập CLB bạn đang sinh hoạt.');
+                return;
+            }
             const gender = document.getElementById('reg-gender').value;
             const ratingVal = parseFloat(document.getElementById('reg-rating').value);
             const rating = isNaN(ratingVal) ? 3.00 : Math.max(1.50, Math.min(6.00, ratingVal));
@@ -3702,14 +3713,8 @@
             }
             regHubSelection = { ...p, rating: p.rating != null ? p.rating : 3.0 };
             document.getElementById('reg-name').value = p.name;
-            const clubSel = document.getElementById('reg-club');
-            if (clubSel && ![...clubSel.options].some(o => o.value === p.club)) {
-                const opt = document.createElement('option');
-                opt.value = p.club;
-                opt.textContent = p.club;
-                clubSel.appendChild(opt);
-            }
-            if (clubSel) clubSel.value = p.club;
+            const clubInp = document.getElementById('reg-club');
+            if (clubInp) clubInp.value = p.club;
             document.getElementById('reg-gender').value = p.gender;
             const r = document.getElementById('reg-rating');
             r.value = regHubSelection.rating.toFixed(2);
@@ -3871,10 +3876,7 @@
             selfEditSession = { athId: ath.id, phone: okPhone };
             document.getElementById('self-edit-code').textContent = `${ath.name} (${ath.code || ''})`;
             document.getElementById('self-edit-name').value = ath.name || '';
-            const clubSel = document.getElementById('self-edit-club');
-            const clubs = [...new Set([...CLUB_LIST, ath.club].filter(Boolean))];
-            clubSel.innerHTML = clubs.map(c => `<option value="${escapeHtmlV3(c)}">${escapeHtmlV3(c)}</option>`).join('');
-            clubSel.value = ath.club || CLUB_LIST[0];
+            document.getElementById('self-edit-club').value = ath.club || '';
             const locked = !ath.pendingApproval;
             const g = document.getElementById('self-edit-gender');
             const r = document.getElementById('self-edit-rating');
@@ -3897,7 +3899,7 @@
             if (name.length < 2) { showToast('Vui lòng nhập họ tên.'); return; }
             const edit = {
                 name: name.slice(0, 100),
-                club: String(document.getElementById('self-edit-club').value || '').slice(0, 120),
+                club: canonicalClub(document.getElementById('self-edit-club').value) || ath.club || 'VĐV Tự do Tam Điệp',
                 avatar: pendingAvatars.self || '',
                 updatedAt: { '.sv': 'timestamp' }
             };
@@ -4436,10 +4438,8 @@
                 apprSel.value = ath.pendingApproval ? 'pending' : 'approved';
             }
 
-            const clubSel = document.getElementById('edit-ath-club');
-            if (clubSel) {
-                clubSel.value = CLUB_LIST.includes(ath.club) ? ath.club : 'VĐV Tự do Tam Điệp';
-            }
+            const clubInp = document.getElementById('edit-ath-club');
+            if (clubInp) clubInp.value = ath.club || '';
 
             const teamSel = document.getElementById('edit-ath-team');
             if (teamSel) {
@@ -4482,7 +4482,7 @@
 
             ath.name = document.getElementById('edit-ath-name').value.trim();
             ath.code = document.getElementById('edit-ath-code').value.trim().toUpperCase();
-            ath.club = document.getElementById('edit-ath-club').value;
+            ath.club = canonicalClub(document.getElementById('edit-ath-club').value) || ath.club;
             ath.pendingApproval = !approvedState;
             ath.teamId = (nextTeamId && appState.teams[nextTeamId]) ? nextTeamId : '';
             if (ath.teamId) {
