@@ -3596,10 +3596,11 @@
             const hubSel = regHubSelection;
             if (hubSel) {
                 const dup = appState.athletes.find(a => a.hubId === hubSel.id);
-                if (dup) {
-                    showToast(`⚠️ ${dup.name} đã có trong danh sách giải (${dup.code || ''}).`);
-                    return;
-                }
+                if (dup && !(await uiConfirm({
+                    title: 'VĐV đã có trong danh sách giải',
+                    message: `${dup.name} (${dup.code || ''}) đã có trong danh sách giải. Nếu bạn là VĐV này, cứ gửi đăng ký để xác nhận tham gia và cập nhật SĐT; BTC sẽ gộp hồ sơ khi duyệt.`,
+                    confirmText: 'Gửi đăng ký'
+                }))) return;
             } else {
                 const nName = normalizeSearchV3(name);
                 const same = appState.athletes.find(a => normalizeSearchV3(a.name) === nName);
@@ -3730,9 +3731,10 @@
             box.innerHTML = found.map(p => {
                 const inList = appState.athletes.find(a => a.hubId === p.id);
                 const meta = `${escapeHTML(p.code)} · ${escapeHTML(p.club)} · ${escapeHTML(p.gender)} · Trình ${p.rating != null ? p.rating.toFixed(2) : '—'}`;
-                const action = inList
-                    ? `<button type="button" onclick="openCardPreviewModal('${escapeHTML(inList.id)}')" class="shrink-0 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold">Đã có · Xem thẻ</button>`
-                    : `<button type="button" onclick="pickHubForRegistration('${escapeHTML(p.id)}')" class="shrink-0 px-3 py-2 rounded-xl btn-td-orange text-xs font-bold">Chọn</button>`;
+                const action = `<div class="shrink-0 flex flex-col items-end gap-1">
+                        <button type="button" onclick="pickHubForRegistration('${escapeHTML(p.id)}')" class="px-4 py-2 rounded-xl btn-td-orange text-xs font-bold">Chọn</button>
+                        ${inList ? `<button type="button" onclick="openCardPreviewModal('${escapeHTML(inList.id)}')" class="text-[11px] font-bold text-amber-800 underline decoration-dotted whitespace-nowrap">Đã có trong DS · Xem thẻ</button>` : ''}
+                    </div>`;
                 return `<div class="flex items-center gap-3 p-2.5 rounded-2xl bg-white border border-td-border">
                     ${hubPlayerAvatarHtml(p)}
                     <div class="min-w-0 flex-1">
@@ -3747,10 +3749,7 @@
         function pickHubForRegistration(hubId) {
             const p = (hubPlayersForReg || []).find(x => x.id === hubId);
             if (!p) return;
-            if (appState.athletes.find(a => a.hubId === p.id)) {
-                showToast(`${p.name} đã có trong danh sách giải.`);
-                return;
-            }
+
             regHubSelection = { ...p, rating: p.rating != null ? p.rating : 3.0 };
             document.getElementById('reg-name').value = p.name;
             const clubInp = document.getElementById('reg-club');
