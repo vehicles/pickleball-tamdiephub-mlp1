@@ -2578,6 +2578,43 @@
         }
 
         // Lấy VĐV đã duyệt trên TamDiepHub (tam_diep_players) làm dữ liệu tạm, rồi tự xếp đội
+        // Chép SĐT của VĐV lấy từ Hub (tam_diep_private, chỉ BTC đọc) sang nhánh SĐT riêng của MLP,
+        // để VĐV tự sửa thông tin được bằng SĐT. Chỉ bổ sung cho người chưa có SĐT trên MLP.
+        const HUB_PLAYER_PHONES_PATH = 'tam_diep_private/player_phones';
+        async function copyHubPhonesToMlp() {
+            if (!isBtcMode()) return 0;
+            let hubPhones;
+            try {
+                hubPhones = (await fbRest('GET', HUB_PLAYER_PHONES_PATH)) || {};
+                privateAthletePhones = (await fbRest('GET', PRIVATE_PHONES_PATH)) || {};
+            } catch (err) {
+                console.error('Hub phones read error:', err);
+                return -1;
+            }
+            const updates = {};
+            (appState.athletes || []).forEach(a => {
+                if (!a || !a.hubId || privateAthletePhones[a.id]) return;
+                const ph = normalizePhoneV3(hubPhones[a.hubId]);
+                if (ph.replace(/\D/g, '').length >= 9) updates[`${PRIVATE_PHONES_PATH}/${a.id}`] = ph;
+            });
+            const keys = Object.keys(updates);
+            if (!keys.length) return 0;
+            try {
+                await fbRest('PATCH', '', updates);
+            } catch (err) {
+                console.error('Copy hub phones error:', err);
+                return -1;
+            }
+            keys.forEach(k => {
+                const athId = k.slice(PRIVATE_PHONES_PATH.length + 1);
+                privateAthletePhones[athId] = updates[k];
+                const a = appState.athletes.find(x => x.id === athId);
+                if (a) a.phone = updates[k];
+            });
+            saveLocalOnly();
+            return keys.length;
+        }
+
         async function importAthletesFromHub() {
             if (!isBtcMode()) {
                 showToast('Chỉ chế độ BTC mới được lấy dữ liệu từ TamDiepHub.');
@@ -2598,7 +2635,14 @@
             const existingHub = new Set(appState.athletes.map(a => a.hubId).filter(Boolean));
             const fresh = list.filter(p => !existingHub.has(p.id));
             if (!fresh.length) {
-                showToast(list.length ? 'Tất cả VĐV từ TamDiepHub đã có trong danh sách.' : 'TamDiepHub chưa có VĐV nào được duyệt.');
+                const copied = list.length ? await copyHubPhonesToMlp() : 0;
+                showToast(!list.length
+                    ? 'TamDiepHub chưa có VĐV nào được duyệt.'
+                    : copied > 0
+                        ? `Tất cả VĐV từ TamDiepHub đã có trong danh sách. Đã bổ sung SĐT cho ${copied} VĐV để họ tự sửa thông tin được.`
+                        : copied < 0
+                            ? '⚠️ Tất cả VĐV đã có trong danh sách, nhưng chưa chép được SĐT từ Hub.'
+                            : 'Tất cả VĐV từ TamDiepHub đã có trong danh sách.');
                 return;
             }
             const size = Math.max(0, parseInt(document.getElementById('btc-team-size-select')?.value || '5', 10) || 0) || 5;
@@ -2606,7 +2650,7 @@
             const teamCount = Math.max(2, Math.min(8, Math.floor(totalApproved / size)));
             if (!(await uiConfirm({
                 title: 'Lấy VĐV từ TamDiepHub?',
-                message: `Lấy ${fresh.length} VĐV đã duyệt từ TamDiepHub (không gồm SĐT; ảnh đại diện hiển thị trực tiếp từ Hub), rồi xếp ${teamCount} đội × ${size} người và tạo lịch thi đấu.`,
+                message: `Lấy ${fresh.length} VĐV đã duyệt từ TamDiepHub (SĐT chép vào mục riêng chỉ BTC xem, để VĐV tự sửa thông tin; ảnh đại diện hiển thị trực tiếp từ Hub), rồi xếp ${teamCount} đội × ${size} người và tạo lịch thi đấu.`,
                 confirmText: 'Lấy VĐV & xếp đội'
             }))) return;
 
@@ -2634,6 +2678,8 @@
             if (sizeSel) sizeSel.value = String(size);
             appState.teamsArranged = false;
             arrangeTeamsAndScheduleFromRegistered();
+            const copied = await copyHubPhonesToMlp();
+            if (copied < 0) showToast('⚠️ Đã lấy VĐV nhưng chưa chép được SĐT từ Hub: bấm lại nút để thử lại.');
         }
 
         async function clearAllAthletesAndSchedule() {
