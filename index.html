@@ -625,7 +625,7 @@
                                     <p id="reg-rating-limit" class="hidden mt-1.5 text-xs leading-snug"></p>
                                 </div>
                                 <div>
-                                    <label class="block text-xs font-bold text-td-textMain uppercase tracking-wider mb-1.5">Số điện thoại (Zalo) *</label>
+                                    <label id="reg-phone-label" class="block text-xs font-bold text-td-textMain uppercase tracking-wider mb-1.5">Số điện thoại (Zalo) *</label>
                                     <input type="tel" id="reg-phone" required placeholder="0912345678" maxlength="15" class="w-full px-4 py-3 rounded-2xl border border-td-border focus:border-td-primary outline-none text-sm">
                                 </div>
                             </div>
@@ -2101,9 +2101,11 @@
                 syncDynamicSummaries();
                 syncRoleUI();
                 tryOpenPendingCard();
+                scheduleHubPhoneSync();
                 return true;
             }
             tryOpenPendingCard();
+            scheduleHubPhoneSync();
             return false;
         }
 
@@ -2634,6 +2636,18 @@
         // Chép SĐT của VĐV lấy từ Hub (tam_diep_private, chỉ BTC đọc) sang nhánh SĐT riêng của MLP,
         // để VĐV tự sửa thông tin được bằng SĐT. Chỉ bổ sung cho người chưa có SĐT trên MLP.
         const HUB_PLAYER_PHONES_PATH = 'tam_diep_private/player_phones';
+        const hubPhoneSyncTried = new Set();
+        let hubPhoneSyncTimer = null;
+        function scheduleHubPhoneSync() {
+            if (!isBtcMode() || hubPhoneSyncTimer) return;
+            const missing = (appState.athletes || []).filter(a => a && a.hubId && !privateAthletePhones[a.id] && !hubPhoneSyncTried.has(a.id));
+            if (!missing.length) return;
+            hubPhoneSyncTimer = setTimeout(async () => {
+                missing.forEach(a => hubPhoneSyncTried.add(a.id));
+                try { await copyHubPhonesToMlp(); } finally { hubPhoneSyncTimer = null; }
+            }, 1500);
+        }
+
         async function copyHubPhonesToMlp() {
             if (!isBtcMode()) return 0;
             let hubPhones;
@@ -3588,7 +3602,8 @@
             const ratingVal = parseFloat(document.getElementById('reg-rating').value);
             const rating = isNaN(ratingVal) ? 3.00 : Math.max(1.50, Math.min(6.00, ratingVal));
             const phone = normalizePhoneV3(document.getElementById('reg-phone').value);
-            if (phone.replace(/\D/g, '').length < 9) {
+            const phoneOptional = Boolean(regHubSelection) && !phone;
+            if (!phoneOptional && phone.replace(/\D/g, '').length < 9) {
                 showToast('⚠️ Số điện thoại chưa đúng.');
                 return;
             }
@@ -3759,6 +3774,7 @@
             r.value = regHubSelection.rating.toFixed(2);
             updateRatingLimitHint();
             r.readOnly = true;
+            setRegPhoneOptional(true);
             r.classList.add('bg-td-body');
             document.getElementById('reg-hub-results').innerHTML = '';
             document.getElementById('reg-hub-search-row')?.classList.add('hidden');
@@ -3767,7 +3783,7 @@
                     ${hubPlayerAvatarHtml(p, 'w-12 h-12')}
                     <div class="min-w-0 flex-1">
                         <p class="text-sm font-bold text-emerald-950 truncate">✅ ${escapeHTML(p.name)} · ${escapeHTML(p.code)}</p>
-                        <p class="text-xs text-emerald-900">Đã điền sẵn từ Hub. Điểm trình <strong>${regHubSelection.rating.toFixed(2)}</strong> lấy theo BXH Tam Điệp. Ảnh thẻ dùng ảnh trên Hub nếu bạn không chọn ảnh khác.</p>
+                        <p class="text-xs text-emerald-900">Đã điền sẵn từ Hub. Điểm trình <strong>${regHubSelection.rating.toFixed(2)}</strong> lấy theo BXH Tam Điệp. SĐT dùng theo hồ sơ Hub (không cần nhập lại). Ảnh thẻ dùng ảnh trên Hub nếu bạn không chọn ảnh khác.</p>
                     </div>
                     <button type="button" onclick="clearHubRegistrationPick(true)" class="shrink-0 text-xs font-bold text-td-textMuted hover:text-red-600 underline">Bỏ chọn</button>
                 </div>`;
@@ -3775,8 +3791,19 @@
             document.getElementById('reg-phone')?.focus();
         }
 
+        function setRegPhoneOptional(optional) {
+            const inp = document.getElementById('reg-phone');
+            const lbl = document.getElementById('reg-phone-label');
+            if (inp) {
+                inp.required = !optional;
+                inp.placeholder = optional ? 'Để trống = dùng SĐT trên Hub' : '0912345678';
+            }
+            if (lbl) lbl.textContent = optional ? 'Số điện thoại (không bắt buộc)' : 'Số điện thoại (Zalo) *';
+        }
+
         function clearHubRegistrationPick(resetFields = false) {
             regHubSelection = null;
+            setRegPhoneOptional(false);
             const r = document.getElementById('reg-rating');
             if (r) { r.readOnly = false; r.classList.remove('bg-td-body'); }
             if (resetFields) {
