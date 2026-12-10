@@ -621,7 +621,8 @@
                                 </div>
                                 <div>
                                     <label class="block text-xs font-bold text-td-textMain uppercase tracking-wider mb-1.5">Điểm trình *</label>
-                                    <input type="number" id="reg-rating" required step="0.05" min="1.50" max="6.00" value="3.00" placeholder="VD: 3.00" class="w-full px-4 py-3 rounded-2xl border border-td-border focus:border-td-primary outline-none text-sm font-mono font-bold text-td-dark">
+                                    <input type="number" id="reg-rating" oninput="updateRatingLimitHint()" required step="0.05" min="1.50" max="6.00" value="" placeholder="VD: 3.00" class="w-full px-4 py-3 rounded-2xl border border-td-border focus:border-td-primary outline-none text-sm font-mono font-bold text-td-dark">
+                                    <p id="reg-rating-limit" class="hidden mt-1.5 text-xs leading-snug"></p>
                                 </div>
                                 <div>
                                     <label class="block text-xs font-bold text-td-textMain uppercase tracking-wider mb-1.5">Số điện thoại (Zalo) *</label>
@@ -1486,10 +1487,14 @@
         // Vai trò BTC / Trọng tài lấy từ Firebase Auth + nhánh tam_diep_admins / mlp_referees (không còn mật khẩu ghi cứng)
 
         // Gợi ý CLB: danh sách gốc + các CLB đang có trong giải. Gõ tự do; trùng (không phân biệt hoa/dấu) thì dùng tên chuẩn.
+        const CLUB_ALIASES = { 'clb pick 35': 'CLB Pick 35 Plus', 'pick 35': 'CLB Pick 35 Plus' };
+        function applyClubAlias(name) {
+            return CLUB_ALIASES[normalizeSearchV3(name)] || name;
+        }
         function getKnownClubs() {
             const seen = new Map();
             [...CLUB_LIST, ...(appState?.athletes || []).map(a => a && a.club)].forEach(c => {
-                const name = String(c || '').trim().replace(/\s+/g, ' ');
+                const name = applyClubAlias(String(c || '').trim().replace(/\s+/g, ' '));
                 if (!name) return;
                 const key = normalizeSearchV3(name);
                 if (!seen.has(key)) seen.set(key, name);
@@ -1502,7 +1507,7 @@
             dl.innerHTML = getKnownClubs().map(c => `<option value="${escapeHtmlV3(c)}"></option>`).join('');
         }
         function canonicalClub(v) {
-            const name = String(v || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+            const name = applyClubAlias(String(v || '').trim().replace(/\s+/g, ' ').slice(0, 80));
             if (!name) return '';
             const key = normalizeSearchV3(name);
             return getKnownClubs().find(c => normalizeSearchV3(c) === key) || name;
@@ -1515,7 +1520,7 @@
             'CLB Vietinbank',
             'CLB Nam Sơn',
             'CLB Quang Ngân',
-            'CLB Pick 35',
+            'CLB Pick 35 Plus',
             'VĐV Tự do Tam Điệp'
         ];
 
@@ -1531,12 +1536,12 @@
         ];
 
         const SAMPLE_PLAYERS = [
-            ['Nguyễn Minh Quân', 'Nam', 'CLB Hóa chất mỏ', 3.45], ['Trần Hoàng Nam', 'Nam', 'CLB Pick 35', 3.25], ['Lê Thị Thu Hà', 'Nữ', 'CLB Family', 2.85],
+            ['Nguyễn Minh Quân', 'Nam', 'CLB Hóa chất mỏ', 3.45], ['Trần Hoàng Nam', 'Nam', 'CLB Pick 35 Plus', 3.25], ['Lê Thị Thu Hà', 'Nữ', 'CLB Family', 2.85],
             ['Phạm Quốc Bảo', 'Nam', 'CLB Quang Trung', 3.15], ['Vũ Ngọc Lan Anh', 'Nữ', 'CLB Vietinbank', 2.75], ['Đặng Thành Trung', 'Nam', 'CLB Nam Sơn', 3.05],
-            ['Hoàng Văn Dũng', 'Nam', 'CLB Quang Ngân', 3.40], ['Bùi Tuấn Kiệt', 'Nam', 'CLB Pick 35', 3.20], ['Đỗ Minh Thư', 'Nữ', 'CLB Family', 2.90],
+            ['Hoàng Văn Dũng', 'Nam', 'CLB Quang Ngân', 3.40], ['Bùi Tuấn Kiệt', 'Nam', 'CLB Pick 35 Plus', 3.20], ['Đỗ Minh Thư', 'Nữ', 'CLB Family', 2.90],
             ['Ngô Quang Huy', 'Nam', 'CLB Hóa chất mỏ', 3.10], ['Phan Thanh Thảo', 'Nữ', 'CLB Quang Trung', 2.80], ['Lý Gia Hưng', 'Nam', 'VĐV Tự do Tam Điệp', 3.05],
             ['Trịnh Công Sơn', 'Nam', 'CLB Quang Trung', 3.35], ['Hồ Đức Thắng', 'Nam', 'CLB Nam Sơn', 3.25], ['Nguyễn Phương Uyên', 'Nữ', 'CLB Vietinbank', 2.85],
-            ['Dương Tấn Phát', 'Nam', 'CLB Quang Ngân', 3.15], ['Mai Kim Ngân', 'Nữ', 'CLB Pick 35', 2.75], ['Võ Hải Đăng', 'Nam', 'CLB Family', 3.10],
+            ['Dương Tấn Phát', 'Nam', 'CLB Quang Ngân', 3.15], ['Mai Kim Ngân', 'Nữ', 'CLB Pick 35 Plus', 2.75], ['Võ Hải Đăng', 'Nam', 'CLB Family', 3.10],
             ['Đinh Khắc Duy', 'Nam', 'CLB Vietinbank', 3.40], ['Chu Anh Tuấn', 'Nam', 'CLB Hóa chất mỏ', 3.20], ['Lương Ngọc Diệp', 'Nữ', 'CLB Nam Sơn', 2.90],
             ['Tạ Minh Triết', 'Nam', 'VĐV Tự do Tam Điệp', 3.10], ['Hà Bảo Trâm', 'Nữ', 'CLB Quang Ngân', 2.80], ['Lâm Việt Hoàng', 'Nam', 'CLB Quang Trung', 3.05]
         ];
@@ -2259,14 +2264,34 @@
 
         // Lấy thông tin từ sự kiện tương ứng trên TamDiepHub (sự kiện có link đăng ký trỏ về trang này):
         // link nhóm Zalo + Ngày giờ & Địa điểm. BTC chỉ cần nhập 1 lần ở mục "Sự kiện" của Hub.
+        // Giới hạn trình của giải, đọc từ mô tả sự kiện trên Hub (VD "Trình: Max 2.8"). Chỉ để cảnh báo, BTC duyệt.
+        let eventMaxRating = null;
+        function isOverRatingLimit(rating) {
+            return eventMaxRating !== null && Number(rating) > eventMaxRating + 1e-9;
+        }
+        function updateRatingLimitHint() {
+            const el = document.getElementById('reg-rating-limit');
+            if (!el) return;
+            if (eventMaxRating === null) { el.classList.add('hidden'); return; }
+            const val = parseFloat(document.getElementById('reg-rating')?.value);
+            const maxTxt = eventMaxRating.toFixed(2);
+            if (isOverRatingLimit(val)) {
+                el.className = 'mt-1.5 text-xs leading-snug font-bold text-amber-800';
+                el.textContent = `⚠️ Cao hơn giới hạn trình của giải (tối đa ${maxTxt}). Vẫn gửi được, BTC sẽ xem xét khi duyệt.`;
+            } else {
+                el.className = 'mt-1.5 text-xs leading-snug text-td-textMuted';
+                el.textContent = `Giới hạn trình của giải: tối đa ${maxTxt}.`;
+            }
+        }
+
         async function loadZaloLinkFromHub() {
             const getJson = (p, query = '') => fetch(`${DEFAULT_DB_URL}/${p}.json${query}`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).catch(() => null);
             const ids = Object.keys((await getJson('tam_diep_events', '?shallow=true')) || {});
             let zaloDone = false;
             let infoDone = false;
             for (const id of ids) {
-                const [zalo, reg, app, status, date, location] = await Promise.all(
-                    ['zaloLink', 'registerUrl', 'appLink', 'status', 'date', 'location'].map(k => getJson(`tam_diep_events/${id}/${k}`))
+                const [zalo, reg, app, status, date, location, desc, format] = await Promise.all(
+                    ['zaloLink', 'registerUrl', 'appLink', 'status', 'date', 'location', 'description', 'format'].map(k => getJson(`tam_diep_events/${id}/${k}`))
                 );
                 if (status === 'Đã hoàn thành') continue;
                 const linksHere = /pickleball-tamdiephub-mlp1/i.test(`${reg || ''} ${app || ''}`);
@@ -2288,6 +2313,15 @@
                 const dateText = isPlaceholder(date) ? '' : date.normalize('NFC').trim();
                 const placeText = isPlaceholder(location) ? '' : location.normalize('NFC').trim();
                 // Ngày giờ / địa điểm chỉ lấy từ sự kiện có link trỏ đúng về trang này, tránh lấy nhầm giải khác
+                if (linksHere && eventMaxRating === null) {
+                    const m = `${desc || ''} ${format || ''}`.match(/max\s*:?\s*(\d+(?:[.,]\d+)?)/i);
+                    const v = m ? parseFloat(m[1].replace(',', '.')) : NaN;
+                    if (Number.isFinite(v) && v >= 1.5 && v <= 10) {
+                        eventMaxRating = v;
+                        updateRatingLimitHint();
+                        if (typeof renderTeamsView === 'function' && isBtcMode()) renderTeamsView();
+                    }
+                }
                 if (!infoDone && linksHere && (dateText || placeText)) {
                     applyEventScheduleInfo(dateText, placeText);
                     infoDone = true;
@@ -3594,6 +3628,11 @@
                 newAth.hubId = hubSel.id;
                 newAth.rating = hubSel.rating;
             }
+            if (isOverRatingLimit(newAth.rating) && !(await uiConfirm({
+                title: 'Điểm trình vượt giới hạn',
+                message: `Điểm trình ${Number(newAth.rating).toFixed(2)} cao hơn giới hạn của giải (tối đa ${eventMaxRating.toFixed(2)}). Bạn vẫn có thể gửi đăng ký; BTC sẽ xem xét và quyết định duyệt.`,
+                confirmText: 'Vẫn gửi đăng ký'
+            }))) return;
 
             const submitBtn = event.submitter;
             if (submitBtn) submitBtn.disabled = true;
@@ -3621,7 +3660,8 @@
 
             document.getElementById('athlete-register-form')?.reset();
             const ratingInp = document.getElementById('reg-rating');
-            if (ratingInp) ratingInp.value = '3.00';
+            if (ratingInp) ratingInp.value = '';
+            updateRatingLimitHint();
             clearAvatarUpload('reg');
             clearHubRegistrationPick();
 
@@ -3718,6 +3758,7 @@
             document.getElementById('reg-gender').value = p.gender;
             const r = document.getElementById('reg-rating');
             r.value = regHubSelection.rating.toFixed(2);
+            updateRatingLimitHint();
             r.readOnly = true;
             r.classList.add('bg-td-body');
             document.getElementById('reg-hub-results').innerHTML = '';
@@ -3742,8 +3783,9 @@
             if (resetFields) {
                 const n = document.getElementById('reg-name');
                 if (n) n.value = '';
-                if (r) r.value = '3.00';
+                if (r) r.value = '';
             }
+            updateRatingLimitHint();
             const sel = document.getElementById('reg-hub-selected');
             if (sel) { sel.innerHTML = ''; sel.classList.add('hidden'); }
             document.getElementById('reg-hub-search-row')?.classList.remove('hidden');
@@ -4566,6 +4608,9 @@
                 <button type="button" onclick="removeAthlete('${m.id}')" title="Xóa VĐV" class="px-2.5 py-1 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs">✕</button>
             ` : '';
 
+            const overLimitBadge = (btcEditable && isOverRatingLimit(m.rating))
+                ? ` <span title="Giới hạn trình của giải: tối đa ${eventMaxRating.toFixed(2)}" class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-xs font-extrabold whitespace-nowrap">⚠️ Vượt trình (max ${eventMaxRating.toFixed(2)})</span>`
+                : '';
             const statusBadge = m.pendingApproval
                 ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-xs font-extrabold whitespace-nowrap">⏳ Chờ BTC duyệt</span>'
                 : '<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-extrabold whitespace-nowrap">✓ Đã duyệt</span>';
@@ -4581,7 +4626,7 @@
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center gap-x-2 gap-y-1 flex-wrap">
                                 <span class="font-bold text-sm sm:text-[15px] text-td-textMain leading-snug break-words" title="${escapeHTML(m.name)}">${escapeHTML(m.name)}</span>
-                                ${statusBadge}
+                                ${statusBadge}${overLimitBadge}
                             </div>
                             <div class="text-xs text-td-textMuted font-mono mt-0.5 flex items-center gap-2 flex-wrap">
                                 <span>${escapeHTML(m.code)} · ${escapeHTML(m.club || 'VĐV Tự do Tam Điệp')}</span>
