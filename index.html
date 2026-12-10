@@ -542,10 +542,6 @@
                         <span>/</span>
                         <span class="text-td-dark font-bold">Đăng ký Vận động viên</span>
                     </div>
-                    <button type="button" onclick="openSelfEditModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-td-primary/10 hover:bg-td-primary/20 text-td-dark text-xs font-bold transition">
-                        <i data-lucide="pencil" class="w-3.5 h-3.5 text-td-primary"></i>
-                        <span>Sửa thông tin đã đăng ký</span>
-                    </button>
                 </nav>
 
                 <div class="bg-td-card p-6 sm:p-10 rounded-3xl border border-td-border shadow-xl">
@@ -1033,10 +1029,11 @@
             <div class="relative inline-block w-full max-w-lg p-6 sm:p-8 my-8 overflow-hidden text-left align-middle bg-td-card shadow-2xl rounded-3xl z-10 border border-td-border">
                 <button type="button" onclick="closeSelfEditModal()" class="absolute top-5 right-5 p-2 rounded-2xl text-td-textMuted hover:bg-td-body"><i data-lucide="x" class="w-5 h-5"></i></button>
                 <h3 class="font-display font-extrabold text-2xl text-td-dark mb-1">Sửa Thông Tin Đăng Ký</h3>
-                <p class="text-xs text-td-textMuted mb-4">Nhập tên hoặc mã VĐV và <strong>đúng số điện thoại đã dùng khi đăng ký</strong> để mở khóa chỉnh sửa.</p>
+                <p class="text-xs text-td-textMuted mb-4">Nhập <strong>đúng số điện thoại đã dùng khi đăng ký</strong> để mở khóa chỉnh sửa.</p>
+                <div id="self-edit-target" class="hidden mb-3 p-3 rounded-2xl bg-td-body border border-td-border text-sm text-td-dark"></div>
 
                 <form id="self-edit-verify-form" onsubmit="handleSelfEditVerify(event)" class="space-y-3">
-                    <div>
+                    <div id="self-edit-query-wrap">
                         <label class="block text-xs font-bold text-td-textMain uppercase tracking-wider mb-1.5">Tên hoặc mã VĐV *</label>
                         <input type="text" id="self-edit-query" required placeholder="VD: Nguyễn Văn A hoặc TĐP-1234" class="w-full px-4 py-3 rounded-2xl border border-td-border focus:border-td-primary outline-none text-sm">
                     </div>
@@ -1676,6 +1673,7 @@
         let remoteAthleteEdits = {};
         let fbEditsEventSource = null;
         let selfEditSession = null;
+        let selfEditTargetId = '';
         let privateAthletePhones = {};
         let lastRemoteMain = null;
 
@@ -3562,19 +3560,39 @@
             return a;
         }
 
-        function openSelfEditModal() {
+        function openSelfEditModal(athId = '') {
             selfEditSession = null;
+            const target = athId ? appState.athletes.find(a => a.id === athId) : null;
+            selfEditTargetId = target ? target.id : '';
             document.getElementById('self-edit-verify-form')?.reset();
             document.getElementById('self-edit-verify-form')?.classList.remove('hidden');
             document.getElementById('self-edit-form')?.classList.add('hidden');
             document.getElementById('self-edit-pick-wrap')?.classList.add('hidden');
             clearAvatarUpload('self');
+            const qWrap = document.getElementById('self-edit-query-wrap');
+            const qInp = document.getElementById('self-edit-query');
+            const tBox = document.getElementById('self-edit-target');
+            if (target) {
+                qWrap?.classList.add('hidden');
+                if (qInp) qInp.required = false;
+                if (tBox) {
+                    tBox.innerHTML = `Sửa hồ sơ: <strong>${escapeHtmlV3(target.name)}</strong> <span class="text-td-textMuted">· ${escapeHtmlV3(target.code || '')}</span>`;
+                    tBox.classList.remove('hidden');
+                }
+                closeCardPreviewModal();
+                if (typeof closeLookupModal === 'function') closeLookupModal();
+            } else {
+                qWrap?.classList.remove('hidden');
+                if (qInp) qInp.required = true;
+                tBox?.classList.add('hidden');
+            }
             document.getElementById('self-edit-modal')?.classList.remove('hidden');
             if (typeof lucide !== 'undefined') lucide.createIcons();
-            setTimeout(() => document.getElementById('self-edit-query')?.focus(), 50);
+            setTimeout(() => document.getElementById(target ? 'self-edit-phone' : 'self-edit-query')?.focus(), 50);
         }
         function closeSelfEditModal() {
             selfEditSession = null;
+            selfEditTargetId = '';
             document.getElementById('self-edit-modal')?.classList.add('hidden');
         }
 
@@ -3600,7 +3618,10 @@
             const pickWrap = document.getElementById('self-edit-pick-wrap');
             const pick = document.getElementById('self-edit-pick');
             let ath = null;
-            if (!pickWrap.classList.contains('hidden') && pick.value) {
+            if (selfEditTargetId) {
+                ath = appState.athletes.find(a => a.id === selfEditTargetId) || null;
+                if (!ath) { showToast('Không còn thấy hồ sơ này trong danh sách.'); return; }
+            } else if (!pickWrap.classList.contains('hidden') && pick.value) {
                 ath = appState.athletes.find(a => a.id === pick.value) || null;
             } else {
                 const list = findSelfEditCandidates(q);
@@ -3698,6 +3719,7 @@
             syncDynamicSummaries();
             syncRoleUI();
             showToast(`✅ Đã cập nhật thông tin của ${ath.name}!`);
+            openCardPreviewModal(ath.id);
         }
 
         function escapeHtmlV3(v) {
@@ -3804,7 +3826,10 @@
                         📷 <span>Chọn ảnh nét từ máy để tải thẻ</span>
                     </button>
                 </div>
-                <p class="mt-2.5 text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-center leading-relaxed">Ảnh đại diện lưu trên web nhỏ nên thẻ có thể mờ. Chọn ảnh gốc trong máy để thẻ đăng Facebook nét hơn (ảnh chỉ dùng để tạo thẻ, không tải lên web).</p>`;
+                <p class="mt-2.5 text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-center leading-relaxed">Ảnh đại diện lưu trên web nhỏ nên thẻ có thể mờ. Chọn ảnh gốc trong máy để thẻ đăng Facebook nét hơn (ảnh chỉ dùng để tạo thẻ, không tải lên web).</p>${currentRole === 'GUEST' ? `
+                <button type="button" onclick="openSelfEditModal('${id}')" class="mt-2.5 w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-white hover:bg-td-body border-2 border-td-primary/40 text-td-dark font-bold text-sm shadow-sm">
+                    ✏️ <span>Sửa thông tin (xác minh bằng SĐT đã đăng ký)</span>
+                </button>` : ''}`;
         }
 
         // Ảnh gốc độ phân giải cao chọn từ máy, chỉ giữ trong trình duyệt để vẽ thẻ (không lưu lên Firebase)
