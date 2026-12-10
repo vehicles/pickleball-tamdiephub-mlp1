@@ -3668,7 +3668,7 @@
                 if (submitBtn) submitBtn.disabled = false;
             }
 
-            appState.athletes.push(newAth);
+            if (!appState.athletes.some(a => a.id === newAth.id)) appState.athletes.push(newAth);
             if (!appState.teamsArranged) {
                 normalizeTeamOrders('');
             }
@@ -3683,7 +3683,27 @@
 
             switchPageView('teams');
             showToast(`⏳ Đã gửi đăng ký ${name} (${code}) vào Danh sách chờ BTC duyệt!`);
-            openCardPreviewModal(newAth.id);
+            highlightAthleteRow(newAth.id);
+        }
+
+        // Cuộn tới & tô sáng dòng VĐV (dùng sau khi đăng ký để NSD thấy mình ở mục Chờ BTC duyệt)
+        function highlightAthleteRow(athId, tries = 0) {
+            const sel = `[data-ath-row="${(window.CSS && CSS.escape) ? CSS.escape(athId) : athId}"]`;
+            const row = document.querySelector(`#teams-grid-container ${sel}`);
+            if (!row) {
+                if (tries < 10) setTimeout(() => highlightAthleteRow(athId, tries + 1), 300);
+                return;
+            }
+            rowHighlight = { id: athId, until: Date.now() + 8000 };
+            row.classList.add('ring-4', 'ring-td-orange', 'ring-offset-2');
+            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            setTimeout(() => {
+                document.querySelectorAll('#teams-grid-container .ring-td-orange').forEach(el => el.classList.remove('ring-4', 'ring-td-orange', 'ring-offset-2'));
+            }, 8100);
+        }
+        let rowHighlight = { id: '', until: 0 };
+        function rowHighlightCls(athId) {
+            return (rowHighlight.id === athId && Date.now() < rowHighlight.until) ? ' ring-4 ring-td-orange ring-offset-2' : '';
         }
 
         // ==================== ĐĂNG KÝ: LẤY THÔNG TIN TỪ HỒ SƠ TAMDIEPHUB ====================
@@ -4642,7 +4662,7 @@
                 : '<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-extrabold whitespace-nowrap">✓ Đã duyệt</span>';
 
             return `
-                <div class="flex flex-col ${btcEditable ? '' : 'sm:flex-row sm:items-center'} justify-between gap-2.5 p-3 rounded-2xl ${m.pendingApproval ? 'bg-amber-50/50 border-amber-300/80' : 'bg-td-body border-td-border'} border hover:border-td-primary transition">
+                <div data-ath-row="${escapeHTML(m.id)}" class="${rowHighlightCls(m.id)} flex flex-col ${btcEditable ? '' : 'sm:flex-row sm:items-center'} justify-between gap-2.5 p-3 rounded-2xl ${m.pendingApproval ? 'bg-amber-50/50 border-amber-300/80' : 'bg-td-body border-td-border'} border hover:border-td-primary transition">
                     <div class="flex items-center gap-3 min-w-0 flex-1">
                         ${moveControls}
                         <span class="w-8 h-8 rounded-xl bg-td-dark text-[#FDE047] font-mono font-black text-xs flex items-center justify-center shrink-0">
