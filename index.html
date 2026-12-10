@@ -2019,6 +2019,109 @@
             }
         }
 
+        // ==================== GHI DỮ LIỆU GIẢI THEO TỪNG PHẦN (nhiều sân nhập điểm cùng lúc không ghi đè nhau) ====================
+        const SCORE_FIELDS = ['scoreA', 'scoreB', 'isLive'];
+        function remoteMatchEntries(remote) {
+            const ms = remote && remote.matches;
+            if (!ms) return [];
+            if (Array.isArray(ms)) return ms.map((m, i) => [String(i), m]).filter(([, m]) => m);
+            return Object.keys(ms).sort((a, b) => Number(a) - Number(b)).map(k => [k, ms[k]]).filter(([, m]) => m);
+        }
+        function findRemoteMatchKey(matchId) {
+            const hit = remoteMatchEntries(lastRemoteMain).find(([, m]) => m && m.id === matchId);
+            return hit ? hit[0] : null;
+        }
+        function buildMainStateUpdates(payload) {
+            const P = FB_NODE_PATH;
+            const updates = {};
+            ['rosterLocked', 'teamsArranged', 'waveInterval', 'targetScore', 'teams', 'athletes', 'updatedAt'].forEach(k => {
+                const v = payload[k];
+                updates[`${P}/${k}`] = (v === undefined) ? null : v;
+            });
+            const local = Array.isArray(payload.matches) ? payload.matches : [];
+            const remote = remoteMatchEntries(lastRemoteMain);
+            const sameSchedule = lastRemoteMain && remote.length === local.length
+                && remote.every(([k, m], i) => k === String(i) && m.id === local[i]?.id);
+            if (!sameSchedule) {
+                // Lịch thi đấu mới / xóa lịch: ghi lại toàn bộ danh sách trận
+                updates[`${P}/matches`] = local.length ? local : null;
+                return updates;
+            }
+            // Cùng lịch: chỉ ghi các trường khác tỷ số đã thay đổi (VD link livestream), không đụng tới tỷ số
+            local.forEach((m, i) => {
+                const r = remote[i][1] || {};
+                const keys = new Set([...Object.keys(m || {}), ...Object.keys(r)]);
+                keys.forEach(field => {
+                    if (SCORE_FIELDS.includes(field)) return;
+                    const lv = m[field] === undefined ? null : m[field];
+                    const rv = r[field] === undefined ? null : r[field];
+                    if (JSON.stringify(lv) !== JSON.stringify(rv)) updates[`${P}/matches/${i}/${field}`] = lv;
+                });
+            });
+            return updates;
+        }
+
+        // Chỉ ghi tỷ số của các trận được chỉ định
+        async function pushMatchScores(matchList) {
+            saveLocalOnly();
+            if (!canScoreMatches() || !buildFirebaseUrl(FB_NODE_PATH)) return false;
+            const P = FB_NODE_PATH;
+            const updates = {};
+            for (const m of matchList) {
+                const key = findRemoteMatchKey(m.id);
+                if (key === null) {
+                    // Lịch chưa đồng bộ lên Firebase: lưu toàn bộ như trước
+                    return pushStateToFirebase(false);
+                }
+                SCORE_FIELDS.forEach(field => { updates[`${P}/matches/${key}/${field}`] = field === 'isLive' ? Boolean(m[field]) : (Number(m[field]) || 0); });
+            }
+            if (!Object.keys(updates).length) return true;
+            updates[`${P}/updatedAt`] = new Date().toISOString();
+            fbLastPushAt = Date.now();
+            try {
+                await fbRest('PATCH', '', updates);
+                matchList.forEach(m => {
+                    const key = findRemoteMatchKey(m.id);
+                    const target = key !== null ? lastRemoteMain.matches[key] : null;
+                    if (target) SCORE_FIELDS.forEach(field => { target[field] = m[field]; });
+                });
+                setFirebaseStatus('● Realtime LIVE · Firebase', 'ok');
+                return true;
+            } catch (err) {
+                const isAuthErr = /HTTP\s+(401|403)/.test(err.message || '');
+                setFirebaseStatus(isAuthErr ? 'Lỗi quyền/Rules Firebase' : 'Lỗi đồng bộ Firebase', 'err');
+                showToast(isAuthErr
+                    ? '⚠️ Không có quyền ghi: hãy đăng nhập lại tài khoản BTC / Trọng tài.'
+                    : '⚠️ Chưa lưu được tỷ số (lỗi mạng). Kiểm tra kết nối rồi bấm lại.');
+                return false;
+            }
+        }
+
+        // Áp gói realtime (put/patch tại một đường dẫn) vào bản sao dữ liệu đã có
+        function applyStreamPacketToMain(base, path, data, isPatch) {
+            const root = JSON.parse(JSON.stringify(base || {}));
+            const parts = String(path || '/').split('/').filter(Boolean);
+            const setAt = (obj, keys, val) => {
+                if (!keys.length) return val;
+                let cur = obj;
+                for (let i = 0; i < keys.length - 1; i++) {
+                    if (cur[keys[i]] === null || typeof cur[keys[i]] !== 'object') cur[keys[i]] = {};
+                    cur = cur[keys[i]];
+                }
+                const last = keys[keys.length - 1];
+                if (val === null || val === undefined) {
+                    if (Array.isArray(cur)) cur[last] = null; else delete cur[last];
+                } else cur[last] = val;
+                return obj;
+            };
+            if (isPatch && data && typeof data === 'object') {
+                let out = root;
+                Object.entries(data).forEach(([k, v]) => { out = setAt(out, [...parts, ...k.split('/').filter(Boolean)], v); });
+                return out;
+            }
+            return setAt(root, parts, data);
+        }
+
         async function pushStateToFirebase(showNotice = false) {
             if (!canScoreMatches()) return false;
             if (!buildFirebaseUrl(FB_NODE_PATH)) return false;
@@ -2031,7 +2134,7 @@
                     athletes: (appState.athletes || []).map(stripPhoneV3),
                     updatedAt: new Date().toISOString()
                 };
-                const updates = { [FB_NODE_PATH]: payload };
+                const updates = buildMainStateUpdates(payload);
                 // Đăng ký đã nằm trong danh sách chính thì dọn khỏi nhánh chờ
                 (appState.athletes || []).forEach(a => {
                     if (a && remoteRegistrations[a.id]) updates[`${REG_NODE_PATH}/${a.id}`] = null;
@@ -2039,7 +2142,7 @@
                 });
                 await fbRest('PATCH', '', updates);
                 (appState.athletes || []).forEach(a => { if (a) delete remoteAthleteEdits[a.id]; });
-                lastRemoteMain = payload;
+                lastRemoteMain = JSON.parse(JSON.stringify(payload)); // bản sao riêng, không dùng chung đối tượng với appState
                 setFirebaseStatus('● Realtime LIVE · Firebase', 'ok');
                 if (showNotice) showToast('☁️ Đã lưu & đồng bộ dữ liệu lên Firebase!');
                 return true;
@@ -2055,7 +2158,7 @@
 
         function applyRemoteStateSnapshot(remoteData) {
             if (!remoteData || typeof remoteData !== 'object') remoteData = {};
-            lastRemoteMain = remoteData;
+            lastRemoteMain = JSON.parse(JSON.stringify(remoteData)); // bản sao riêng, không dùng chung đối tượng với appState
 
             const baseAthletes = Array.isArray(remoteData.athletes)
                 ? remoteData.athletes
@@ -2211,10 +2314,15 @@
                         if (!ev || !ev.data) return;
                         try {
                             const packet = JSON.parse(ev.data);
-                            if (packet && packet.path === '/' && packet.data) {
-                                applyRemoteStateSnapshot(packet.data);
+                            if (!packet || !packet.path) return;
+                            const isPatch = ev.type === 'patch';
+                            if (packet.path === '/' && !isPatch) {
+                                applyRemoteStateSnapshot(packet.data || {});
                                 setFirebaseStatus('● Realtime LIVE · Firebase', 'ok');
-                            } else if (packet && packet.path && packet.path !== '/') {
+                            } else if (lastRemoteMain) {
+                                applyRemoteStateSnapshot(applyStreamPacketToMain(lastRemoteMain, packet.path, packet.data, isPatch));
+                                setFirebaseStatus('● Realtime LIVE · Firebase', 'ok');
+                            } else {
                                 pullFromFirebaseNow(false, true, false);
                             }
                         } catch (_) {}
@@ -4916,7 +5024,7 @@
                 m.isLive = false;
             }
 
-            saveState();
+            pushMatchScores([m]);
             renderOperationsView();
 
             if (m.scoreA >= targetPts || m.scoreB >= targetPts) {
@@ -4959,7 +5067,7 @@
                 m.isLive = false;
             }
 
-            saveState();
+            pushMatchScores([m]);
             renderOperationsView();
 
             if (m.scoreA >= targetPts || m.scoreB >= targetPts) {
@@ -4987,7 +5095,7 @@
                 m.scoreB = 0;
                 m.isLive = false;
             });
-            saveState();
+            pushMatchScores(appState.matches);
             renderOperationsView();
             showToast('Đã đặt lại tỷ số toàn bộ giải đấu!');
         }
