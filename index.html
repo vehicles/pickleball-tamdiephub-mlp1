@@ -1233,9 +1233,11 @@
                 <input type="email" id="role-auth-email" required autocomplete="username" placeholder="Email..." class="w-full px-4 py-2.5 rounded-2xl border border-td-border focus:border-td-primary outline-none text-sm">
                 <input type="password" id="role-auth-password" required autocomplete="current-password" placeholder="Mật khẩu..." class="w-full px-4 py-2.5 rounded-2xl border border-td-border focus:border-td-primary outline-none text-sm">
 
+                <p id="role-auth-error" class="hidden text-sm font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2" role="alert" aria-live="assertive"></p>
+
                 <div class="flex gap-2 pt-1">
                     <button type="button" onclick="closeRoleAuthModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Đóng</button>
-                    <button type="submit" class="flex-1 py-2.5 rounded-xl btn-td-orange text-xs font-bold shadow-md">Đăng nhập</button>
+                    <button type="submit" id="role-auth-submit" class="flex-1 py-2.5 rounded-xl btn-td-orange text-xs font-bold shadow-md disabled:opacity-60 disabled:cursor-wait">Đăng nhập</button>
                 </div>
             </form>
 
@@ -1311,7 +1313,7 @@
         </div>
     </div>
     <!-- Toast Notification -->
-    <div id="toast-box" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+    <div id="toast-box" class="fixed bottom-5 right-5 z-[80] transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
         <div class="flex items-center gap-3 px-5 py-3.5 rounded-2xl bg-td-dark text-white shadow-2xl border border-td-gold text-sm font-medium">
             <i data-lucide="check-circle-2" class="w-5 h-5 text-[#FDE047] shrink-0"></i>
             <span id="toast-message">Thông báo</span>
@@ -3177,6 +3179,7 @@
             const passInp = document.getElementById('role-auth-password');
             const emailInp = document.getElementById('role-auth-email');
             if (passInp) passInp.value = '';
+            setRoleAuthError('');
             selectModalTargetRole(defaultTarget);
             syncModalStatusUI();
             modal?.classList.remove('hidden');
@@ -3188,6 +3191,13 @@
             document.getElementById('role-auth-modal')?.classList.add('hidden');
         }
 
+        function setRoleAuthError(msg) {
+            const el = document.getElementById('role-auth-error');
+            if (!el) return;
+            el.textContent = msg ? '⚠️ ' + msg : '';
+            el.classList.toggle('hidden', !msg);
+        }
+
         async function submitRoleAuth(event) {
             event.preventDefault();
             const target = document.getElementById('role-auth-target')?.value || 'REFEREE';
@@ -3195,15 +3205,21 @@
                 ? REFEREE_EMAIL
                 : (document.getElementById('role-auth-email')?.value || '').trim();
             const pass = document.getElementById('role-auth-password')?.value || '';
-            const btn = event.submitter;
-            if (btn) btn.disabled = true;
+            const btn = document.getElementById('role-auth-submit') || event.submitter;
+            const btnLabel = btn ? btn.textContent : '';
+            if (btn) { btn.disabled = true; btn.textContent = 'Đang đăng nhập…'; }
+            setRoleAuthError('');
             try {
                 const session = await signInWithPassword(email, pass);
                 saveAuthSession(session);
                 const role = await resolveRoleForUid(session.uid);
                 if (role === 'GUEST') {
                     saveAuthSession(null);
-                    showToast('⚠️ Tài khoản này chưa được cấp quyền BTC / Trọng tài.');
+                    const m = target === 'REFEREE'
+                        ? 'Mật khẩu đúng nhưng tài khoản Trọng tài chưa được cấp quyền (UID trong mlp_referees chưa khớp). Báo BTC kiểm tra.'
+                        : 'Tài khoản này chưa được cấp quyền BTC (UID chưa có trong tam_diep_admins).';
+                    setRoleAuthError(m);
+                    showToast('⚠️ ' + m);
                     return;
                 }
                 currentRole = role;
@@ -3216,12 +3232,14 @@
             } catch (err) {
                 const code = String(err?.message || '');
                 let msg = 'Không đăng nhập được, vui lòng kiểm tra mạng và thử lại.';
-                if (/INVALID_LOGIN_CREDENTIALS|INVALID_PASSWORD|EMAIL_NOT_FOUND|INVALID_EMAIL/.test(code)) msg = 'Sai email hoặc mật khẩu.';
+                if (/INVALID_LOGIN_CREDENTIALS|INVALID_PASSWORD|EMAIL_NOT_FOUND|INVALID_EMAIL/.test(code)) msg = target === 'REFEREE' ? 'Sai mật khẩu Trọng tài.' : 'Sai email hoặc mật khẩu.';
+                else if (/MISSING_PASSWORD|WEAK_PASSWORD/.test(code)) msg = 'Vui lòng nhập mật khẩu.';
                 else if (/TOO_MANY_ATTEMPTS/.test(code)) msg = 'Đăng nhập sai quá nhiều lần, thử lại sau ít phút.';
                 else if (/USER_DISABLED/.test(code)) msg = 'Tài khoản đã bị khóa.';
+                setRoleAuthError(msg);
                 showToast('⚠️ ' + msg);
             } finally {
-                if (btn) btn.disabled = false;
+                if (btn) { btn.disabled = false; btn.textContent = btnLabel || 'Đăng nhập'; }
             }
         }
 
