@@ -3198,6 +3198,15 @@
             el.classList.toggle('hidden', !msg);
         }
 
+        // Giới hạn thời gian chờ cho một bước đăng nhập, để không treo mãi ở "Đang đăng nhập…"
+        function withTimeout(promise, ms, code) {
+            let t;
+            return Promise.race([
+                promise,
+                new Promise((_, reject) => { t = setTimeout(() => reject(new Error(code)), ms); })
+            ]).finally(() => clearTimeout(t));
+        }
+
         async function submitRoleAuth(event) {
             event.preventDefault();
             const target = document.getElementById('role-auth-target')?.value || 'REFEREE';
@@ -3210,9 +3219,12 @@
             if (btn) { btn.disabled = true; btn.textContent = 'Đang đăng nhập…'; }
             setRoleAuthError('');
             try {
-                const session = await signInWithPassword(email, pass);
+                console.info('[Đăng nhập] Bước 1: kiểm tra mật khẩu (Firebase Auth)…');
+                const session = await withTimeout(signInWithPassword(email, pass), 20000, 'AUTH_TIMEOUT');
                 saveAuthSession(session);
-                const role = await resolveRoleForUid(session.uid);
+                console.info('[Đăng nhập] Bước 2: đọc quyền BTC / Trọng tài…');
+                const role = await withTimeout(resolveRoleForUid(session.uid), 20000, 'ROLE_TIMEOUT');
+                console.info('[Đăng nhập] Kết quả quyền:', role);
                 if (role === 'GUEST') {
                     saveAuthSession(null);
                     const m = target === 'REFEREE'
@@ -3234,8 +3246,12 @@
                 let msg = 'Không đăng nhập được, vui lòng kiểm tra mạng và thử lại.';
                 if (/INVALID_LOGIN_CREDENTIALS|INVALID_PASSWORD|EMAIL_NOT_FOUND|INVALID_EMAIL/.test(code)) msg = target === 'REFEREE' ? 'Sai mật khẩu Trọng tài.' : 'Sai email hoặc mật khẩu.';
                 else if (/MISSING_PASSWORD|WEAK_PASSWORD/.test(code)) msg = 'Vui lòng nhập mật khẩu.';
+                else if (/AUTH_TIMEOUT/.test(code)) msg = 'Không kết nối được máy chủ đăng nhập (quá 20 giây). Kiểm tra mạng / thử tắt VPN, chặn quảng cáo, rồi thử lại.';
+                else if (/ROLE_TIMEOUT/.test(code)) { saveAuthSession(null); msg = 'Mật khẩu đúng nhưng không đọc được quyền từ database (quá 20 giây). Kiểm tra mạng rồi thử lại.'; }
+                else if (/Failed to fetch|NetworkError|Load failed/i.test(code)) msg = 'Không kết nối được máy chủ đăng nhập. Kiểm tra mạng / thử tắt VPN, chặn quảng cáo.';
                 else if (/TOO_MANY_ATTEMPTS/.test(code)) msg = 'Đăng nhập sai quá nhiều lần, thử lại sau ít phút.';
                 else if (/USER_DISABLED/.test(code)) msg = 'Tài khoản đã bị khóa.';
+                console.warn('[Đăng nhập] Lỗi:', code);
                 setRoleAuthError(msg);
                 showToast('⚠️ ' + msg);
             } finally {
