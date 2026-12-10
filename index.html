@@ -1875,12 +1875,23 @@
                 opts.headers = { 'Content-Type': 'application/json' };
                 opts.body = JSON.stringify(body);
             }
-            const res = await fetch(url, opts);
-            if (!res.ok) {
-                const errBody = await res.text().catch(() => '');
-                throw new Error(`HTTP ${res.status} ${errBody}`);
+            // Giới hạn 20 giây: không để yêu cầu treo mãi (VD khi trình duyệt hết lượt kết nối)
+            const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            if (ctrl) opts.signal = ctrl.signal;
+            const timer = ctrl ? setTimeout(() => ctrl.abort(), 20000) : null;
+            try {
+                const res = await fetch(url, opts);
+                if (!res.ok) {
+                    const errBody = await res.text().catch(() => '');
+                    throw new Error(`HTTP ${res.status} ${errBody}`);
+                }
+                return await res.json();
+            } catch (err) {
+                if (err && err.name === 'AbortError') throw new Error('NETWORK_TIMEOUT');
+                throw err;
+            } finally {
+                if (timer) clearTimeout(timer);
             }
-            return res.json();
         }
 
         // ==================== ĐĂNG NHẬP BTC / TRỌNG TÀI (Firebase Auth) ====================
@@ -1960,10 +1971,14 @@
         }
 
         async function resolveRoleForUid(uid) {
+            const netErr = (e) => /NETWORK_TIMEOUT|Failed to fetch|NetworkError|Load failed/i.test(String(e && e.message || ''));
+            let netFail = 0;
             const [isAdmin, isRef] = await Promise.all([
-                fbRest('GET', `tam_diep_admins/${uid}`).catch(() => null),
-                fbRest('GET', `mlp_referees/${uid}`).catch(() => null)
+                fbRest('GET', `tam_diep_admins/${uid}`).catch((e) => { if (netErr(e)) netFail++; return null; }),
+                fbRest('GET', `mlp_referees/${uid}`).catch((e) => { if (netErr(e)) netFail++; return null; })
             ]);
+            // Không đọc được vì lỗi mạng: báo lỗi mạng, không kết luận là chưa có quyền
+            if (isAdmin !== true && isRef !== true && netFail) throw new Error('ROLE_TIMEOUT');
             if (isAdmin === true) return 'BTC';
             if (isRef === true) return 'REFEREE';
             return 'GUEST';
@@ -1975,7 +1990,8 @@
             authSession = { ...stored, idToken: '', expiresAt: 0 };
             const token = await getValidIdToken();
             if (!token) return;
-            const role = await resolveRoleForUid(authSession.uid);
+            const role = await resolveRoleForUid(authSession.uid).catch(() => null);
+            if (!role) return; // lỗi mạng: giữ phiên, lần tải sau thử lại
             if (role === 'GUEST') {
                 saveAuthSession(null);
                 return;
@@ -2299,6 +2315,10 @@
                 fbRegEventSource.close();
                 fbRegEventSource = null;
             }
+            if (fbEditsEventSource) {
+                fbEditsEventSource.close();
+                fbEditsEventSource = null;
+            }
             if (fbPollTimer) {
                 clearInterval(fbPollTimer);
                 fbPollTimer = null;
@@ -2335,53 +2355,40 @@
                         setFirebaseStatus('● Realtime LIVE · Firebase', 'ok');
                     };
                 } catch (_) {}
-
-                // Luồng riêng cho đăng ký mới của khách (nhánh chỉ-tạo-mới)
-                try {
-                    fbRegEventSource = new EventSource(buildFirebaseUrl(REG_NODE_PATH));
-                    const handleRegEvent = async (ev) => {
-                        if (!ev || !ev.data) return;
-                        try {
-                            const packet = JSON.parse(ev.data);
-                            if (!packet) return;
-                            if (packet.path === '/') {
-                                remoteRegistrations = (ev.type === 'patch')
-                                    ? { ...remoteRegistrations, ...(packet.data || {}) }
-                                    : (packet.data || {});
-                            } else {
-                                remoteRegistrations = (await fbRest('GET', REG_NODE_PATH)) || {};
-                            }
-                            Object.keys(remoteRegistrations).forEach(k => {
-                                if (remoteRegistrations[k] === null) delete remoteRegistrations[k];
-                            });
-                            if (isBtcMode()) await loadPrivatePhones();
-                            if (lastRemoteMain) applyRemoteStateSnapshot(lastRemoteMain);
-                        } catch (_) {}
-                    };
-                    fbRegEventSource.addEventListener('put', handleRegEvent);
-                    fbRegEventSource.addEventListener('patch', handleRegEvent);
-                } catch (_) {}
-
-                // Luồng bản sửa do VĐV tự cập nhật
-                try {
-                    if (fbEditsEventSource) fbEditsEventSource.close();
-                    fbEditsEventSource = new EventSource(buildFirebaseUrl(SELF_EDITS_PATH));
-                    const handleEditsEvent = async () => {
-                        try {
-                            remoteAthleteEdits = (await fbRest('GET', SELF_EDITS_PATH)) || {};
-                            if (lastRemoteMain) applyRemoteStateSnapshot(lastRemoteMain);
-                        } catch (_) {}
-                    };
-                    fbEditsEventSource.addEventListener('put', handleEditsEvent);
-                    fbEditsEventSource.addEventListener('patch', handleEditsEvent);
-                } catch (_) {}
             }
 
-            fbPollTimer = setInterval(() => {
+            // Đăng ký mới & bản VĐV tự sửa: tự làm mới định kỳ thay vì giữ thêm kết nối trực tiếp.
+            // (Database chỉ dùng HTTP/1.1: trình duyệt cho tối đa 6 kết nối tới một máy chủ, tính chung mọi tab.)
+            let pollTick = 0;
+            fbPollTimer = setInterval(async () => {
+                if (document.hidden) return;
                 if (Date.now() - fbLastPushAt < 1200) return;
-                pullFromFirebaseNow(false, true, false);
+                pollTick++;
+                const streamOpen = fbEventSource && fbEventSource.readyState === 1;
+                // Có luồng trực tiếp: làm mới mỗi 6 giây (kèm đăng ký). Không có: mỗi 3 giây, đăng ký mỗi 6 giây.
+                if (streamOpen && pollTick % 2) return;
+                const withRegs = streamOpen || pollTick % 2 === 0;
+                const regKeysBefore = Object.keys(remoteRegistrations || {}).sort().join(',');
+                await pullFromFirebaseNow(false, true, withRegs);
+                if (withRegs && isBtcMode() && Object.keys(remoteRegistrations || {}).sort().join(',') !== regKeysBefore) {
+                    await loadPrivatePhones();
+                    if (lastRemoteMain) applyRemoteStateSnapshot(lastRemoteMain);
+                }
             }, 3000);
         }
+
+        function stopFirebaseRealtime() {
+            [fbEventSource, fbRegEventSource, fbEditsEventSource].forEach(es => { try { es && es.close(); } catch (_) {} });
+            fbEventSource = fbRegEventSource = fbEditsEventSource = null;
+            if (fbPollTimer) { clearInterval(fbPollTimer); fbPollTimer = null; }
+        }
+
+        // Tab ẩn (tab nền, thu nhỏ, tắt màn hình): đóng kết nối để không chiếm lượt của tab khác; quay lại thì mở lại
+        document.addEventListener('visibilitychange', () => {
+            if (!buildFirebaseUrl(FB_NODE_PATH)) return;
+            if (document.hidden) stopFirebaseRealtime();
+            else if (!fbEventSource) startFirebasePolling();
+        });
 
         // Lấy thông tin từ sự kiện tương ứng trên TamDiepHub (sự kiện có link đăng ký trỏ về trang này):
         // link nhóm Zalo + Ngày giờ & Địa điểm. BTC chỉ cần nhập 1 lần ở mục "Sự kiện" của Hub.
