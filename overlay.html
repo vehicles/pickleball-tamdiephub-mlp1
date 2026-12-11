@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bảng tỷ số livestream · Tam Điệp Pickleball</title>
+    <meta name="robots" content="noindex">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;700;800;900&display=swap" rel="stylesheet">
+    <!--
+        Lớp phủ tỷ số cho app phát trực tiếp (PRISM Live, Larix, OBS...).
+        Nền trong suốt; đọc tỷ số realtime từ Firebase (nhánh mlp_giai/<mã>/cup, mở công khai để đọc).
+
+        Tham số trên link:
+          giai=<mã sự kiện>   bắt buộc
+          san=<số sân>        hiện trận đang đấu trên sân đó (tự chuyển sang trận kế tiếp)
+          tran=<mã trận>      chỉ hiện đúng một trận (VD chung kết)
+          vitri=tl|tr|bl|br   góc màn hình (mặc định tl = trên trái) khi khung phủ toàn màn hình
+          gon=1               bảng tỷ số lấp đầy khung (khi đặt widget nhỏ thay vì toàn màn hình)
+          co=<50..200>        phóng to / thu nhỏ theo %, mặc định 100
+          logo=0              ẩn logo
+          nen=xanh            nền xanh lá để xem thử trên máy tính
+    -->
+    <style>
+        :root {
+            --dark: #00282A;
+            --teal: #14B8A6;
+            --orange: #F97316;
+            --yellow: #FDE047;
+            --zoom: 1;
+            /* 1u = 1px trên khung 1280×720, co giãn theo kích thước khung thật */
+            --u: calc(min(100vw, 177.78vh) / 1280 * var(--zoom));
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background: transparent !important;
+            overflow: hidden;
+            font-family: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+        body.nen-xanh { background: #00B140 !important; }
+        body.nen-toi { background: #334155 !important; }
+
+        .wrap {
+            position: fixed;
+            top: calc(28 * var(--u));
+            left: calc(32 * var(--u));
+        }
+        body.vitri-tr .wrap { left: auto; right: calc(32 * var(--u)); }
+        body.vitri-bl .wrap { top: auto; bottom: calc(28 * var(--u)); }
+        body.vitri-br .wrap { top: auto; left: auto; bottom: calc(28 * var(--u)); right: calc(32 * var(--u)); }
+
+        /* gon=1: bảng tỷ số chiếm trọn khung widget */
+        body.gon { --u: calc(min(100vw / 560, 100vh / 168) * var(--zoom)); }
+        body.gon .wrap { top: 0; left: 0; right: auto; bottom: auto; }
+
+        .sb {
+            display: flex;
+            align-items: stretch;
+            width: calc(560 * var(--u));
+            border-radius: calc(14 * var(--u));
+            overflow: hidden;
+            box-shadow: 0 calc(6 * var(--u)) calc(18 * var(--u)) rgba(0, 0, 0, 0.35);
+            transition: opacity 0.4s ease;
+        }
+        body.gon .sb { box-shadow: none; }
+        .sb.hidden { opacity: 0; }
+
+        .logo {
+            flex: 0 0 auto;
+            width: calc(112 * var(--u));
+            background: #FFFFFF;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .logo img {
+            width: calc(92 * var(--u));
+            height: calc(92 * var(--u));
+            object-fit: contain;
+            border-radius: calc(10 * var(--u));
+        }
+        body.no-logo .logo { display: none; }
+
+        .main {
+            flex: 1 1 auto;
+            min-width: 0;
+            background: var(--dark);
+            color: #FFFFFF;
+            display: flex;
+            flex-direction: column;
+        }
+        .head {
+            display: flex;
+            align-items: center;
+            gap: calc(8 * var(--u));
+            padding: calc(7 * var(--u)) calc(12 * var(--u)) calc(6 * var(--u)) calc(14 * var(--u));
+            font-size: calc(14 * var(--u));
+            font-weight: 800;
+            color: var(--yellow);
+            letter-spacing: 0.02em;
+            text-transform: uppercase;
+            background: rgba(255, 255, 255, 0.06);
+        }
+        .head .title {
+            flex: 1 1 auto;
+            min-width: 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .pill {
+            flex: 0 0 auto;
+            display: inline-flex;
+            align-items: center;
+            gap: calc(5 * var(--u));
+            padding: calc(2 * var(--u)) calc(8 * var(--u));
+            border-radius: 999px;
+            font-size: calc(12 * var(--u));
+            font-weight: 900;
+            color: #FFFFFF;
+            background: rgba(255, 255, 255, 0.16);
+        }
+        .pill.live { background: #E11D48; }
+        .pill.done { background: #059669; }
+        .pill .dot {
+            width: calc(7 * var(--u));
+            height: calc(7 * var(--u));
+            border-radius: 50%;
+            background: #FFFFFF;
+            animation: blink 1.2s infinite;
+        }
+        @keyframes blink { 50% { opacity: 0.25; } }
+
+        .row {
+            display: flex;
+            align-items: stretch;
+            min-height: calc(50 * var(--u));
+            border-top: 1px solid rgba(255, 255, 255, 0.10);
+        }
+        .row .bar { flex: 0 0 auto; width: calc(7 * var(--u)); background: var(--teal); }
+        .row.b .bar { background: var(--orange); }
+        .row .who {
+            flex: 1 1 auto;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: calc(4 * var(--u)) calc(12 * var(--u));
+        }
+        .row .name {
+            font-size: calc(22 * var(--u));
+            font-weight: 800;
+            line-height: 1.15;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .row .sub {
+            font-size: calc(13 * var(--u));
+            font-weight: 500;
+            line-height: 1.25;
+            color: rgba(255, 255, 255, 0.72);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .row .sub:empty { display: none; }
+        .row .score {
+            flex: 0 0 auto;
+            width: calc(74 * var(--u));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--yellow);
+            color: var(--dark);
+            font-size: calc(34 * var(--u));
+            font-weight: 900;
+            font-variant-numeric: tabular-nums;
+        }
+        .row + .row .score { border-top: 1px solid rgba(0, 40, 42, 0.18); }
+        .row.win .score { background: #34D399; }
+        .row.win .name::after { content: ' 🏅'; }
+        .score.flash { animation: flash 0.7s ease; }
+        @keyframes flash {
+            0% { background: #FFFFFF; transform: scale(1.12); }
+            100% { transform: scale(1); }
+        }
+        .foot {
+            padding: calc(5 * var(--u)) calc(14 * var(--u));
+            font-size: calc(12.5 * var(--u));
+            font-weight: 700;
+            color: rgba(255, 255, 255, 0.78);
+            border-top: 1px solid rgba(255, 255, 255, 0.10);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .foot:empty { display: none; }
+        .waiting {
+            padding: calc(14 * var(--u));
+            font-size: calc(17 * var(--u));
+            font-weight: 700;
+            color: rgba(255, 255, 255, 0.85);
+        }
+        .help {
+            position: fixed;
+            inset: auto 0 0 0;
+            padding: 10px 14px;
+            font: 600 14px/1.4 system-ui, sans-serif;
+            color: #fff;
+            background: rgba(225, 29, 72, 0.92);
+        }
+    </style>
+</head>
+<body>
+    <div class="wrap">
+        <div id="sb" class="sb hidden" aria-live="polite">
+            <div class="logo"><img id="logo" alt="Logo giải" src="td_hub.jpg"></div>
+            <div class="main" id="main">
+                <div class="head"><span class="title" id="title">Tam Điệp Pickleball</span><span id="pill" class="pill"></span></div>
+                <div id="body"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    (function () {
+        'use strict';
+
+        const DB = 'https://tamdiephub-default-rtdb.asia-southeast1.firebasedatabase.app';
+        const DEFAULT_LOGO = 'td_hub.jpg';
+        const FORMATS = ['mlp_wave', 'mlp_standard', 'doubles_fixed', 'doubles_balanced', 'singles', 'rotating', 'king_court', 'swiss', 'double_elim'];
+        const MLP_GAMES = [
+            { key: 'g1', name: 'Đôi nam' },
+            { key: 'g2', name: 'Đôi nữ' },
+            { key: 'g3', name: 'Đôi nam nữ 1' },
+            { key: 'g4', name: 'Đôi nam nữ 2' }
+        ];
+        const HOLD_FINISHED_MS = 60000; // giữ tỷ số trận vừa xong 1 phút rồi mới chuyển trận
+
+        const qs = new URLSearchParams(location.search);
+        const clean = (v, n) => String(v || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, n);
+        const EID = clean(qs.get('giai'), 80);
+        const COURT = String(qs.get('san') || '').replace(/\D/g, '').slice(0, 3);
+        const MATCH = String(qs.get('tran') || '').slice(0, 40);
+
+        const body = document.body;
+        const vitri = String(qs.get('vitri') || 'tl').toLowerCase();
+        if (['tr', 'bl', 'br'].includes(vitri)) body.classList.add(`vitri-${vitri}`);
+        if (qs.get('gon') === '1') body.classList.add('gon');
+        if (qs.get('logo') === '0') body.classList.add('no-logo');
+        const nen = String(qs.get('nen') || '').toLowerCase();
+        if (nen === 'xanh') body.classList.add('nen-xanh');
+        if (nen === 'toi') body.classList.add('nen-toi');
+        const zoom = Math.min(200, Math.max(50, Number(qs.get('co')) || 100)) / 100;
+        document.documentElement.style.setProperty('--zoom', String(zoom));
+
+        const $ = (id) => document.getElementById(id);
+        const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const num = (v) => Number(v) || 0;
+        const arr = (v) => (Array.isArray(v) ? v.filter(Boolean) : (v && typeof v === 'object' ? Object.values(v).filter(Boolean) : []));
+
+        if (!EID) {
+            const h = document.createElement('div');
+            h.className = 'help';
+            h.textContent = 'Thiếu mã giải: link phải có dạng overlay.html?giai=<mã sự kiện>&san=1. Lấy link trong khung "Phát trực tiếp" (chế độ BTC) trên trang giải.';
+            body.appendChild(h);
+            return;
+        }
+
+        let cup = null;
+        let ev = { title: '', formatType: '' };
+        let shownId = '';
+        let finishedSeenAt = 0;
+        const lastScores = {};
+
+        // ------------------------------------------------------------ thể thức & tên
+        function currentFormat() {
+            const f = cup && cup.fmt;
+            if (f && f.pinned && FORMATS.includes(f.type)) return f.type;
+            return FORMATS.includes(ev.formatType) ? ev.formatType : 'mlp_wave';
+        }
+        const isTeamFormat = (fmt) => fmt === 'mlp_wave' || fmt === 'mlp_standard';
+        const athletes = () => arr(cup && cup.athletes);
+        const athById = () => Object.fromEntries(athletes().map(a => [a.id, a]));
+        const membersOf = (teamId) => athletes()
+            .filter(a => a.teamId === teamId && !a.pendingApproval)
+            .sort((a, b) => num(a.order) - num(b.order));
+        const teamName = (id) => ((cup && cup.teams && cup.teams[id]) || {}).name || id;
+
+        function entryName(id, fmt) {
+            if (!id) return '';
+            if (isTeamFormat(fmt)) return teamName(id);
+            const mem = membersOf(id);
+            return mem.length ? mem.map(a => a.name).join(' & ') : teamName(id);
+        }
+
+        function sideName(m, S, fmt) {
+            if (m.stage === 'rot') {
+                const map = athById();
+                const ids = S === 'A' ? [m.pa1, m.pa2] : [m.pb1, m.pb2];
+                return ids.map(id => (map[id] ? map[id].name : '?')).join(' & ');
+            }
+            const id = S === 'A' ? m.teamA : m.teamB;
+            return id ? entryName(id, fmt) : 'Chờ xác định';
+        }
+
+        function cfgOf(fmt) {
+            const f = (cup && cup.fmt) || {};
+            const base = { points: 11, winBy2: true, dbPoints: 21 };
+            return { ...base, ...(f.type === fmt && f.cfg ? f.cfg : {}) };
+        }
+        const isFinishedScore = (sa, sb, points, winBy2) => {
+            const hi = Math.max(sa, sb);
+            if (hi < points) return false;
+            return winBy2 ? Math.abs(sa - sb) >= 2 : sa !== sb;
+        };
+        const waveStep = () => Math.max(1, num(cup && cup.waveInterval) || 5);
+        const targetScore = () => Math.max(1, num(cup && cup.targetScore) || 45);
+
+        function isFinished(m, fmt) {
+            if (fmt === 'mlp_wave') return num(m.scoreA) >= targetScore() || num(m.scoreB) >= targetScore();
+            return Boolean(m.done);
+        }
+        function tiePts(m) {
+            let t = num(m.dba) + num(m.dbb);
+            MLP_GAMES.forEach(g => { t += num(m[`${g.key}a`]) + num(m[`${g.key}b`]); });
+            return t;
+        }
+        const isActive = (m) => Boolean(m.isLive) || num(m.scoreA) + num(m.scoreB) > 0 || (m.stage === 'tie' && tiePts(m) > 0);
+        const hasSides = (m) => m.stage === 'rot' || (m.teamA && m.teamB);
+        const courtOf = (m) => {
+            if (m.court) return String(m.court);
+            const hit = String(m.round || '').match(/Sân\s*(\d+)/i);
+            return hit ? hit[1] : '';
+        };
+
+        // Cặp đang ra sân của đội (MLP cuộn sóng: đổi cặp mỗi N điểm)
+        function wavePair(teamId, waveIndex) {
+            const mem = membersOf(teamId);
+            if (!mem.length) return '';
+            if (mem.length === 1) return mem[0].name;
+            const p1 = mem[waveIndex % mem.length];
+            const p2 = mem[(waveIndex + 1) % mem.length];
+            return `${p1.name} & ${p2.name}`;
+        }
+
+        // Đội hình gợi ý cho từng trận nhỏ của MLP chuẩn (giống trang giải)
+        function tieLineup(teamId, key) {
+            const mem = membersOf(teamId);
+            const r = (a) => parseFloat(a && a.rating) || 0;
+            const men = mem.filter(a => a.gender !== 'Nữ').sort((a, b) => r(b) - r(a));
+            const women = mem.filter(a => a.gender === 'Nữ').sort((a, b) => r(b) - r(a));
+            const nm = (a) => (a ? a.name : '?');
+            const map = {
+                g1: `${nm(men[0])} & ${nm(men[1])}`,
+                g2: `${nm(women[0])} & ${nm(women[1])}`,
+                g3: `${nm(men[0])} & ${nm(women[0])}`,
+                g4: `${nm(men[1])} & ${nm(women[1])}`,
+                db: 'Cả đội xoay vòng'
+            };
+            return mem.length ? map[key] || '' : '';
+        }
+
+        function tieView(m, cfg) {
+            let wa = 0;
+            let wb = 0;
+            const games = MLP_GAMES.map(g => {
+                const a = num(m[`${g.key}a`]);
+                const b = num(m[`${g.key}b`]);
+                const fin = isFinishedScore(a, b, cfg.points, cfg.winBy2);
+                if (fin) { if (a > b) wa++; else wb++; }
+                return { ...g, a, b, fin };
+            });
+            const needDb = (wa === 2 && wb === 2) || num(m.dba) + num(m.dbb) > 0;
+            if (needDb) {
+                const a = num(m.dba);
+                const b = num(m.dbb);
+                games.push({ key: 'db', name: 'Dreambreaker', a, b, fin: isFinishedScore(a, b, cfg.dbPoints || 21, cfg.winBy2) });
+            }
+            const open = games.filter(g => !g.fin);
+            const cur = open.find(g => g.a + g.b > 0) || open[0] || null;
+            return { cur, wa, wb };
+        }
+
+        // ------------------------------------------------------------ chọn trận hiển thị
+        function pickMatch(fmt) {
+            const all = arr(cup && cup.matches).filter(m => m && m.id && !m.bye);
+            const pins = (cup && cup.live && cup.live.pins) || {};
+            if (MATCH) return all.find(m => m.id === MATCH) || null;
+            const list = COURT ? all.filter(m => courtOf(m) === COURT) : all;
+            const pinId = pins[COURT || 'all'];
+            if (pinId) {
+                const p = all.find(m => m.id === pinId);
+                if (p) return p;
+            }
+            const playing = list.find(m => !isFinished(m, fmt) && hasSides(m) && isActive(m));
+            if (playing) return playing;
+            const prev = list.find(m => m.id === shownId);
+            if (prev && isFinished(prev, fmt)) {
+                if (!finishedSeenAt) finishedSeenAt = Date.now();
+                if (Date.now() - finishedSeenAt < HOLD_FINISHED_MS) return prev;
+            }
+            const next = list.find(m => !isFinished(m, fmt) && hasSides(m));
+            if (next) return next;
+            const done = list.filter(m => isFinished(m, fmt));
+            return done.length ? done[done.length - 1] : null;
+        }
+
+        // ------------------------------------------------------------ vẽ
+        function row(cls, name, sub, score, key) {
+            const prev = lastScores[key];
+            const flash = prev !== undefined && prev !== score;
+            lastScores[key] = score;
+            return `<div class="row ${cls}"><div class="bar"></div><div class="who"><div class="name">${esc(name)}</div><div class="sub">${esc(sub)}</div></div><div class="score${flash ? ' flash' : ''}">${esc(score)}</div></div>`;
+        }
+
+        function render() {
+            const sb = $('sb');
+            const logo = (cup && cup.live && typeof cup.live.logo === 'string' && /^data:image\//.test(cup.live.logo)) ? cup.live.logo : DEFAULT_LOGO;
+            if ($('logo').getAttribute('src') !== logo) $('logo').setAttribute('src', logo);
+            const title = (cup && cup.live && cup.live.title) || ev.title || 'Tam Điệp Pickleball';
+            $('title').textContent = title;
+            if (!cup) return;
+            sb.classList.remove('hidden');
+
+            const fmt = currentFormat();
+            const m = pickMatch(fmt);
+            const pill = $('pill');
+            if (!m) {
+                pill.className = 'pill';
+                pill.textContent = COURT ? `Sân ${COURT}` : '';
+                $('body').innerHTML = '<div class="waiting">Chờ trận tiếp theo…</div>';
+                shownId = '';
+                return;
+            }
+            if (m.id !== shownId) { shownId = m.id; finishedSeenAt = 0; }
+            const finished = isFinished(m, fmt);
+            if (!finished) finishedSeenAt = 0;
+            const court = courtOf(m);
+            const live = !finished && isActive(m);
+            pill.className = `pill${finished ? ' done' : (live ? ' live' : '')}`;
+            const where = court ? `Sân ${court}` : esc(m.id);
+            pill.innerHTML = finished ? `${where} · Kết thúc` : (live ? `<span class="dot"></span>${where} · Live` : `${where} · Sắp đấu`);
+
+            let sa = num(m.scoreA);
+            let sb2 = num(m.scoreB);
+            let subA = '';
+            let subB = '';
+            let foot = '';
+            const nameA = sideName(m, 'A', fmt);
+            const nameB = sideName(m, 'B', fmt);
+
+            if (fmt === 'mlp_wave') {
+                const w = Math.floor((sa + sb2) / waveStep());
+                subA = wavePair(m.teamA, w);
+                subB = wavePair(m.teamB, w);
+                foot = `${m.round || m.id} · Sóng #${w + 1} · Chạm ${targetScore()}`;
+            } else if (m.stage === 'tie') {
+                const cfg = cfgOf(fmt);
+                const t = tieView(m, cfg);
+                if (!finished && t.cur) {
+                    sa = t.cur.a;
+                    sb2 = t.cur.b;
+                    subA = tieLineup(m.teamA, t.cur.key);
+                    subB = tieLineup(m.teamB, t.cur.key);
+                    foot = `${t.cur.name} · Trận nhỏ ${t.wa}-${t.wb}`;
+                } else {
+                    foot = `Thắng ${sa}-${sb2} trận nhỏ`;
+                }
+            } else {
+                foot = m.round || '';
+            }
+
+            const winA = finished && sa > sb2;
+            const winB = finished && sb2 > sa;
+            $('body').innerHTML =
+                row(`a${winA ? ' win' : ''}`, nameA, subA, sa, `${m.id}A`) +
+                row(`b${winB ? ' win' : ''}`, nameB, subB, sb2, `${m.id}B`) +
+                `<div class="foot">${esc(foot)}</div>`;
+        }
+
+        // ------------------------------------------------------------ dữ liệu realtime
+        function setAt(root, path, val, isPatch) {
+            const parts = String(path || '/').split('/').filter(Boolean);
+            if (isPatch && val && typeof val === 'object') {
+                Object.entries(val).forEach(([k, v]) => { root = setAt(root, `${path}/${k}`, v, false); });
+                return root;
+            }
+            if (!parts.length) return val;
+            root = root && typeof root === 'object' ? root : {};
+            let cur = root;
+            for (let i = 0; i < parts.length - 1; i++) {
+                if (cur[parts[i]] === null || typeof cur[parts[i]] !== 'object') cur[parts[i]] = {};
+                cur = cur[parts[i]];
+            }
+            const last = parts[parts.length - 1];
+            if (val === null || val === undefined) delete cur[last]; else cur[last] = val;
+            return root;
+        }
+
+        const cupUrl = `${DB}/mlp_giai/${EID}/cup.json`;
+        let source = null;
+        let pollTimer = null;
+
+        async function pollOnce() {
+            try {
+                const res = await fetch(cupUrl, { cache: 'no-store' });
+                if (res.ok) { cup = (await res.json()) || {}; render(); }
+            } catch (_) { /* thử lại lần sau */ }
+        }
+
+        function startStream() {
+            if (!window.EventSource) {
+                pollOnce();
+                pollTimer = setInterval(pollOnce, 3000);
+                return;
+            }
+            source = new EventSource(cupUrl);
+            const onPacket = (isPatch) => (e) => {
+                try {
+                    const pkt = JSON.parse(e.data);
+                    cup = setAt(cup || {}, pkt.path, pkt.data, isPatch) || {};
+                    render();
+                } catch (_) { /* gói lỗi: bỏ qua */ }
+            };
+            source.addEventListener('put', onPacket(false));
+            source.addEventListener('patch', onPacket(true));
+            source.addEventListener('cancel', () => { source.close(); setTimeout(startStream, 5000); });
+            // EventSource tự nối lại khi mất mạng; Firebase gửi lại toàn bộ dữ liệu khi nối lại.
+        }
+
+        async function loadEvent() {
+            const get = (k) => fetch(`${DB}/tam_diep_events/${EID}/${k}.json`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+            const [title, formatType] = await Promise.all([get('title'), get('formatType')]);
+            ev = { title: typeof title === 'string' ? title : '', formatType: typeof formatType === 'string' ? formatType : '' };
+            render();
+        }
+
+        loadEvent();
+        setInterval(loadEvent, 5 * 60 * 1000);
+        startStream();
+        // Vẽ lại định kỳ để hết thời gian giữ trận vừa kết thúc thì tự chuyển trận
+        setInterval(render, 5000);
+    })();
+    </script>
+</body>
+</html>
