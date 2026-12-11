@@ -929,6 +929,8 @@
                         </h3>
                         <span id="live-matches-summary" class="text-xs font-extrabold text-rose-600"></span>
                     </div>
+                    <!-- Phát trực tiếp có tỷ số (PRISM Live / Larix / OBS): chỉ hiện ở chế độ BTC -->
+                    <div id="live-broadcast-panel" class="hidden"></div>
                     <div id="matches-grid-container" class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6"></div>
                 </div>
             </div>
@@ -2143,7 +2145,9 @@
                 });
                 await fbRest('PATCH', '', updates);
                 (appState.athletes || []).forEach(a => { if (a) delete remoteAthleteEdits[a.id]; });
+                const keepLive = lastRemoteMain && lastRemoteMain.live;
                 lastRemoteMain = JSON.parse(JSON.stringify(payload)); // bản sao riêng, không dùng chung đối tượng với appState
+                if (keepLive) lastRemoteMain.live = keepLive; // nhánh live (logo, trận lên sóng) không nằm trong appState
                 setFirebaseStatus('● Realtime LIVE · Firebase', 'ok');
                 if (showNotice) showToast('☁️ Đã lưu & đồng bộ dữ liệu lên Firebase!');
                 return true;
@@ -5241,6 +5245,7 @@
 
         function renderOperationsView() {
             syncLiveIndicatorPills();
+            renderLiveBroadcastPanel();
             if (window.TDF && TDF.isFormatMode()) { TDF.renderOps(); if (typeof lucide !== 'undefined') lucide.createIcons(); return; }
             document.getElementById('mlp-standings-card')?.classList.remove('hidden');
             document.getElementById('format-standings')?.classList.add('hidden');
@@ -5471,6 +5476,7 @@
                     <button type="button" onclick="editMatchStreamLink('${escapeHTML(m.id)}')" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white hover:bg-teal-50 border border-td-primary/40 text-td-dark text-xs font-extrabold transition">
                         🔗 ${stream ? 'Sửa link' : 'Gắn link livestream'}
                     </button>
+                    ${renderOnAirButton(m, finished)}
                     ${stream ? `
                     <button type="button" onclick="removeMatchStreamLink('${escapeHTML(m.id)}')" aria-label="Gỡ link livestream" class="px-3 py-2.5 rounded-2xl bg-white hover:bg-rose-50 border border-rose-200 text-rose-700 text-xs font-extrabold transition">
                         ✕ Gỡ link
@@ -5523,6 +5529,225 @@
             saveState();
             renderOperationsView();
             showToast(`Đã gỡ link livestream trận ${match.id}.`);
+        }
+
+        // ==================== PHÁT TRỰC TIẾP CÓ TỶ SỐ (PRISM Live / Larix / OBS) ====================
+        // overlay.html?giai=<mã>&san=<sân> là lớp phủ nền trong suốt: tên đội / cặp VĐV + tỷ số + logo giải.
+        // Cấu hình lưu ở <cup>/live: { logo: dataURL ảnh nhỏ, title: tên hiển thị, pins: { '<sân>'|'all': mã trận } }
+        const LIVESTREAM_GUIDE_URL = 'https://github.com/vehicles/pickleball-tamdiephub-mlp1/blob/main/docs/HUONG-DAN-LIVESTREAM-PRISM.md';
+        let liveQrOpenCourt = '';
+
+        function getLiveConfig() {
+            const l = lastRemoteMain && lastRemoteMain.live;
+            return l && typeof l === 'object' ? l : {};
+        }
+
+        function matchCourtOf(m) {
+            if (!m) return '';
+            if (m.court) return String(m.court);
+            const hit = String(m.round || '').match(/Sân\s*(\d+)/i);
+            return hit ? hit[1] : '';
+        }
+
+        function listMatchCourts() {
+            const set = new Set((appState.matches || []).map(matchCourtOf).filter(Boolean));
+            const list = [...set].sort((a, b) => Number(a) - Number(b));
+            return list.length ? list : ['1'];
+        }
+
+        function getOverlayUrl(court, extra = '') {
+            const base = /^https?:$/.test(window.location.protocol)
+                ? window.location.href.split('#')[0].split('?')[0].replace(/index\.html$/i, '')
+                : PUBLIC_MLP_URL;
+            const dir = base.endsWith('/') ? base : base.replace(/[^/]*$/, '');
+            return `${dir}overlay.html?giai=${encodeURIComponent(MLP_EVENT_ID)}${court ? `&san=${encodeURIComponent(court)}` : ''}${extra}`;
+        }
+
+        async function patchLiveConfig(fields) {
+            if (!isBtcMode()) {
+                showToast('🔒 Chỉ chế độ BTC mới chỉnh được phần phát trực tiếp.');
+                openRoleAuthModal('BTC');
+                return false;
+            }
+            if (!MLP_EVENT_ID || !buildFirebaseUrl(FB_NODE_PATH)) return false;
+            const updates = {};
+            Object.entries(fields).forEach(([k, v]) => { updates[`${FB_NODE_PATH}/live/${k}`] = v === undefined ? null : v; });
+            updates[`${FB_NODE_PATH}/updatedAt`] = new Date().toISOString();
+            try {
+                await fbRest('PATCH', '', updates);
+                if (!lastRemoteMain) lastRemoteMain = {};
+                const live = { ...(lastRemoteMain.live || {}) };
+                Object.entries(fields).forEach(([k, v]) => {
+                    const parts = k.split('/');
+                    if (parts.length === 2) {
+                        live[parts[0]] = { ...(live[parts[0]] || {}) };
+                        if (v === null || v === undefined) delete live[parts[0]][parts[1]]; else live[parts[0]][parts[1]] = v;
+                    } else if (v === null || v === undefined) delete live[k]; else live[k] = v;
+                });
+                lastRemoteMain.live = live;
+                renderOperationsView();
+                return true;
+            } catch (err) {
+                const isAuthErr = /HTTP\s+(401|403)/.test(err.message || '');
+                showToast(isAuthErr
+                    ? '⚠️ Firebase từ chối ghi: đăng nhập lại chế độ BTC rồi thử lại.'
+                    : '⚠️ Chưa lưu được (lỗi mạng). Kiểm tra kết nối rồi thử lại.');
+                return false;
+            }
+        }
+
+        function renderOnAirButton(m, finished) {
+            if (!isBtcMode() || !MLP_EVENT_ID) return '';
+            const court = matchCourtOf(m);
+            const key = court || 'all';
+            const pinned = (getLiveConfig().pins || {})[key] === m.id;
+            const where = court ? `Sân ${court}` : 'bảng tỷ số';
+            return `<button type="button" onclick="toggleOnAirMatch('${escapeHTML(m.id)}')" title="Ghim trận này lên bảng tỷ số livestream của ${escapeHTML(where)}" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl ${pinned ? 'bg-rose-600 hover:bg-rose-700 text-white border border-rose-600' : 'bg-white hover:bg-rose-50 border border-rose-200 text-rose-700'} text-xs font-extrabold transition">
+                📺 ${pinned ? `Đang lên sóng ${escapeHTML(where)} · Bỏ ghim` : (finished ? 'Lên sóng lại' : 'Lên sóng')}
+            </button>`;
+        }
+
+        async function toggleOnAirMatch(matchId) {
+            const m = appState.matches.find(x => x.id === matchId);
+            if (!m) return;
+            const key = matchCourtOf(m) || 'all';
+            const pinned = (getLiveConfig().pins || {})[key] === m.id;
+            const ok = await patchLiveConfig({ [`pins/${key}`]: pinned ? null : m.id });
+            if (ok) showToast(pinned
+                ? `Đã bỏ ghim. Bảng tỷ số ${key === 'all' ? '' : `Sân ${key} `}tự chọn trận đang đấu.`
+                : `📺 Bảng tỷ số ${key === 'all' ? '' : `Sân ${key} `}đang hiện trận ${m.id}.`);
+        }
+
+        function compressLogoFile(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onerror = () => reject(new Error('read'));
+                reader.onload = () => {
+                    const img = new Image();
+                    img.onerror = () => reject(new Error('image'));
+                    img.onload = () => {
+                        const max = 256;
+                        const k = Math.min(1, max / Math.max(img.width, img.height));
+                        const w = Math.max(1, Math.round(img.width * k));
+                        const h = Math.max(1, Math.round(img.height * k));
+                        const c = document.createElement('canvas');
+                        c.width = w;
+                        c.height = h;
+                        c.getContext('2d').drawImage(img, 0, 0, w, h);
+                        let out = c.toDataURL('image/webp', 0.85);
+                        if (!/^data:image\/webp/.test(out)) out = /png|gif|webp/i.test(file.type) ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.85);
+                        if (out.length > 150000) out = c.toDataURL('image/jpeg', 0.75);
+                        resolve(out);
+                    };
+                    img.src = reader.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function onLiveLogoPicked(input) {
+            const file = input && input.files && input.files[0];
+            if (input) input.value = '';
+            if (!file) return;
+            if (!/^image\//.test(file.type)) { showToast('⚠️ Hãy chọn file ảnh (PNG nền trong suốt là đẹp nhất).'); return; }
+            try {
+                const dataUrl = await compressLogoFile(file);
+                if (dataUrl.length > 160000) { showToast('⚠️ Ảnh logo quá lớn, hãy chọn ảnh khác.'); return; }
+                if (await patchLiveConfig({ logo: dataUrl })) showToast('🖼️ Đã cập nhật logo giải trên bảng tỷ số.');
+            } catch (_) {
+                showToast('⚠️ Không đọc được ảnh này, hãy thử ảnh khác.');
+            }
+        }
+
+        async function clearLiveLogo() {
+            if (await patchLiveConfig({ logo: null })) showToast('Đã chuyển về logo CLB Tam Điệp.');
+        }
+
+        async function saveLiveTitle() {
+            const el = document.getElementById('live-title-input');
+            const v = String(el ? el.value : '').normalize('NFC').trim().slice(0, 80);
+            if (await patchLiveConfig({ title: v || null })) showToast(v ? '✅ Đã lưu tên hiển thị trên bảng tỷ số.' : 'Bảng tỷ số dùng lại tên giải trên hub.');
+        }
+
+        async function copyOverlayLink(court) {
+            const url = getOverlayUrl(court);
+            try {
+                await navigator.clipboard.writeText(url);
+                showToast(`📋 Đã sao chép link bảng tỷ số Sân ${court}.`);
+            } catch (_) {
+                await uiPrompt({ title: `Link bảng tỷ số Sân ${court}`, message: 'Sao chép link dưới đây rồi dán vào PRISM Live (Widget → Web).', confirmText: 'Xong', input: { label: 'Link', value: url } });
+            }
+        }
+
+        async function toggleOverlayQr(court) {
+            liveQrOpenCourt = liveQrOpenCourt === court ? '' : court;
+            if (liveQrOpenCourt) {
+                try { await ensureQrLib(); } catch (_) { showToast('⚠️ Không tải được thư viện mã QR, hãy dùng nút Sao chép.'); liveQrOpenCourt = ''; }
+            }
+            renderLiveBroadcastPanel();
+        }
+
+        function renderLiveBroadcastPanel() {
+            const box = document.getElementById('live-broadcast-panel');
+            if (!box) return;
+            if (!isBtcMode() || !MLP_EVENT_ID) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+            if (document.activeElement && document.activeElement.id === 'live-title-input') return; // đang gõ tên
+            box.classList.remove('hidden');
+            const live = getLiveConfig();
+            const pins = live.pins || {};
+            const logo = typeof live.logo === 'string' && /^data:image\//.test(live.logo) ? live.logo : '';
+            const courts = listMatchCourts();
+            const rows = courts.map(c => {
+                const url = getOverlayUrl(c);
+                const pinned = pins[c] ? ` · <span class="text-rose-700">ghim ${escapeHTML(pins[c])}</span>` : ' · tự chọn trận đang đấu';
+                const qr = liveQrOpenCourt === c && window.qrcode
+                    ? `<div class="w-full flex flex-col items-center gap-1.5 pt-2"><div class="w-44 h-44 p-2 bg-white rounded-xl border border-slate-200">${qrSvgMarkup(url)}</div><span class="text-xs text-slate-500">Mở camera điện thoại quét mã để lấy link</span></div>`
+                    : '';
+                return `<div class="p-3 rounded-2xl bg-white border border-slate-200 space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-sm font-extrabold text-td-dark">Sân ${escapeHTML(c)}<span class="text-xs font-bold text-slate-500">${pinned}</span></span>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button type="button" onclick="copyOverlayLink('${escapeHTML(c)}')" class="px-3 py-2 rounded-xl btn-td-primary text-xs font-extrabold">📋 Sao chép link</button>
+                            <button type="button" onclick="toggleOverlayQr('${escapeHTML(c)}')" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold">${liveQrOpenCourt === c ? 'Ẩn mã QR' : '▦ Mã QR'}</button>
+                            <a href="${escapeHTML(getOverlayUrl(c, '&nen=toi'))}" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold">👁 Xem thử</a>
+                        </div>
+                    </div>
+                    <div class="text-[11px] font-mono text-slate-500 break-all">${escapeHTML(url)}</div>
+                    ${qr}
+                </div>`;
+            }).join('');
+            box.innerHTML = `
+                <div class="p-4 sm:p-5 rounded-3xl bg-rose-50/60 border border-rose-200 space-y-3.5">
+                    <div class="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                            <span class="text-xs font-extrabold uppercase tracking-wider text-rose-700">BTC · Phát trực tiếp có tỷ số</span>
+                            <h4 class="font-display font-extrabold text-base sm:text-lg text-td-dark">📺 PRISM Live: chèn logo, tên đội / cặp VĐV và tỷ số lên video</h4>
+                            <p class="text-xs text-td-textMuted mt-0.5">Người quay mở PRISM → <strong>Widget → Web</strong> → dán link của sân mình. Tỷ số đổi ngay khi trọng tài bấm điểm. Sau khi phát, vẫn gắn link YouTube / Facebook vào từng trận như cũ để khán giả xem trên trang.</p>
+                        </div>
+                        <a href="${LIVESTREAM_GUIDE_URL}" target="_blank" rel="noopener" class="shrink-0 px-3 py-2 rounded-xl bg-white border border-rose-200 hover:bg-rose-50 text-rose-700 text-xs font-extrabold">📖 Hướng dẫn từng bước</a>
+                    </div>
+                    <div class="grid sm:grid-cols-2 gap-3">
+                        <div class="p-3 rounded-2xl bg-white border border-slate-200 flex items-center gap-3">
+                            <img src="${escapeHTML(logo || LOGO_SRC)}" alt="Logo giải" class="w-14 h-14 rounded-xl object-contain bg-slate-50 border border-slate-200 shrink-0">
+                            <div class="min-w-0 space-y-1.5">
+                                <div class="text-xs font-extrabold text-td-dark">Logo giải trên bảng tỷ số${logo ? '' : ' <span class="font-bold text-slate-400">(đang dùng logo CLB)</span>'}</div>
+                                <div class="flex flex-wrap gap-1.5">
+                                    <label class="cursor-pointer px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold">🖼️ Chọn logo<input type="file" accept="image/*" class="hidden" onchange="onLiveLogoPicked(this)"></label>
+                                    ${logo ? '<button type="button" onclick="clearLiveLogo()" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-extrabold">Dùng logo CLB</button>' : ''}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="p-3 rounded-2xl bg-white border border-slate-200 space-y-1.5">
+                            <label for="live-title-input" class="block text-xs font-extrabold text-td-dark">Tên giải hiện trên bảng tỷ số <span class="font-bold text-slate-400">(để trống = tên trên hub)</span></label>
+                            <div class="flex gap-1.5">
+                                <input id="live-title-input" type="text" maxlength="80" value="${escapeHTML(live.title || '')}" placeholder="${escapeHTML(MLP_EVENT_TITLE)}" class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:border-td-primary">
+                                <button type="button" onclick="saveLiveTitle()" class="px-3 py-2 rounded-xl btn-td-primary text-xs font-extrabold shrink-0">Lưu</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="space-y-2">${rows}</div>
+                    <p class="text-xs text-td-textMuted">Mỗi sân một link dùng cả buổi: bảng tự hiện trận đang đấu, giữ tỷ số trận vừa xong 1 phút rồi chuyển trận kế tiếp. Muốn hiện đúng một trận, bấm <strong>📺 Lên sóng</strong> ở trận đó.</p>
+                </div>`;
         }
 
         function openMatchStream(matchId) {
