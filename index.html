@@ -5280,6 +5280,8 @@
         }
 
         function renderOperationsView() {
+            // Tự tạo nhánh vòng trong khi vòng trước xong (chỉ máy Trọng tài / BTC, sau khi đã đọc dữ liệu từ Firebase)
+            if (window.TDF && TDF.autoAdvance && lastRemoteMain && TDF.autoAdvance()) saveState();
             if (window.TDF && !document.getElementById('btc-format-panel')?.contains(document.activeElement)) TDF.renderBtcPanel();
             syncLiveIndicatorPills();
             renderLiveBroadcastPanel();
