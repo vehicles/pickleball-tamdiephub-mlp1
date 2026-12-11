@@ -748,11 +748,9 @@
                     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
                         <div>
                             <span class="text-xs font-extrabold uppercase tracking-wider text-td-primary">BẢNG ĐIỀU HÀNH BAN TỔ CHỨC (BTC)</span>
-                            <h3 id="btc-panel-title" class="font-display font-extrabold text-lg text-td-dark">
-                                Duyệt Hồ Sơ VĐV, Cấu Hình Cuộn Sóng & Xếp Đội Tạo Lịch
-                            </h3>
+                            <h3 class="font-display font-extrabold text-lg text-td-dark">Duyệt Hồ Sơ VĐV</h3>
                             <p class="text-xs text-td-textMuted">
-                                <strong>Quy trình BTC:</strong> VĐV đăng ký mới nằm ở trạng thái <strong>Chờ BTC duyệt</strong> → BTC bấm <strong>Duyệt</strong> từng VĐV (hoặc <strong>Duyệt tất cả</strong>), có thể bấm <strong>Sửa</strong> để gán trực tiếp vào từng Đội hoặc bấm <strong>Xếp đội & Tạo lịch thi đấu</strong> tự động từ các VĐV đã duyệt.
+                                <strong>Quy trình BTC:</strong> VĐV đăng ký mới nằm ở trạng thái <strong>Chờ BTC duyệt</strong> → BTC bấm <strong>Duyệt</strong> từng VĐV (hoặc <strong>Duyệt tất cả</strong>), có thể bấm <strong>Sửa</strong> để gán trực tiếp vào từng Đội. Chọn thể thức, xếp đội và tạo lịch thi đấu ở tab <strong>Điều hành</strong>.
                             </p>
                         </div>
                         <button type="button" onclick="clearAllAthletesAndSchedule()" class="shrink-0 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shadow-2xs transition inline-flex items-center gap-1.5">
@@ -760,67 +758,10 @@
                         </button>
                     </div>
 
-                    <!-- Thể thức khác MLP cuộn sóng (formats.js): cấu hình động theo thể thức BTC chọn trên hub -->
-                    <div id="btc-format-panel" class="hidden"></div>
 
-                    <!-- Hàng 1: Cài đặt Điểm cuộn sóng & Điểm kết thúc -->
-                    <div id="btc-mlp-rules-row" class="p-4 rounded-2xl bg-teal-50/60 border border-td-primary/25 grid sm:grid-cols-3 gap-3 items-end">
-                        <div>
-                            <label class="block text-xs font-bold text-td-dark uppercase mb-1">Điểm cuộn sóng (đổi cặp) *</label>
-                            <input type="number" id="btc-wave-interval-input" min="1" max="30" value="5" class="w-full px-3.5 py-2.5 rounded-2xl border border-td-border bg-white text-sm font-mono font-extrabold text-td-dark outline-none focus:border-td-primary">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-td-dark uppercase mb-1">Điểm kết thúc trận *</label>
-                            <input type="number" id="btc-target-score-input" min="11" max="150" value="45" class="w-full px-3.5 py-2.5 rounded-2xl border border-td-border bg-white text-sm font-mono font-extrabold text-td-orange outline-none focus:border-td-orange">
-                        </div>
-                        <div>
-                            <button type="button" onclick="applyMatchRulesConfig()" class="w-full py-2.5 px-4 rounded-2xl btn-td-orange text-xs sm:text-sm font-extrabold shadow-sm">
-                                ✅ Lưu luật Cuộn sóng & Chạm điểm
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Hàng 2: Xếp Đội & Tạo Lịch Thi Đấu từ VĐV Đã Duyệt -->
+                    <!-- Tiện ích BTC: duyệt nhanh, lấy VĐV, dữ liệu test -->
                     <div class="p-4 rounded-2xl bg-amber-50/50 border border-amber-200/80 space-y-3">
-                        <div id="btc-mlp-arrange-row" class="grid sm:grid-cols-12 gap-3 items-end">
-                            <div class="sm:col-span-3">
-                                <label class="block text-xs font-bold text-td-textMain uppercase mb-1">Số lượng đội cần xếp</label>
-                                <select id="btc-team-count-select" class="w-full px-3.5 py-2.5 rounded-2xl border border-td-border bg-white text-sm font-bold text-td-dark outline-none focus:border-td-primary">
-                                    <option value="2">2 Đội (1 trận)</option>
-                                    <option value="3">3 Đội (3 trận vòng tròn)</option>
-                                    <option value="4" selected>4 Đội (6 trận vòng tròn)</option>
-                                    <option value="5">5 Đội (10 trận vòng tròn)</option>
-                                    <option value="6">6 Đội (15 trận vòng tròn)</option>
-                                    <option value="7">7 Đội (21 trận vòng tròn)</option>
-                                    <option value="8">8 Đội (28 trận vòng tròn)</option>
-                                </select>
-                            </div>
-                            <div class="sm:col-span-2">
-                                <label class="block text-xs font-bold text-td-textMain uppercase mb-1">Số VĐV / đội</label>
-                                <select id="btc-team-size-select" class="w-full px-3.5 py-2.5 rounded-2xl border border-td-border bg-white text-sm font-bold text-td-dark outline-none focus:border-td-primary">
-                                    <option value="0">Không giới hạn</option>
-                                    <option value="4">4 người</option>
-                                    <option value="5" selected>5 người</option>
-                                    <option value="6">6 người</option>
-                                    <option value="7">7 người</option>
-                                    <option value="8">8 người</option>
-                                </select>
-                            </div>
-                            <div class="sm:col-span-4">
-                                <label class="block text-xs font-bold text-td-textMain uppercase mb-1">Phương thức xếp đội (từ VĐV đã duyệt)</label>
-                                <select id="btc-assign-mode-select" class="w-full px-3.5 py-2.5 rounded-2xl border border-td-border bg-white text-sm font-bold text-td-dark outline-none focus:border-td-primary">
-                                    <option value="BALANCED" selected>Cân bằng điểm trình & Nam/Nữ (Snake)</option>
-                                    <option value="BY_CLUB">Gom theo Câu Lạc Bộ đăng ký</option>
-                                </select>
-                            </div>
-                            <div class="sm:col-span-3">
-                                <button type="button" onclick="arrangeTeamsAndScheduleFromRegistered()" class="w-full py-2.5 px-4 rounded-2xl btn-td-primary text-xs sm:text-sm font-extrabold shadow-md">
-                                    ⚡ Xếp đội & Tạo lịch thi đấu
-                                </button>
-                            </div>
-                        </div>
-
-                        <div class="pt-2.5 border-t border-amber-200/70 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
                             <span class="text-xs text-td-textMuted">Tiện ích kiểm thử & quản trị nhanh của BTC:</span>
                             <div class="flex flex-wrap items-center gap-2">
                                 <button type="button" onclick="approveAllPendingAthletes()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-2xs transition">
@@ -901,6 +842,72 @@
                         <button type="button" onclick="resetAllMatches()" class="px-4 py-2.5 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold">
                             ↺ Đặt lại toàn bộ tỷ số
                         </button>
+                    </div>
+                </div>
+
+                <!-- BTC: chọn thể thức, cài đặt, xếp đội & tạo lịch, vòng loại trực tiếp -->
+                <div id="btc-ops-format-panel" class="hidden p-5 sm:p-6 rounded-3xl bg-td-card border-2 border-td-primary/35 shadow-sm space-y-4">
+                    <div class="border-b border-slate-100 pb-3">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-td-primary">BẢNG ĐIỀU HÀNH BAN TỔ CHỨC (BTC)</span>
+                        <h3 id="btc-panel-title" class="font-display font-extrabold text-lg text-td-dark">Thể Thức Thi Đấu, Xếp Đội & Tạo Lịch</h3>
+                        <p class="text-xs text-td-textMuted">Chọn thể thức của giải, cài đặt luật rồi tạo lịch thi đấu từ các VĐV đã duyệt ở tab Danh sách.</p>
+                    </div>
+                    <!-- Thể thức khác MLP cuộn sóng (formats.js): cấu hình động theo thể thức BTC chọn trên hub -->
+                    <div id="btc-format-panel" class="hidden"></div>
+                    <!-- Hàng 1: Cài đặt Điểm cuộn sóng & Điểm kết thúc -->
+                    <div id="btc-mlp-rules-row" class="p-4 rounded-2xl bg-teal-50/60 border border-td-primary/25 grid sm:grid-cols-3 gap-3 items-end">
+                        <div>
+                            <label class="block text-xs font-bold text-td-dark uppercase mb-1">Điểm cuộn sóng (đổi cặp) *</label>
+                            <input type="number" id="btc-wave-interval-input" min="1" max="30" value="5" class="w-full px-3.5 py-2.5 rounded-2xl border border-td-border bg-white text-sm font-mono font-extrabold text-td-dark outline-none focus:border-td-primary">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-td-dark uppercase mb-1">Điểm kết thúc trận *</label>
+                            <input type="number" id="btc-target-score-input" min="11" max="150" value="45" class="w-full px-3.5 py-2.5 rounded-2xl border border-td-border bg-white text-sm font-mono font-extrabold text-td-orange outline-none focus:border-td-orange">
+                        </div>
+                        <div>
+                            <button type="button" onclick="applyMatchRulesConfig()" class="w-full py-2.5 px-4 rounded-2xl btn-td-orange text-xs sm:text-sm font-extrabold shadow-sm">
+                                ✅ Lưu luật Cuộn sóng & Chạm điểm
+                            </button>
+                        </div>
+                    </div>
+                    <div id="btc-mlp-arrange-box" class="p-4 rounded-2xl bg-amber-50/50 border border-amber-200/80">
+                        <div id="btc-mlp-arrange-row" class="grid sm:grid-cols-12 gap-3 items-end">
+                            <div class="sm:col-span-3">
+                                <label class="block text-xs font-bold text-td-textMain uppercase mb-1">Số lượng đội cần xếp</label>
+                                <select id="btc-team-count-select" class="w-full px-3.5 py-2.5 rounded-2xl border border-td-border bg-white text-sm font-bold text-td-dark outline-none focus:border-td-primary">
+                                    <option value="2">2 Đội (1 trận)</option>
+                                    <option value="3">3 Đội (3 trận vòng tròn)</option>
+                                    <option value="4" selected>4 Đội (6 trận vòng tròn)</option>
+                                    <option value="5">5 Đội (10 trận vòng tròn)</option>
+                                    <option value="6">6 Đội (15 trận vòng tròn)</option>
+                                    <option value="7">7 Đội (21 trận vòng tròn)</option>
+                                    <option value="8">8 Đội (28 trận vòng tròn)</option>
+                                </select>
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs font-bold text-td-textMain uppercase mb-1">Số VĐV / đội</label>
+                                <select id="btc-team-size-select" class="w-full px-3.5 py-2.5 rounded-2xl border border-td-border bg-white text-sm font-bold text-td-dark outline-none focus:border-td-primary">
+                                    <option value="0">Không giới hạn</option>
+                                    <option value="4">4 người</option>
+                                    <option value="5" selected>5 người</option>
+                                    <option value="6">6 người</option>
+                                    <option value="7">7 người</option>
+                                    <option value="8">8 người</option>
+                                </select>
+                            </div>
+                            <div class="sm:col-span-4">
+                                <label class="block text-xs font-bold text-td-textMain uppercase mb-1">Phương thức xếp đội (từ VĐV đã duyệt)</label>
+                                <select id="btc-assign-mode-select" class="w-full px-3.5 py-2.5 rounded-2xl border border-td-border bg-white text-sm font-bold text-td-dark outline-none focus:border-td-primary">
+                                    <option value="BALANCED" selected>Cân bằng điểm trình & Nam/Nữ (Snake)</option>
+                                    <option value="BY_CLUB">Gom theo Câu Lạc Bộ đăng ký</option>
+                                </select>
+                            </div>
+                            <div class="sm:col-span-3">
+                                <button type="button" onclick="arrangeTeamsAndScheduleFromRegistered()" class="w-full py-2.5 px-4 rounded-2xl btn-td-primary text-xs sm:text-sm font-extrabold shadow-md">
+                                    ⚡ Xếp đội & Tạo lịch thi đấu
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -3420,6 +3427,7 @@
             document.getElementById('teams-lock-status-banner')?.classList.toggle('hidden', !locked);
 
             document.getElementById('btc-dynamic-teams-panel')?.classList.toggle('hidden', !isBtcMode());
+            document.getElementById('btc-ops-format-panel')?.classList.toggle('hidden', !isBtcMode());
             document.getElementById('btc-firebase-panel')?.classList.add('hidden'); // Firebase gán cứng, tự đồng bộ: không cần hiện bảng này
 
             const btnLock = document.getElementById('btn-btc-lock-roster');
@@ -5272,6 +5280,7 @@
         }
 
         function renderOperationsView() {
+            if (window.TDF && !document.getElementById('btc-format-panel')?.contains(document.activeElement)) TDF.renderBtcPanel();
             syncLiveIndicatorPills();
             renderLiveBroadcastPanel();
             renderRatingSyncPanel();

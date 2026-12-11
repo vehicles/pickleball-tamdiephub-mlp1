@@ -1070,14 +1070,14 @@
     function renderBtcPanel(force) {
         const panel = document.getElementById('btc-format-panel');
         const rulesRow = document.getElementById('btc-mlp-rules-row');
-        const arrangeRow = document.getElementById('btc-mlp-arrange-row');
+        const arrangeRow = document.getElementById('btc-mlp-arrange-box') || document.getElementById('btc-mlp-arrange-row');
         const title = document.getElementById('btc-panel-title');
         if (!panel) return;
         refreshFormat();
         // BTC đang gõ trong bảng cấu hình: không vẽ lại kẻo mất số đang nhập
         if (!force && panel.dataset.fmt === currentFormat && panel.contains(document.activeElement)
             && document.activeElement.matches('input, select')) return;
-        const srcText = { page: 'BTC chọn trên trang này', hub: 'theo sự kiện trên Tam Điệp PickleHub', default: 'mặc định (sự kiện trên hub chưa chọn thể thức)' }[formatSource()];
+        const srcText = { page: 'BTC đã chọn cho giải này', hub: 'theo sự kiện trên Tam Điệp PickleHub', default: 'mặc định, BTC đổi được ở ô bên cạnh' }[formatSource()];
         const picker = eventMode ? `
             <div class="flex flex-wrap items-end gap-3">
                 <div class="min-w-[260px] flex-1">
@@ -1100,12 +1100,12 @@
             }));
             rulesRow?.classList.remove('hidden');
             arrangeRow?.classList.remove('hidden');
-            if (title) title.textContent = 'Duyệt Hồ Sơ VĐV, Cấu Hình Cuộn Sóng & Xếp Đội Tạo Lịch';
+            if (title) title.textContent = 'Thể Thức MLP Cuộn Sóng · Luật, Xếp Đội & Tạo Lịch';
             return;
         }
         rulesRow?.classList.add('hidden');
         arrangeRow?.classList.toggle('hidden', currentFormat !== 'mlp_standard');
-        if (title) title.textContent = `Duyệt Hồ Sơ VĐV & Tạo Lịch · ${FORMATS[currentFormat].name}`;
+        if (title) title.textContent = `Thể Thức ${FORMATS[currentFormat].name} · Cài Đặt & Tạo Lịch`;
         const { cfg, round, koBuilt } = getFmt();
         const fields = [];
         const isGroupFamily = ['doubles_fixed', 'doubles_balanced', 'singles'].includes(currentFormat);
@@ -1397,7 +1397,7 @@
         if (!ms.length) {
             box.innerHTML = `<div class="lg:col-span-2 bg-td-card rounded-3xl p-8 border border-td-border text-center space-y-2">
                 <h4 class="font-display font-extrabold text-lg text-td-dark">Chưa có lịch thi đấu</h4>
-                <p class="text-sm text-td-textMuted">BTC duyệt VĐV rồi bấm tạo lịch trong trang Danh sách VĐV.</p></div>`;
+                <p class="text-sm text-td-textMuted">BTC duyệt VĐV ở tab Danh sách, rồi chọn thể thức và tạo lịch ở bảng BTC phía trên.</p></div>`;
             return;
         }
         const editable = canScoreMatches();
