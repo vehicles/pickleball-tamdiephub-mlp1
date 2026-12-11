@@ -931,6 +931,8 @@
                     </div>
                     <!-- Phát trực tiếp có tỷ số (PRISM Live / Larix / OBS): chỉ hiện ở chế độ BTC -->
                     <div id="live-broadcast-panel" class="hidden"></div>
+                    <!-- Cập nhật điểm trình về Tam Điệp PickleHub khi giải kết thúc: chỉ hiện ở chế độ BTC -->
+                    <div id="rating-sync-panel" class="hidden"></div>
                     <div id="matches-grid-container" class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6"></div>
                 </div>
             </div>
@@ -1004,6 +1006,18 @@
     <!-- =====================================================================
          4. MODALS (TRA CỨU · THẺ VĐV · SỬA/CHUYỂN ĐỘI · ĐĂNG NHẬP TRỌNG TÀI / BTC)
     ====================================================================== -->
+    <div id="rating-sync-modal" class="fixed inset-0 z-50 hidden overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="rating-sync-title">
+        <div class="flex items-center justify-center min-h-screen px-3 pt-6 pb-20 text-center sm:p-0">
+            <div onclick="closeRatingSyncModal()" aria-label="Đóng" class="fixed inset-0 bg-td-deeper/75 backdrop-blur-sm"></div>
+            <div class="relative inline-block w-full max-w-3xl p-5 sm:p-7 my-8 overflow-hidden text-left align-middle bg-td-card shadow-2xl rounded-3xl z-10 border border-td-border">
+                <button type="button" onclick="closeRatingSyncModal()" aria-label="Đóng" class="absolute top-4 right-4 p-2 rounded-2xl text-td-textMuted hover:bg-td-body"><i data-lucide="x" class="w-5 h-5"></i></button>
+                <h3 id="rating-sync-title" class="font-display font-extrabold text-xl sm:text-2xl text-td-dark pr-10">📈 Cập nhật điểm trình lên Hub</h3>
+                <p class="text-xs sm:text-sm text-td-textMuted mt-1 mb-4">Thành tích tự tính từ kết quả giải, theo đúng bảng cộng / trừ điểm của Tam Điệp PickleHub. BTC kiểm tra, sửa thành tích từng VĐV nếu cần, rồi bấm Áp dụng.</p>
+                <div id="rating-sync-body" class="space-y-3"></div>
+            </div>
+        </div>
+    </div>
+
     <div id="lookup-modal" class="fixed inset-0 z-50 hidden overflow-y-auto" role="dialog" aria-modal="true">
         <div class="flex items-center justify-center min-h-screen px-4 pt-6 pb-20 text-center sm:p-0">
             <div onclick="closeLookupModal()" aria-label="Đóng" class="fixed inset-0 bg-td-deeper/75 backdrop-blur-sm"></div>
@@ -5247,6 +5261,7 @@
         function renderOperationsView() {
             syncLiveIndicatorPills();
             renderLiveBroadcastPanel();
+            renderRatingSyncPanel();
             if (window.TDF && TDF.isFormatMode()) { document.getElementById('wave-ko-bar')?.classList.add('hidden'); TDF.renderOps(); if (typeof lucide !== 'undefined') lucide.createIcons(); return; }
             if (window.TDF && TDF.renderWaveKoBar) TDF.renderWaveKoBar();
             document.getElementById('mlp-standings-card')?.classList.remove('hidden');
@@ -5750,6 +5765,312 @@
                     <div class="space-y-2">${rows}</div>
                     <p class="text-xs text-td-textMuted">Mỗi sân một link dùng cả buổi: bảng tự hiện trận đang đấu, giữ tỷ số trận vừa xong 1 phút rồi chuyển trận kế tiếp. Muốn hiện đúng một trận, bấm <strong>📺 Lên sóng</strong> ở trận đó.</p>
                 </div>`;
+        }
+
+        // ==================== CẬP NHẬT ĐIỂM TRÌNH VỀ TAM ĐIỆP PICKLEHUB ====================
+        // Khi giải kết thúc, BTC xem thành tích tự tính (TDF.finalPlacements) rồi ghi điểm mới + lịch sử vào tam_diep_players.
+        // Lần ghi được lưu ở <cup>/ratingSync để không cộng 2 lần và để hoàn tác được.
+        const HUB_PLAYERS_PATH = 'tam_diep_players';
+        const HUB_SCORE_MIN = 1.5;
+        const HUB_SCORE_MAX = 6.5;
+        const RATING_SYNC_REVIEWER = 'Ban Chuyên Môn Tam Điệp';
+        let ratingSyncInfo;            // undefined = chưa tải, null = chưa cập nhật, object = đã cập nhật
+        let ratingSyncLoading = false;
+        let ratingSyncDraft = null;    // dữ liệu đang xem trong hộp thoại
+        let ratingSyncBusy = false;
+
+        const roundScore = (v) => Math.round(Number(v) * 100) / 100;
+        const clampHubScore = (v) => roundScore(Math.max(HUB_SCORE_MIN, Math.min(HUB_SCORE_MAX, v)));
+        const hubScoreOf = (p) => {
+            const v = Number(p?.tdScore ?? p?.score ?? p?.refScore ?? 2.5);
+            return Number.isFinite(v) ? v : 2.5;
+        };
+
+        async function loadRatingSyncInfo() {
+            if (ratingSyncLoading || !MLP_EVENT_ID) return;
+            ratingSyncLoading = true;
+            try {
+                const v = await fbRest('GET', `${FB_NODE_PATH}/ratingSync`);
+                ratingSyncInfo = v && typeof v === 'object' ? v : null;
+            } catch (err) {
+                console.warn('ratingSync load error:', err);
+                ratingSyncInfo = undefined;
+            } finally {
+                ratingSyncLoading = false;
+            }
+            renderRatingSyncPanel();
+        }
+
+        function renderRatingSyncPanel() {
+            const box = document.getElementById('rating-sync-panel');
+            if (!box) return;
+            if (!isBtcMode() || !MLP_EVENT_ID || !window.TDF || !TDF.finalPlacements) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+            box.classList.remove('hidden');
+            if (ratingSyncInfo === undefined) {
+                if (!ratingSyncLoading) loadRatingSyncInfo();
+                box.innerHTML = '<div class="p-4 rounded-3xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-500">📈 Đang kiểm tra điểm trình của giải trên Hub…</div>';
+                return;
+            }
+            if (ratingSyncInfo) {
+                const n = Object.keys(ratingSyncInfo.items || {}).length;
+                const at = ratingSyncInfo.at ? new Date(ratingSyncInfo.at).toLocaleString('vi-VN') : '';
+                box.innerHTML = `<div class="p-4 rounded-3xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-700">BTC · Điểm trình Tam Điệp</div>
+                        <div class="text-sm font-extrabold text-td-dark">✅ Đã cập nhật điểm trình lên Hub cho ${n} VĐV${at ? ` · ${escapeHTML(at)}` : ''}</div>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" onclick="openRatingSyncModal()" class="px-3 py-2 rounded-xl bg-white border border-emerald-200 hover:bg-emerald-100 text-emerald-800 text-xs font-extrabold">Xem chi tiết</button>
+                        <button type="button" onclick="undoRatingSync()" class="px-3 py-2 rounded-xl bg-white border border-rose-200 hover:bg-rose-50 text-rose-700 text-xs font-extrabold">↩ Hoàn tác</button>
+                    </div>
+                </div>`;
+                return;
+            }
+            const res = TDF.finalPlacements();
+            if (!res.ready) {
+                box.innerHTML = `<div class="p-4 rounded-3xl bg-slate-50 border border-slate-200">
+                    <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500">BTC · Điểm trình Tam Điệp</div>
+                    <div class="text-sm font-bold text-slate-600">📈 Khi giải kết thúc, nút cập nhật điểm trình lên Hub sẽ hiện ở đây. <span class="text-slate-400">(${escapeHTML(res.reason || '')})</span></div>
+                </div>`;
+                return;
+            }
+            box.innerHTML = `<div class="p-4 rounded-3xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-3">
+                <div class="min-w-0">
+                    <div class="text-xs font-extrabold uppercase tracking-wider text-amber-700">BTC · Điểm trình Tam Điệp</div>
+                    <div class="text-sm font-extrabold text-td-dark">🏁 Giải đã kết thúc: cập nhật điểm trình cho VĐV lên Hub</div>
+                </div>
+                <button type="button" onclick="openRatingSyncModal()" class="px-4 py-2.5 rounded-2xl btn-td-primary text-xs font-extrabold">📈 Xem & cập nhật điểm trình</button>
+            </div>`;
+        }
+
+        async function fetchHubPlayersMap() {
+            const raw = await fbRest('GET', HUB_PLAYERS_PATH);
+            const map = {};
+            Object.entries(raw || {}).forEach(([key, p]) => {
+                if (!p || typeof p !== 'object') return;
+                map[String(p.id || key)] = { key, player: p };
+            });
+            return map;
+        }
+
+        function nextHistoryIndex(history) {
+            if (Array.isArray(history)) return history.length;
+            const keys = Object.keys(history || {}).map(Number).filter(Number.isInteger);
+            return keys.length ? Math.max(...keys) + 1 : 0;
+        }
+
+        function closeRatingSyncModal() {
+            if (ratingSyncBusy) return;
+            document.getElementById('rating-sync-modal')?.classList.add('hidden');
+            ratingSyncDraft = null;
+        }
+
+        async function openRatingSyncModal() {
+            if (!isBtcMode() || !MLP_EVENT_ID) return;
+            const modal = document.getElementById('rating-sync-modal');
+            const body = document.getElementById('rating-sync-body');
+            if (!modal || !body) return;
+            body.innerHTML = '<div class="p-6 text-center text-sm font-bold text-td-textMuted">Đang tải điểm trình từ Hub…</div>';
+            modal.classList.remove('hidden');
+            let hub;
+            try {
+                hub = await fetchHubPlayersMap();
+            } catch (err) {
+                body.innerHTML = '<div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-sm font-bold text-rose-700">⚠️ Không đọc được danh sách VĐV trên Hub. Kiểm tra mạng rồi thử lại.</div>';
+                return;
+            }
+            if (ratingSyncInfo) { renderRatingSyncApplied(body, hub); return; }
+            const res = TDF.finalPlacements();
+            if (!res.ready) {
+                body.innerHTML = `<div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-bold text-slate-600">${escapeHTML(res.reason || 'Giải chưa kết thúc.')}</div>`;
+                return;
+            }
+            const aths = Object.fromEntries((appState.athletes || []).filter(Boolean).map(a => [a.id, a]));
+            const rows = [];
+            const missing = [];
+            res.rows.forEach(r => {
+                const a = aths[r.athId];
+                if (!a) return;
+                const h = a.hubId ? hub[String(a.hubId)] : null;
+                if (!h) { missing.push(a); return; }
+                rows.push({ ...r, hubId: String(a.hubId), hubKey: h.key, name: h.player.name || a.name, code: h.player.code || a.code || '', oldScore: hubScoreOf(h.player) });
+            });
+            rows.sort((x, y) => (x.place || 999) - (y.place || 999) || String(x.entryName).localeCompare(String(y.entryName)) || String(x.name).localeCompare(String(y.name)));
+            ratingSyncDraft = { rows, missing };
+            renderRatingSyncDraft();
+        }
+
+        function ratingTierOptions(selected) {
+            return Object.entries(TDF.RATING_TIERS).map(([k, t]) => {
+                const d = t.delta > 0 ? `+${t.delta.toFixed(2)}` : t.delta.toFixed(2);
+                return `<option value="${k}" ${k === selected ? 'selected' : ''}>${escapeHTML(t.label)} (${d})</option>`;
+            }).join('');
+        }
+
+        function renderRatingSyncDraft() {
+            const body = document.getElementById('rating-sync-body');
+            if (!body || !ratingSyncDraft) return;
+            const { rows, missing } = ratingSyncDraft;
+            const counted = rows.filter(r => r.tier !== 'none');
+            const trs = rows.map((r, i) => {
+                const delta = TDF.RATING_TIERS[r.tier]?.delta || 0;
+                const next = r.tier === 'none' ? r.oldScore : clampHubScore(r.oldScore + delta);
+                const diff = roundScore(next - r.oldScore);
+                const tone = diff > 0 ? 'text-emerald-700' : (diff < 0 ? 'text-rose-700' : 'text-slate-500');
+                return `<tr class="border-t border-slate-100">
+                    <td class="py-2 pr-2 align-top"><div class="text-sm font-extrabold text-td-dark">${escapeHTML(r.name)}</div><div class="text-[11px] text-slate-500">${escapeHTML(r.code)}${r.entryName ? ` · ${escapeHTML(r.entryName)}` : ''}${r.place ? ` · hạng ${r.place}` : ''}</div></td>
+                    <td class="py-2 pr-2 align-top"><select onchange="setRatingSyncTier(${i}, this.value)" class="w-full max-w-[15rem] px-2 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-td-dark">${ratingTierOptions(r.tier)}</select></td>
+                    <td class="py-2 text-right align-top whitespace-nowrap tabular-nums text-sm font-bold"><span class="text-slate-500">${formatRating(r.oldScore)}</span> → <span class="text-td-dark font-extrabold">${formatRating(next)}</span> <span class="${tone} text-xs">${diff > 0 ? '+' : ''}${diff.toFixed(2)}</span></td>
+                </tr>`;
+            }).join('');
+            const missingHtml = missing.length
+                ? `<div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900"><strong>${missing.length} VĐV chưa liên kết hồ sơ Hub nên không cập nhật:</strong> ${missing.map(a => escapeHTML(a.name)).join(', ')}. VĐV cần đăng ký bằng cách chọn hồ sơ có sẵn trên Hub.</div>`
+                : '';
+            body.innerHTML = `
+                <div class="text-sm font-extrabold text-td-dark">Giải: ${escapeHTML(MLP_EVENT_TITLE)}</div>
+                ${rows.length ? `<div class="overflow-x-auto -mx-1 px-1"><table class="w-full text-left">
+                    <thead><tr class="text-[11px] uppercase tracking-wider text-slate-500"><th class="py-1.5 pr-2">VĐV</th><th class="py-1.5 pr-2">Thành tích</th><th class="py-1.5 text-right">Điểm trình</th></tr></thead>
+                    <tbody>${trs}</tbody></table></div>` : '<div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-bold text-slate-600">Không có VĐV nào liên kết với hồ sơ trên Hub.</div>'}
+                ${missingHtml}
+                <div class="flex flex-wrap items-center justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeRatingSyncModal()" class="px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-extrabold">Để sau</button>
+                    <button type="button" id="rating-sync-apply-btn" onclick="applyRatingSync()" ${counted.length ? '' : 'disabled'} class="px-5 py-2.5 rounded-2xl btn-td-primary text-sm font-extrabold disabled:opacity-50">✅ Áp dụng cho ${counted.length} VĐV</button>
+                </div>`;
+        }
+
+        function setRatingSyncTier(i, tier) {
+            if (!ratingSyncDraft || !ratingSyncDraft.rows[i] || !TDF.RATING_TIERS[tier]) return;
+            ratingSyncDraft.rows[i].tier = tier;
+            renderRatingSyncDraft();
+        }
+
+        async function applyRatingSync() {
+            if (!isBtcMode() || !ratingSyncDraft || ratingSyncBusy) return;
+            const chosen = ratingSyncDraft.rows.filter(r => r.tier !== 'none');
+            if (!chosen.length) return;
+            const btn = document.getElementById('rating-sync-apply-btn');
+            ratingSyncBusy = true;
+            if (btn) { btn.disabled = true; btn.textContent = 'Đang cập nhật…'; }
+            try {
+                const current = await fbRest('GET', `${FB_NODE_PATH}/ratingSync`);
+                if (current) {
+                    ratingSyncInfo = current;
+                    showToast('Giải này đã được cập nhật điểm trình rồi.');
+                    return;
+                }
+                const hub = await fetchHubPlayersMap(); // đọc lại điểm mới nhất ngay trước khi ghi
+                const now = Date.now();
+                const date = new Date(now).toLocaleDateString('vi-VN');
+                const updates = {};
+                const items = {};
+                chosen.forEach((r, i) => {
+                    const h = hub[r.hubId];
+                    if (!h) return;
+                    const t = TDF.RATING_TIERS[r.tier];
+                    const oldScore = roundScore(hubScoreOf(h.player));
+                    const newScore = clampHubScore(oldScore + t.delta);
+                    const delta = roundScore(newScore - oldScore);
+                    const base = `${HUB_PLAYERS_PATH}/${h.key}`;
+                    const idx = nextHistoryIndex(h.player.history);
+                    updates[`${base}/tdScore`] = newScore;
+                    updates[`${base}/score`] = newScore;
+                    updates[`${base}/updatedAt`] = now;
+                    updates[`${base}/history/${idx}`] = {
+                        id: `h_mlp_${now}_${i}`,
+                        date,
+                        tournament: MLP_EVENT_TITLE,
+                        oldScore,
+                        newScore,
+                        delta,
+                        reason: `${t.label}${r.place ? ` · hạng ${r.place}` : ''}${r.entryName ? ` (${r.entryName})` : ''}`.slice(0, 280),
+                        reviewer: RATING_SYNC_REVIEWER
+                    };
+                    items[r.hubId] = { key: h.key, name: String(r.name || '').slice(0, 100), tier: r.tier, place: r.place || 0, oldScore, newScore, delta };
+                });
+                const info = { at: now, by: String(authSession?.email || ''), title: MLP_EVENT_TITLE, items };
+                updates[`${FB_NODE_PATH}/ratingSync`] = info;
+                await fbRest('PATCH', '', updates);
+                ratingSyncInfo = info;
+                ratingSyncBusy = false;
+                closeRatingSyncModal();
+                showToast(`📈 Đã cập nhật điểm trình lên Hub cho ${Object.keys(items).length} VĐV.`);
+            } catch (err) {
+                console.error('applyRatingSync error:', err);
+                showToast(/HTTP\s+(401|403)/.test(err.message || '')
+                    ? '⚠️ Hub từ chối ghi: cần đăng nhập bằng tài khoản BTC của Tam Điệp PickleHub.'
+                    : '⚠️ Chưa cập nhật được điểm trình (kiểm tra mạng rồi thử lại).');
+            } finally {
+                ratingSyncBusy = false;
+                if (btn && document.body.contains(btn)) { btn.disabled = false; btn.textContent = 'Thử lại'; }
+                renderRatingSyncPanel();
+            }
+        }
+
+        function renderRatingSyncApplied(body, hub) {
+            const info = ratingSyncInfo || {};
+            const items = Object.entries(info.items || {}).sort((a, b) => (a[1].place || 999) - (b[1].place || 999));
+            const trs = items.map(([hubId, it]) => {
+                const nowScore = hub && hub[hubId] ? formatRating(hubScoreOf(hub[hubId].player)) : '—';
+                const d = Number(it.delta) || 0;
+                return `<tr class="border-t border-slate-100">
+                    <td class="py-2 pr-2 text-sm font-extrabold text-td-dark">${escapeHTML(it.name || hubId)}${it.place ? ` <span class="text-[11px] font-bold text-slate-500">· hạng ${it.place}</span>` : ''}</td>
+                    <td class="py-2 pr-2 text-xs font-bold text-slate-600">${escapeHTML(TDF.RATING_TIERS[it.tier]?.label || it.tier || '')}</td>
+                    <td class="py-2 text-right whitespace-nowrap tabular-nums text-sm font-bold">${formatRating(it.oldScore)} → ${formatRating(it.newScore)} <span class="text-xs ${d > 0 ? 'text-emerald-700' : (d < 0 ? 'text-rose-700' : 'text-slate-500')}">${d > 0 ? '+' : ''}${d.toFixed(2)}</span> <span class="text-[11px] text-slate-400">· nay ${nowScore}</span></td>
+                </tr>`;
+            }).join('');
+            body.innerHTML = `
+                <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-sm font-bold text-emerald-800">✅ Đã cập nhật lúc ${escapeHTML(info.at ? new Date(info.at).toLocaleString('vi-VN') : '')}${info.by ? ` · ${escapeHTML(info.by)}` : ''}</div>
+                <div class="overflow-x-auto"><table class="w-full text-left"><tbody>${trs}</tbody></table></div>
+                <div class="flex justify-end pt-2"><button type="button" onclick="closeRatingSyncModal()" class="px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-extrabold">Đóng</button></div>`;
+        }
+
+        async function undoRatingSync() {
+            if (!isBtcMode() || !ratingSyncInfo || ratingSyncBusy) return;
+            const items = Object.entries(ratingSyncInfo.items || {});
+            if (!(await uiConfirm({
+                title: 'Hoàn tác điểm trình của giải?',
+                message: `Trừ lại phần điểm đã cộng / cộng lại phần đã trừ cho ${items.length} VĐV trên Hub, có ghi lịch sử. Sau đó có thể cập nhật lại.`,
+                confirmText: 'Hoàn tác',
+                danger: true
+            }))) return;
+            ratingSyncBusy = true;
+            try {
+                const hub = await fetchHubPlayersMap();
+                const now = Date.now();
+                const date = new Date(now).toLocaleDateString('vi-VN');
+                const updates = {};
+                items.forEach(([hubId, it], i) => {
+                    const h = hub[hubId];
+                    const d = Number(it.delta) || 0;
+                    if (!h || !d) return;
+                    const oldScore = roundScore(hubScoreOf(h.player));
+                    const newScore = clampHubScore(oldScore - d);
+                    const base = `${HUB_PLAYERS_PATH}/${h.key}`;
+                    updates[`${base}/tdScore`] = newScore;
+                    updates[`${base}/score`] = newScore;
+                    updates[`${base}/updatedAt`] = now;
+                    updates[`${base}/history/${nextHistoryIndex(h.player.history)}`] = {
+                        id: `h_mlp_undo_${now}_${i}`,
+                        date,
+                        tournament: ratingSyncInfo.title || MLP_EVENT_TITLE,
+                        oldScore,
+                        newScore,
+                        delta: roundScore(newScore - oldScore),
+                        reason: 'Hoàn tác cập nhật điểm trình của giải',
+                        reviewer: RATING_SYNC_REVIEWER
+                    };
+                });
+                updates[`${FB_NODE_PATH}/ratingSync`] = null;
+                await fbRest('PATCH', '', updates);
+                ratingSyncInfo = null;
+                showToast('↩ Đã hoàn tác điểm trình của giải trên Hub.');
+            } catch (err) {
+                console.error('undoRatingSync error:', err);
+                showToast('⚠️ Chưa hoàn tác được (kiểm tra mạng / quyền BTC rồi thử lại).');
+            } finally {
+                ratingSyncBusy = false;
+                renderRatingSyncPanel();
+            }
         }
 
         function openMatchStream(matchId) {

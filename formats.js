@@ -1413,10 +1413,117 @@
         return `${FORMATS[currentFormat].name}${ms.length ? ` · ${ms.length} trận` : ''} · chạm ${f.cfg.points} điểm`;
     }
 
+    // ---------------------------------------------------------------- thứ hạng chung cuộc (để cập nhật điểm trình về Hub)
+    // Mức cộng / trừ giống hệt bảng "Thành tích" trên Tam Điệp PickleHub (mỗi VĐV).
+    const RATING_TIERS = {
+        champion: { label: 'Vô địch', delta: 0.05 },
+        runner: { label: 'Á quân', delta: 0.03 },
+        third: { label: 'Đồng hạng ba (thua bán kết)', delta: 0.02 },
+        qf: { label: 'Thua tứ kết', delta: 0.01 },
+        r16: { label: 'Loại vòng 1/8, 1/16', delta: 0 },
+        group: { label: 'Loại từ vòng bảng', delta: -0.02 },
+        rest: { label: 'Hạng 9 trở xuống', delta: 0 },
+        none: { label: 'Không tính điểm', delta: 0 }
+    };
+
+    function tierOfPlace(place, hasKo) {
+        if (place === 1) return 'champion';
+        if (place === 2) return 'runner';
+        if (place <= 4) return 'third';
+        if (place <= 8) return 'qf';
+        return hasKo ? 'r16' : 'rest';
+    }
+
+    // Trả về { ready, reason, hasKo, rows: [{ athId, entryId, entryName, place, tier }] }.
+    // place: hạng chung cuộc của đội / cặp / VĐV (đồng hạng thì cùng số).
+    function finalPlacements() {
+        refreshFormat();
+        const ms = (appState.matches || []).filter(Boolean);
+        if (!ms.length) return { ready: false, reason: 'Giải chưa có lịch thi đấu.' };
+        const wave = currentFormat === 'mlp_wave';
+        const f = getFmt();
+        const done = (m) => Boolean(m.bye) || (wave ? waveDone(m) : Boolean(m.done));
+        const win = (m) => (wave ? waveWinner(m) : winnerOf(m));
+        const lose = (m) => (wave ? waveLoser(m) : loserOf(m));
+        const koMs = ms.filter(m => isKo(m) || ['wb', 'lb', 'gf'].includes(m.stage));
+        const mainMs = ms.filter(m => !koMs.includes(m));
+        if (mainMs.some(m => !done(m))) return { ready: false, reason: 'Còn trận vòng đấu chính chưa kết thúc.' };
+        if (['swiss', 'king_court'].includes(currentFormat) && !koMs.length && f.round < (f.cfg.rounds || 1)) {
+            return { ready: false, reason: `Mới đánh ${f.round}/${f.cfg.rounds} lượt.` };
+        }
+
+        const placeOf = {}; // entryId (hoặc athId với Xoay cặp không có vòng loại) -> hạng
+        const hasKo = koMs.length > 0;
+        if (hasKo) {
+            if (koMs.some(m => !done(m))) return { ready: false, reason: 'Còn trận loại trực tiếp chưa kết thúc.' };
+            if (wave && !waveKoState().finished) return { ready: false, reason: 'Vòng loại trực tiếp chưa tới trận chung kết.' };
+            const groups = []; // các nhóm bị loại, xếp từ tốt nhất tới kém nhất (sau Vô địch, Á quân)
+            let final;
+            const gf = koMs.find(m => m.id === 'GF');
+            if (gf) {
+                final = gf;
+                const lb = koMs.filter(m => m.stage === 'lb');
+                const rounds = [...new Set(lb.map(m => num(m.rnd)))].sort((a, b) => b - a);
+                rounds.forEach(r => groups.push(lb.filter(m => num(m.rnd) === r).map(lose).filter(Boolean)));
+            } else {
+                const third = koMs.find(m => m.id === 'K3RD' || m.id === 'WK3RD');
+                const main = koMs.filter(m => m !== third);
+                const maxR = Math.max(...main.map(m => num(m.rnd)));
+                final = main.find(m => num(m.rnd) === maxR);
+                for (let r = maxR - 1; r >= 1; r--) {
+                    if (r === maxR - 1 && third && win(third)) {
+                        groups.push([win(third)]);
+                        groups.push([lose(third)].filter(Boolean));
+                    } else {
+                        groups.push(main.filter(m => num(m.rnd) === r).map(lose).filter(Boolean));
+                    }
+                }
+            }
+            const champ = final ? win(final) : null;
+            if (!champ) return { ready: false, reason: 'Chưa xác định được nhà vô địch.' };
+            placeOf[champ] = 1;
+            const runner = lose(final);
+            if (runner) placeOf[runner] = 2;
+            let next = 3;
+            groups.forEach(g => {
+                const fresh = g.filter(id => id && !placeOf[id]);
+                fresh.forEach(id => { placeOf[id] = next; });
+                next += fresh.length;
+            });
+        } else {
+            if (PLAYOFF_FORMATS.includes(currentFormat) && num(f.cfg.playoff)) return { ready: false, reason: 'Chưa tạo / đánh vòng loại trực tiếp.' };
+            if (['doubles_fixed', 'doubles_balanced', 'singles'].includes(currentFormat) && f.cfg.structure === 'group_ko') {
+                return { ready: false, reason: 'Chưa tạo / đánh vòng loại trực tiếp.' };
+            }
+            let order;
+            if (currentFormat === 'rotating') order = individualStandings(mainMs.filter(m => m.stage === 'rot')).map(r => r.id);
+            else if (wave) order = (typeof computeStandings === 'function' ? computeStandings() : []).map(r => r.teamId);
+            else order = standings(entryIds(), mainMs).map(r => r.id);
+            if (currentFormat === 'king_court') {
+                const king = championId();
+                if (king) order = [king, ...order.filter(id => id !== king)];
+            }
+            order.forEach((id, i) => { placeOf[id] = i + 1; });
+        }
+
+        const byAthlete = currentFormat === 'rotating' && !hasKo;
+        const nameOf = (id) => (byAthlete ? ((athById()[id] || {}).name || id) : entryName(id));
+        const rows = approved().map(a => {
+            const entryId = byAthlete ? a.id : String(a.teamId || '');
+            const place = entryId ? placeOf[entryId] : 0;
+            let tier = 'none';
+            if (place) tier = tierOfPlace(place, hasKo);
+            else if (hasKo && (currentFormat === 'rotating' || entryId)) tier = 'group';
+            return { athId: a.id, entryId, entryName: entryId ? nameOf(entryId) : '', place: place || 0, tier };
+        });
+        return { ready: true, hasKo, rows };
+    }
+
     window.TDF = {
         FORMATS, setFormat, setHubFormat, refreshFormat, chooseFormat, getFormat, isFormatMode, isTeamFormat, getFmt,
         arrange, buildKoFromGroups, buildPlayoff, waveBuildKo, waveNextKo, renderWaveKoBar, nextRound, score, setScore, finish, reopen, subScore,
         renderBtcPanel, renderOps, liveCount, isMatchFinished, entryName, toTies, summaryText,
+        RATING_TIERS, finalPlacements,
         // để kiểm thử
         _engine: { roundRobinRounds, buildKnockout, buildDoubleElim, resolveBracket, winnerOf, standings, swissNextRound, kotcNextOrder, buildRotatingRounds, recomputeTie, makePairs }
     };
