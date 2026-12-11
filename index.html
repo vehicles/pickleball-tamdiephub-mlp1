@@ -1493,7 +1493,17 @@
         }
 
         // ==================== CẤU HÌNH DỮ LIỆU MLP TAM ĐIỆP TOUR 2026 ====================
-        const STORAGE_KEY = 'mlp_tam_diep_state_v5';
+        // ==================== NHIỀU GIẢI: mỗi sự kiện trên hub có một trang riêng (?giai=<mã sự kiện>) ====================
+        // Không có ?giai= → giữ nguyên giải MLP Tam Điệp Tour 2026 cũ (dữ liệu cũ, đường dẫn cũ).
+        const MLP_EVENT_ID = (() => {
+            try {
+                return String(new URLSearchParams(window.location.search).get('giai') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80);
+            } catch (_) { return ''; }
+        })();
+        const MLP_EVENT_ROOT = MLP_EVENT_ID ? `mlp_giai/${MLP_EVENT_ID}` : '';
+        const LEGACY_EVENT_TITLE = 'MLP Tam Điệp Tour 2026';
+        let MLP_EVENT_TITLE = LEGACY_EVENT_TITLE;
+        const STORAGE_KEY = MLP_EVENT_ID ? `mlp_tam_diep_state_v5__${MLP_EVENT_ID}` : 'mlp_tam_diep_state_v5';
 
         // Vai trò BTC / Trọng tài lấy từ Firebase Auth + nhánh tam_diep_admins / mlp_referees (không còn mật khẩu ghi cứng)
 
@@ -1691,9 +1701,10 @@
 
         // ==================== LƯU DỮ LIỆU FIREBASE REALTIME DATABASE ====================
         const FB_CONFIG_KEY = 'mlp_tam_diep_firebase_cfg_v5';
-        const FB_NODE_PATH = 'mlp_tam_diep_cup_v5';
-        const REG_NODE_PATH = 'mlp_registrations_v5';            // đăng ký của khách (chỉ được tạo mới)
-        const PRIVATE_PHONES_PATH = 'mlp_private/athlete_phones';  // SĐT, chỉ BTC đọc được
+        // Giải theo sự kiện: toàn bộ dữ liệu nằm dưới mlp_giai/<mã sự kiện>/... (xem database.rules.mlp-giai.json)
+        const FB_NODE_PATH = MLP_EVENT_ROOT ? `${MLP_EVENT_ROOT}/cup` : 'mlp_tam_diep_cup_v5';
+        const REG_NODE_PATH = MLP_EVENT_ROOT ? `${MLP_EVENT_ROOT}/registrations` : 'mlp_registrations_v5';            // đăng ký của khách (chỉ được tạo mới)
+        const PRIVATE_PHONES_PATH = MLP_EVENT_ROOT ? `${MLP_EVENT_ROOT}/private/athlete_phones` : 'mlp_private/athlete_phones';  // SĐT, chỉ BTC đọc được
         const DEFAULT_DB_URL = 'https://tamdiephub-default-rtdb.asia-southeast1.firebasedatabase.app';
         const FIREBASE_API_KEY = 'AIzaSyAUgRtC6wgSO_ig4QIWnW9GWrJ0tHrLTps';
         const AUTH_STORE_KEY = 'mlp_tam_diep_auth_v1';
@@ -1703,8 +1714,8 @@
         let fbLastPushAt = 0;
         let authSession = null;
         let remoteRegistrations = {};
-        const SELF_EDITS_PATH = 'mlp_athlete_edits';   // VĐV tự sửa (công khai, ghi được khi SĐT khớp)
-        const EDIT_PROOFS_PATH = 'mlp_edit_proofs';    // SĐT xác minh kèm mỗi lần sửa (chỉ BTC đọc)
+        const SELF_EDITS_PATH = MLP_EVENT_ROOT ? `${MLP_EVENT_ROOT}/athlete_edits` : 'mlp_athlete_edits';   // VĐV tự sửa (công khai, ghi được khi SĐT khớp)
+        const EDIT_PROOFS_PATH = MLP_EVENT_ROOT ? `${MLP_EVENT_ROOT}/edit_proofs` : 'mlp_edit_proofs';    // SĐT xác minh kèm mỗi lần sửa (chỉ BTC đọc)
         let remoteAthleteEdits = {};
         let fbEditsEventSource = null;
         let selfEditSession = null;
@@ -2412,8 +2423,71 @@
             }
         }
 
+        // Thay tên giải cũ trong phần chữ cố định của trang bằng tên sự kiện trên hub.
+        function applyEventTitleToPage(title) {
+            const clean = String(title || '').normalize('NFC').trim();
+            if (!clean) return;
+            MLP_EVENT_TITLE = clean;
+            const variants = [
+                [LEGACY_EVENT_TITLE, clean],
+                [LEGACY_EVENT_TITLE.toUpperCase(), clean.toUpperCase()],
+                ['Giải MLP Tam Điệp 2026', clean]
+            ];
+            const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+            const nodes = [];
+            while (walker.nextNode()) nodes.push(walker.currentNode);
+            nodes.forEach(n => {
+                let t = n.nodeValue;
+                if (!t || !/MLP/i.test(t)) return;
+                variants.forEach(([a, b]) => { t = t.split(a).join(b); });
+                if (t !== n.nodeValue) n.nodeValue = t;
+            });
+            document.querySelectorAll('[title], [aria-label], [alt]').forEach(el => {
+                ['title', 'aria-label', 'alt'].forEach(attr => {
+                    const v = el.getAttribute(attr);
+                    if (v && v.includes(LEGACY_EVENT_TITLE)) el.setAttribute(attr, v.split(LEGACY_EVENT_TITLE).join(clean));
+                });
+            });
+            document.title = `${clean} · Tam Điệp Pickleball Club`;
+            const md = document.querySelector('meta[name="description"]');
+            if (md) md.setAttribute('content', md.getAttribute('content').split(LEGACY_EVENT_TITLE).join(clean));
+        }
+
+        // Trang của một sự kiện (?giai=): lấy tên, ngày, địa điểm, Zalo, mức điểm trình tối đa từ đúng sự kiện đó.
+        async function loadEventInfoFromHub(getJson) {
+            const ev = await getJson(`tam_diep_events/${MLP_EVENT_ID}`, '');
+            if (!ev || typeof ev !== 'object') {
+                showToast('⚠️ Không tìm thấy sự kiện này trên Tam Điệp PickleHub. Kiểm tra lại đường dẫn.');
+                return;
+            }
+            applyEventTitleToPage(ev.title);
+            const zalo = ev.zaloLink;
+            if (zalo && /^https:\/\//i.test(zalo)) {
+                document.querySelectorAll('[data-zalo-link]').forEach(a => {
+                    a.href = zalo;
+                    a.classList.remove('hidden');
+                    a.classList.add('inline-flex');
+                });
+                document.querySelectorAll('[data-zalo-wrap]').forEach(el => el.classList.remove('hidden'));
+            }
+            const isPlaceholder = (v) => typeof v !== 'string' || !v.trim()
+                || /^(dự kiến|du kien|chưa (xác định|có|cập nhật)|đang cập nhật|sẽ thông báo|tba|tbd|n\/a)\.?$/i.test(v.normalize('NFC').trim());
+            const dateText = isPlaceholder(ev.date) ? '' : ev.date.normalize('NFC').trim();
+            const placeText = isPlaceholder(ev.location) ? '' : ev.location.normalize('NFC').trim();
+            if (dateText || placeText) applyEventScheduleInfo(dateText, placeText);
+            const m = `${ev.description || ''} ${ev.format || ''}`.match(/max\s*:?\s*(\d+(?:[.,]\d+)?)/i);
+            const v = m ? parseFloat(m[1].replace(',', '.')) : NaN;
+            if (Number.isFinite(v) && v >= 1.5 && v <= 10) {
+                eventMaxRating = v;
+                updateRatingLimitHint();
+                if (typeof renderTeamsView === 'function' && isBtcMode()) renderTeamsView();
+            }
+            if (typeof renderOperationsView === 'function') { try { renderOperationsView(); } catch (_) {} }
+        }
+
         async function loadZaloLinkFromHub() {
             const getJson = (p, query = '') => fetch(`${DEFAULT_DB_URL}/${p}.json${query}`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+            if (MLP_EVENT_ID) return loadEventInfoFromHub(getJson);
             const ids = Object.keys((await getJson('tam_diep_events', '?shallow=true')) || {});
             let zaloDone = false;
             let infoDone = false;
@@ -2422,7 +2496,7 @@
                     ['zaloLink', 'registerUrl', 'appLink', 'status', 'date', 'location', 'description', 'format'].map(k => getJson(`tam_diep_events/${id}/${k}`))
                 );
                 if (status === 'Đã hoàn thành') continue;
-                const linksHere = /pickleball-tamdiephub-mlp1/i.test(`${reg || ''} ${app || ''}`);
+                const linksHere = /pickleball-tamdiephub-mlp1/i.test(`${reg || ''} ${app || ''}`) && !/[?&]giai=/i.test(`${reg || ''} ${app || ''}`);
                 const pointsHere = linksHere || !reg;
                 if (!pointsHere) continue;
 
@@ -2580,7 +2654,7 @@
         // ==================== LINK TRỎ THẲNG ĐẾN TRANG ĐĂNG KÝ ====================
         function getDirectRegisterUrl() {
             const base = window.location.href.split('#')[0].split('?')[0];
-            return `${base}#dang-ky`;
+            return `${base}${MLP_EVENT_ID ? `?giai=${encodeURIComponent(MLP_EVENT_ID)}` : ''}#dang-ky`;
         }
 
         function copyDirectRegisterLink() {
@@ -3051,7 +3125,7 @@
             const specMatchesSub = document.getElementById('spec-matches-sub');
             if (specMatchesSub) {
                 specMatchesSub.textContent = mCount > 0
-                    ? `${mCount} trận tranh Cúp MLP Tam Điệp`
+                    ? `${mCount} trận tranh Cúp ${MLP_EVENT_ID ? MLP_EVENT_TITLE : 'MLP Tam Điệp'}`
                     : 'BTC tạo lịch sau khi duyệt VĐV';
             }
 
@@ -3332,8 +3406,8 @@
             document.getElementById('nav-link-operations')?.setAttribute('href', isStaff ? '#dieu-hanh' : '#truc-tiep');
             const opsHeading = document.getElementById('ops-heading');
             if (opsHeading) opsHeading.textContent = isStaff
-                ? 'Điều Hành Giải · MLP Tam Điệp Tour 2026'
-                : 'Tỷ Số Trực Tiếp · MLP Tam Điệp Tour 2026';
+                ? `Điều Hành Giải · ${MLP_EVENT_TITLE}`
+                : `Tỷ Số Trực Tiếp · ${MLP_EVENT_TITLE}`;
 
             const locked = Boolean(appState.rosterLocked);
             document.getElementById('nav-locked-pill')?.classList.toggle('hidden', !locked);
@@ -3519,12 +3593,12 @@
             const text = [
                 'THƯ MỜI THAM DỰ MLP TAM ĐIỆP TOUR 2026 · TAM ĐIỆP PICKLEBALL CLUB (EST. 2026)',
                 'Kính gửi: Ban Chủ nhiệm các Câu lạc bộ, Quý Đối tác, Nhà tài trợ cùng Toàn thể Vận động viên yêu thích bộ môn Pickleball,',
-                'Nhằm thúc đẩy phong trào rèn luyện thể dục thể thao, nâng cao sức khỏe và thắt chặt tình đoàn kết, giao lưu học hỏi giữa các câu lạc bộ, hội nhóm và cộng đồng người chơi Pickleball tại khu vực Tam Điệp, Tam Điệp Pickleball Club trân trọng kính mời Quý Đơn vị cùng toàn thể các Vận động viên tham dự MLP Tam Điệp Tour 2026.',
+                'Nhằm thúc đẩy phong trào rèn luyện thể dục thể thao, nâng cao sức khỏe và thắt chặt tình đoàn kết, giao lưu học hỏi giữa các câu lạc bộ, hội nhóm và cộng đồng người chơi Pickleball tại khu vực Tam Điệp, Tam Điệp Pickleball Club trân trọng kính mời Quý Đơn vị cùng toàn thể các Vận động viên tham dự ' + MLP_EVENT_TITLE + '.',
                 `- Thời gian: ${document.getElementById('invite-time-text')?.textContent.trim() || 'BTC sẽ thông báo.'}`,
                 `- Địa điểm: ${(document.getElementById('invite-place-text')?.textContent || '').replace('📍 Chỉ đường', '').trim() || 'Khu vực TP. Tam Điệp.'}`,
                 `- Thể thức thi đấu: Đồng đội MLP Cuộn sóng ${waveStep} điểm chạm ${targetPts} điểm.`,
                 `- Link đăng ký trực tiếp: ${regLink}`,
-                'Trân trọng kính mời! - Ban Tổ Chức MLP Tam Điệp Tour 2026 · Tam Điệp Pickleball Club'
+                'Trân trọng kính mời! - Ban Tổ Chức ' + MLP_EVENT_TITLE + ' · Tam Điệp Pickleball Club'
             ].join('\n\n');
             if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
             showToast('Đã sao chép nội dung Thư mời kèm Link đăng ký!');
@@ -3661,7 +3735,7 @@
                             </div>
                             <div class="min-w-0 leading-tight">
                                 
-                                <span class="block text-xs font-display font-black uppercase tracking-wider text-[#FDE047] whitespace-nowrap">MLP Tam Điệp Tour 2026</span>
+                                <span class="block text-xs font-display font-black uppercase tracking-wider text-[#FDE047] whitespace-nowrap">${escapeHTML(MLP_EVENT_TITLE)}</span>
                             </div>
                         </div>
                         <span class="px-3 py-1 rounded-xl bg-gradient-to-r from-[#FF6B35] to-[#E85520] text-white font-mono text-xs font-black tracking-wider shadow-md border border-white/20 shrink-0 whitespace-nowrap">
@@ -4256,7 +4330,8 @@
                 ? window.location.href.split('#')[0].split('?')[0]
                 : PUBLIC_MLP_URL;
             // Chỉ dùng ký tự ASCII trong link (mã TĐP-… được mã hóa %) để QR đọc chuẩn
-            return `${base}?vdv=${encodeURIComponent(String(ath.code || '').normalize('NFC'))}`;
+            const giai = MLP_EVENT_ID ? `giai=${encodeURIComponent(MLP_EVENT_ID)}&` : '';
+            return `${base}?${giai}vdv=${encodeURIComponent(String(ath.code || '').normalize('NFC'))}`;
         }
 
         function buildQrMatrix(text) {
@@ -4603,7 +4678,7 @@
         async function shareAthleteCardImage() {
             if (!cardExportFile) return;
             try {
-                await navigator.share({ files: [cardExportFile], title: 'Thẻ VĐV · MLP Tam Điệp Tour 2026' });
+                await navigator.share({ files: [cardExportFile], title: `Thẻ VĐV · ${MLP_EVENT_TITLE}` });
             } catch (err) {
                 if (err?.name !== 'AbortError') showToast('Máy chưa hỗ trợ chia sẻ ảnh. Hãy nhấn giữ ảnh để lưu.');
             }
