@@ -1,0 +1,1192 @@
+// =====================================================================
+// THỂ THỨC THI ĐẤU BỔ SUNG · trang giải Tam Điệp (MLP ?giai=)
+// Thể thức do BTC chọn trên Tam Điệp PickleHub (sự kiện → "Thể thức thi đấu").
+// mlp_wave (MLP cuộn sóng) giữ nguyên code cũ của trang; các thể thức còn lại do file này xử lý.
+// Dùng chung các biến / hàm của trang: appState, saveState, pushMatchScores, isBtcMode, canScoreMatches,
+// escapeHTML, showToast, uiConfirm, renderTeamsView, renderOperationsView, populateTeamSelects,
+// syncDynamicSummaries, syncRoleUI, formatRating.
+// =====================================================================
+(function () {
+    'use strict';
+
+    const FORMATS = {
+        mlp_wave: { name: 'MLP cuộn sóng', short: 'Đồng đội MLP, đổi cặp mỗi N điểm' },
+        mlp_standard: { name: 'MLP chuẩn', short: 'Đồng đội: Đôi nam, Đôi nữ, 2 trận Đôi nam nữ, hòa 2-2 đánh Dreambreaker' },
+        doubles_fixed: { name: 'Đôi cố định', short: 'Các cặp cố định thi đấu vòng bảng / vòng tròn / loại trực tiếp' },
+        doubles_balanced: { name: 'Chia cặp theo trình', short: 'BTC ghép cặp cân điểm trình rồi thi đấu vòng bảng / loại trực tiếp' },
+        singles: { name: 'Đơn', short: 'Thi đấu đơn 1-1, vòng bảng / vòng tròn / loại trực tiếp' },
+        rotating: { name: 'Xoay cặp cá nhân', short: 'Mỗi lượt đổi partner, xếp hạng cá nhân' },
+        king_court: { name: 'Vua sân', short: 'Thắng lên sân trên, thua xuống sân dưới' },
+        swiss: { name: 'Hệ Thụy Sĩ', short: 'Mỗi vòng ghép các đội có thành tích ngang nhau, không bị loại' },
+        double_elim: { name: 'Loại kép', short: 'Nhánh thắng + nhánh thua, thua 2 trận mới bị loại' }
+    };
+
+    const STRUCTURES = { group_ko: 'Vòng bảng + loại trực tiếp', rr: 'Vòng tròn 1 lượt', ko: 'Loại trực tiếp' };
+    const PAIRINGS = {
+        ORDER: 'Theo thứ tự đăng ký (2 VĐV liền nhau là 1 cặp)',
+        BALANCED: 'Ghép mạnh + yếu cho cân điểm trình',
+        MIXED: 'Ghép Nam + Nữ cân điểm trình',
+        KEEP: 'Giữ nguyên các cặp BTC đã xếp tay'
+    };
+    const MLP_GAMES = [
+        { key: 'g1', name: 'Đôi nam' },
+        { key: 'g2', name: 'Đôi nữ' },
+        { key: 'g3', name: 'Đôi nam nữ 1' },
+        { key: 'g4', name: 'Đôi nam nữ 2' }
+    ];
+
+    let currentFormat = 'mlp_wave';
+
+    // ---------------------------------------------------------------- tiện ích
+    const num = (v) => Number(v) || 0;
+    const esc = (s) => (typeof escapeHTML === 'function' ? escapeHTML(s) : String(s ?? ''));
+    const rating = (a) => parseFloat(a && a.rating) || 0;
+    const toArr = (v) => (Array.isArray(v) ? v.filter(Boolean) : (v && typeof v === 'object' ? Object.values(v).filter(Boolean) : []));
+    const approved = () => (appState.athletes || []).filter(a => a && !a.pendingApproval);
+    const athById = () => Object.fromEntries((appState.athletes || []).filter(Boolean).map(a => [a.id, a]));
+
+    function setFormat(fmt) {
+        currentFormat = FORMATS[fmt] ? fmt : 'mlp_wave';
+        return currentFormat;
+    }
+    const getFormat = () => currentFormat;
+    const isFormatMode = () => currentFormat !== 'mlp_wave';
+    const isTeamFormat = () => currentFormat === 'mlp_wave' || currentFormat === 'mlp_standard';
+
+    function defaultCfg(fmt) {
+        const base = { points: 11, winBy2: true, courts: 2 };
+        switch (fmt) {
+            case 'mlp_standard': return { ...base, points: 11, dbPoints: 21 };
+            case 'doubles_fixed': return { ...base, structure: 'group_ko', groups: 2, advance: 2, thirdPlace: false, pairing: 'ORDER' };
+            case 'doubles_balanced': return { ...base, structure: 'group_ko', groups: 2, advance: 2, thirdPlace: false, pairing: 'BALANCED' };
+            case 'singles': return { ...base, structure: 'group_ko', groups: 2, advance: 2, thirdPlace: false };
+            case 'rotating': return { ...base, rounds: 5 };
+            case 'king_court': return { ...base, unit: 'pair', pairing: 'BALANCED', rounds: 6 };
+            case 'swiss': return { ...base, unit: 'pair', pairing: 'ORDER', rounds: 4 };
+            case 'double_elim': return { ...base, unit: 'pair', pairing: 'ORDER' };
+            default: return base;
+        }
+    }
+
+    function getFmt() {
+        const f = appState.fmt && typeof appState.fmt === 'object' ? appState.fmt : {};
+        const cfg = { ...defaultCfg(currentFormat), ...(f.type === currentFormat ? (f.cfg || {}) : {}) };
+        return { type: currentFormat, cfg, round: num(f.round), koBuilt: Boolean(f.koBuilt), queue: toArr(f.queue) };
+    }
+
+    function saveFmt(patch) {
+        const f = getFmt();
+        appState.fmt = { ...f, ...patch, type: currentFormat };
+    }
+
+    // ---------------------------------------------------------------- tên đội / cặp
+    function membersOf(teamId) {
+        return approved().filter(a => a.teamId === teamId).sort((a, b) => num(a.order) - num(b.order));
+    }
+
+    function entryName(teamId) {
+        if (!teamId) return '';
+        const t = (appState.teams || {})[teamId];
+        if (isTeamFormat()) return t ? t.name : teamId;
+        const mem = membersOf(teamId);
+        if (mem.length) return mem.map(a => a.name).join(' & ');
+        return t ? t.name : teamId;
+    }
+
+    function entryRating(teamId) {
+        if (!teamId) return 0;
+        if (isTeamFormat()) {
+            const mem = membersOf(teamId);
+            return mem.length ? mem.reduce((s, a) => s + rating(a), 0) : 0;
+        }
+        return membersOf(teamId).reduce((s, a) => s + rating(a), 0);
+    }
+
+    function entryIds() {
+        return Object.keys(appState.teams || {}).filter(id => isTeamFormat() || membersOf(id).length);
+    }
+
+    // ---------------------------------------------------------------- tạo đội / cặp
+    function makePairs(list, mode) {
+        const sorted = [...list].sort((a, b) => rating(b) - rating(a));
+        const pairs = [];
+        if (mode === 'ORDER') {
+            const byOrder = [...list].sort((a, b) => String(a.id).localeCompare(String(b.id)));
+            for (let i = 0; i + 1 < byOrder.length; i += 2) pairs.push([byOrder[i], byOrder[i + 1]]);
+            return { pairs, rest: byOrder.length % 2 ? [byOrder[byOrder.length - 1]] : [] };
+        }
+        if (mode === 'MIXED') {
+            const men = sorted.filter(a => a.gender !== 'Nữ');
+            const women = sorted.filter(a => a.gender === 'Nữ');
+            const n = Math.min(men.length, women.length);
+            // Nam mạnh nhất ghép Nữ yếu nhất trong số được ghép
+            for (let i = 0; i < n; i++) pairs.push([men[i], women[n - 1 - i]]);
+            const rest = [...men.slice(n), ...women.slice(n)];
+            const extra = makePairs(rest, 'BALANCED');
+            return { pairs: [...pairs, ...extra.pairs], rest: extra.rest };
+        }
+        // BALANCED: mạnh nhất + yếu nhất
+        let i = 0;
+        let j = sorted.length - 1;
+        while (i < j) { pairs.push([sorted[i], sorted[j]]); i++; j--; }
+        return { pairs, rest: i === j ? [sorted[i]] : [] };
+    }
+
+    function buildEntries(cfg) {
+        const list = approved();
+        const unit = currentFormat === 'singles' || (cfg.unit === 'single' && ['king_court', 'swiss', 'double_elim'].includes(currentFormat)) ? 'single'
+            : (currentFormat === 'rotating' ? 'single' : 'pair');
+        const teams = {};
+        const assign = {};
+        let rest = [];
+        if (unit === 'single') {
+            list.sort((a, b) => rating(b) - rating(a)).forEach((a, i) => {
+                const id = `E${i + 1}`;
+                teams[id] = { id, name: a.name, badge: `VĐV ${i + 1}` };
+                assign[a.id] = { teamId: id, order: 1 };
+            });
+        } else {
+            let pairs = [];
+            if (cfg.pairing === 'KEEP') {
+                const groups = {};
+                list.forEach(a => { if (a.teamId) (groups[a.teamId] = groups[a.teamId] || []).push(a); else rest.push(a); });
+                Object.values(groups).forEach(g => {
+                    g.sort((a, b) => num(a.order) - num(b.order));
+                    if (g.length >= 2) { pairs.push([g[0], g[1]]); rest.push(...g.slice(2)); } else rest.push(...g);
+                });
+            } else {
+                const r = makePairs(list, currentFormat === 'doubles_balanced' && cfg.pairing === 'ORDER' ? 'BALANCED' : cfg.pairing);
+                pairs = r.pairs;
+                rest = r.rest;
+            }
+            pairs.sort((x, y) => (rating(y[0]) + rating(y[1])) - (rating(x[0]) + rating(x[1])));
+            pairs.forEach((p, i) => {
+                const id = `P${i + 1}`;
+                teams[id] = { id, name: `Cặp ${i + 1}`, badge: `CẶP ĐẤU ${String(i + 1).padStart(2, '0')}` };
+                p.forEach((a, k) => { assign[a.id] = { teamId: id, order: k + 1 }; });
+            });
+        }
+        let reserve = 1;
+        (appState.athletes || []).forEach(a => {
+            if (!a || a.pendingApproval) return;
+            if (assign[a.id]) { a.teamId = assign[a.id].teamId; a.order = assign[a.id].order; } else { a.teamId = ''; a.order = reserve++; }
+        });
+        appState.teams = teams;
+        return { ids: Object.keys(teams), rest };
+    }
+
+    // ---------------------------------------------------------------- lịch thi đấu
+    function roundRobinRounds(ids) {
+        const list = [...ids];
+        if (list.length < 2) return [];
+        if (list.length % 2) list.push(null);
+        const n = list.length;
+        const rounds = [];
+        let arr = list;
+        for (let r = 0; r < n - 1; r++) {
+            const pairs = [];
+            for (let i = 0; i < n / 2; i++) {
+                const a = arr[i];
+                const b = arr[n - 1 - i];
+                if (a && b) pairs.push(r % 2 ? [b, a] : [a, b]);
+            }
+            rounds.push(pairs);
+            arr = [arr[0], arr[n - 1], ...arr.slice(1, n - 1)];
+        }
+        return rounds;
+    }
+
+    function newMatch(o) {
+        return { scoreA: 0, scoreB: 0, isLive: false, done: false, teamA: '', teamB: '', court: '', ...o };
+    }
+
+    function seedGroups(ids, count) {
+        const n = Math.max(1, Math.min(count, ids.length));
+        const groups = Array.from({ length: n }, (_, i) => ({ key: String.fromCharCode(65 + i), ids: [] }));
+        const sorted = [...ids].sort((a, b) => entryRating(b) - entryRating(a));
+        sorted.forEach((id, i) => {
+            const row = Math.floor(i / n);
+            const col = i % n;
+            groups[row % 2 ? n - 1 - col : col].ids.push(id);
+        });
+        return groups;
+    }
+
+    function groupMatches(groups) {
+        const per = groups.map(g => roundRobinRounds(g.ids));
+        const max = Math.max(0, ...per.map(r => r.length));
+        const out = [];
+        for (let r = 0; r < max; r++) {
+            groups.forEach((g, gi) => (per[gi][r] || []).forEach(([a, b], k) => {
+                out.push(newMatch({
+                    id: `G${g.key}${r + 1}${String.fromCharCode(97 + k)}`,
+                    stage: 'group', group: g.key, rnd: r + 1,
+                    round: groups.length > 1 ? `Bảng ${g.key} · Lượt ${r + 1}` : `Vòng tròn · Lượt ${r + 1}`,
+                    teamA: a, teamB: b
+                }));
+            }));
+        }
+        return out;
+    }
+
+    function assignCourts(list, courts) {
+        let i = 0;
+        list.forEach(m => {
+            if (m.bye) return;
+            if (!m.court) m.court = String((i % Math.max(1, courts)) + 1);
+            i++;
+        });
+        return list;
+    }
+
+    function seedOrder(size) {
+        let order = [1];
+        while (order.length < size) {
+            const n = order.length * 2;
+            order = order.flatMap(s => [s, n + 1 - s]);
+        }
+        return order;
+    }
+
+    const pow2 = (n) => { let p = 1; while (p < n) p *= 2; return p; };
+
+    function koLabel(teams) {
+        if (teams === 2) return 'Chung kết';
+        if (teams === 4) return 'Bán kết';
+        if (teams === 8) return 'Tứ kết';
+        return `Vòng 1/${teams / 2}`;
+    }
+
+    // Nhánh loại trực tiếp. Ô của vòng 1 lấy từ hạt giống (feed "S:<id>", "S:" = ô trống/bye).
+    function buildKnockout(seedIds, opts = {}) {
+        const ids = seedIds.filter(Boolean);
+        if (ids.length < 2) return [];
+        const size = pow2(ids.length);
+        const slots = seedOrder(size).map(s => ids[s - 1] || '');
+        if (opts.groupOf) separateSameGroup(slots, opts.groupOf);
+        const rounds = Math.log2(size);
+        const out = [];
+        for (let r = 1; r <= rounds; r++) {
+            const count = size / 2 ** r;
+            for (let i = 0; i < count; i++) {
+                const m = newMatch({ id: `K${r}_${i + 1}`, stage: 'ko', rnd: r, slot: i + 1, round: koLabel(count * 2) });
+                if (r === 1) { m.feedA = `S:${slots[i * 2]}`; m.feedB = `S:${slots[i * 2 + 1]}`; } else {
+                    m.feedA = `W:K${r - 1}_${i * 2 + 1}`;
+                    m.feedB = `W:K${r - 1}_${i * 2 + 2}`;
+                }
+                out.push(m);
+            }
+        }
+        if (opts.thirdPlace && rounds >= 2) {
+            out.push(newMatch({ id: 'K3RD', stage: 'ko', rnd: rounds, slot: 9, round: 'Tranh hạng 3', feedA: `L:K${rounds - 1}_1`, feedB: `L:K${rounds - 1}_2` }));
+        }
+        return out;
+    }
+
+    function separateSameGroup(slots, groupOf) {
+        for (let i = 0; i < slots.length; i += 2) {
+            const a = slots[i];
+            const b = slots[i + 1];
+            if (!a || !b || groupOf[a] !== groupOf[b]) continue;
+            for (let j = 0; j < slots.length; j += 2) {
+                if (j === i) continue;
+                const c = slots[j];
+                const d = slots[j + 1];
+                if (d && groupOf[d] !== groupOf[a] && groupOf[b] !== groupOf[c]) { slots[i + 1] = d; slots[j + 1] = b; break; }
+            }
+        }
+    }
+
+    // Loại kép: nhánh thắng (WB), nhánh thua (LB), chung kết tổng (GF).
+    function buildDoubleElim(seedIds) {
+        const ids = seedIds.filter(Boolean);
+        if (ids.length < 4) return buildKnockout(ids);
+        const size = pow2(ids.length);
+        const k = Math.log2(size);
+        const slots = seedOrder(size).map(s => ids[s - 1] || '');
+        const out = [];
+        for (let r = 1; r <= k; r++) {
+            const count = size / 2 ** r;
+            for (let i = 0; i < count; i++) {
+                const m = newMatch({ id: `W${r}_${i + 1}`, stage: 'wb', rnd: r, slot: i + 1, round: r === k ? 'Chung kết nhánh thắng' : `Nhánh thắng · Vòng ${r}` });
+                if (r === 1) { m.feedA = `S:${slots[i * 2]}`; m.feedB = `S:${slots[i * 2 + 1]}`; } else { m.feedA = `W:W${r - 1}_${i * 2 + 1}`; m.feedB = `W:W${r - 1}_${i * 2 + 2}`; }
+                out.push(m);
+            }
+        }
+        const lbRounds = 2 * (k - 1);
+        for (let r = 1; r <= lbRounds; r++) {
+            let count;
+            if (r === 1) count = size / 4;
+            else if (r % 2 === 0) count = size / 2 ** (r / 2 + 1);
+            else count = size / 2 ** ((r + 1) / 2 + 1);
+            for (let i = 0; i < count; i++) {
+                const m = newMatch({ id: `L${r}_${i + 1}`, stage: 'lb', rnd: r, slot: i + 1, round: r === lbRounds ? 'Chung kết nhánh thua' : `Nhánh thua · Vòng ${r}` });
+                if (r === 1) { m.feedA = `L:W1_${i * 2 + 1}`; m.feedB = `L:W1_${i * 2 + 2}`; } else if (r % 2 === 0) {
+                    const wbRound = r / 2 + 1;
+                    const wbCount = size / 2 ** wbRound;
+                    m.feedA = `W:L${r - 1}_${i + 1}`;
+                    m.feedB = `L:W${wbRound}_${wbCount - i}`; // đảo thứ tự để hạn chế gặp lại sớm
+                } else { m.feedA = `W:L${r - 1}_${i * 2 + 1}`; m.feedB = `W:L${r - 1}_${i * 2 + 2}`; }
+                out.push(m);
+            }
+        }
+        out.push(newMatch({ id: 'GF', stage: 'gf', rnd: 1, slot: 1, round: 'Chung kết tổng', feedA: `W:W${k}_1`, feedB: `W:L${lbRounds}_1` }));
+        return out;
+    }
+
+    // ---------------------------------------------------------------- kết quả & cập nhật nhánh
+    function winnerOf(m) {
+        if (!m || !m.done) return null;
+        if (m.bye) return m.teamA || m.teamB || null;
+        if (num(m.scoreA) === num(m.scoreB)) return null;
+        return num(m.scoreA) > num(m.scoreB) ? m.teamA : m.teamB;
+    }
+
+    function loserOf(m) {
+        if (!m || !m.done || m.bye) return null;
+        const w = winnerOf(m);
+        if (!w) return null;
+        return w === m.teamA ? m.teamB : m.teamA;
+    }
+
+    // Tính lại các ô của nhánh từ kết quả trận trước; tự cho đi tiếp khi gặp ô trống (bye).
+    function resolveBracket(matches) {
+        const byId = Object.fromEntries(matches.map(m => [m.id, m]));
+        matches.forEach(m => { if (m.bye) { m.done = false; m.bye = false; } });
+        let changed = true;
+        let guard = 0;
+        while (changed && guard++ < 200) {
+            changed = false;
+            matches.forEach(m => {
+                if (!m.feedA && !m.feedB) return;
+                const slot = (feed) => {
+                    if (!feed) return { final: false, id: '' };
+                    const [kind, ref] = [feed.slice(0, 1), feed.slice(2)];
+                    if (kind === 'S') return { final: true, id: ref || '' };
+                    const src = byId[ref];
+                    if (!src || !src.done) return { final: false, id: '' };
+                    return { final: true, id: (kind === 'W' ? winnerOf(src) : loserOf(src)) || '' };
+                };
+                const a = slot(m.feedA);
+                const b = slot(m.feedB);
+                if (!m.done || m.bye) {
+                    if (m.teamA !== a.id) { m.teamA = a.id; changed = true; }
+                    if (m.teamB !== b.id) { m.teamB = b.id; changed = true; }
+                }
+                if (!m.done && a.final && b.final && (!a.id || !b.id)) {
+                    m.done = true; m.bye = true; m.isLive = false; changed = true;
+                }
+            });
+        }
+        return matches;
+    }
+
+    function isFinishedScore(sa, sb, points, winBy2) {
+        const hi = Math.max(sa, sb);
+        if (hi < points) return false;
+        return winBy2 ? Math.abs(sa - sb) >= 2 : sa !== sb;
+    }
+
+    // ---------------------------------------------------------------- bảng xếp hạng
+    function standings(ids, matches, filter = () => true) {
+        const rows = {};
+        ids.forEach(id => { rows[id] = { id, name: entryName(id), rating: entryRating(id), played: 0, won: 0, lost: 0, pf: 0, pa: 0, gw: 0, gl: 0 }; });
+        const used = matches.filter(m => m.done && !m.bye && filter(m));
+        used.forEach(m => {
+            const a = rows[m.teamA];
+            const b = rows[m.teamB];
+            if (!a || !b) return;
+            const w = winnerOf(m);
+            a.played++; b.played++;
+            if (currentFormat === 'mlp_standard') {
+                const pts = tiePoints(m);
+                a.pf += pts.a; a.pa += pts.b; b.pf += pts.b; b.pa += pts.a;
+                a.gw += num(m.scoreA); a.gl += num(m.scoreB); b.gw += num(m.scoreB); b.gl += num(m.scoreA);
+            } else {
+                a.pf += num(m.scoreA); a.pa += num(m.scoreB); b.pf += num(m.scoreB); b.pa += num(m.scoreA);
+            }
+            if (w === m.teamA) { a.won++; b.lost++; } else if (w === m.teamB) { b.won++; a.lost++; }
+        });
+        // Swiss: trận miễn đấu (bye) tính 1 trận thắng
+        matches.filter(m => m.done && m.bye && m.stage === 'swiss' && filter(m)).forEach(m => {
+            const id = m.teamA || m.teamB;
+            if (rows[id]) { rows[id].won++; rows[id].played++; }
+        });
+        const list = Object.values(rows).map(r => ({ ...r, diff: r.pf - r.pa, gdiff: r.gw - r.gl }));
+        const h2h = (x, y) => {
+            const m = used.find(mm => (mm.teamA === x.id && mm.teamB === y.id) || (mm.teamA === y.id && mm.teamB === x.id));
+            const w = m ? winnerOf(m) : null;
+            return w === x.id ? -1 : (w === y.id ? 1 : 0);
+        };
+        list.sort((x, y) => (y.won - x.won)
+            || (list.filter(r => r.won === x.won).length === 2 ? h2h(x, y) : 0)
+            || (y.gdiff - x.gdiff)
+            || (y.diff - x.diff)
+            || (y.pf - x.pf)
+            || (y.rating - x.rating));
+        list.forEach((r, i) => { r.rank = i + 1; });
+        return list;
+    }
+
+    // Xếp hạng cá nhân cho Xoay cặp
+    function individualStandings(matches) {
+        const rows = {};
+        approved().forEach(a => { rows[a.id] = { id: a.id, name: a.name, rating: rating(a), played: 0, won: 0, lost: 0, pf: 0, pa: 0 }; });
+        matches.filter(m => m.done && !m.bye).forEach(m => {
+            const aWin = num(m.scoreA) > num(m.scoreB);
+            [[m.pa1, m.pa2, num(m.scoreA), num(m.scoreB), aWin], [m.pb1, m.pb2, num(m.scoreB), num(m.scoreA), !aWin]].forEach(([p1, p2, f, ag, win]) => {
+                [p1, p2].forEach(pid => {
+                    const r = rows[pid];
+                    if (!r) return;
+                    r.played++; r.pf += f; r.pa += ag;
+                    if (win) r.won++; else r.lost++;
+                });
+            });
+        });
+        const list = Object.values(rows).map(r => ({ ...r, diff: r.pf - r.pa }));
+        list.sort((x, y) => (y.won - x.won) || (y.diff - x.diff) || (y.pf - x.pf) || (y.rating - x.rating));
+        list.forEach((r, i) => { r.rank = i + 1; });
+        return list;
+    }
+
+    // ---------------------------------------------------------------- MLP chuẩn
+    function tiePoints(m) {
+        let a = 0;
+        let b = 0;
+        MLP_GAMES.forEach(g => { a += num(m[`${g.key}a`]); b += num(m[`${g.key}b`]); });
+        a += num(m.dba); b += num(m.dbb);
+        return { a, b };
+    }
+
+    function tieGameWinner(m, key, points, winBy2) {
+        const sa = num(m[`${key}a`]);
+        const sb = num(m[`${key}b`]);
+        if (!isFinishedScore(sa, sb, points, winBy2)) return '';
+        return sa > sb ? 'A' : 'B';
+    }
+
+    function recomputeTie(m, cfg) {
+        let wa = 0;
+        let wb = 0;
+        MLP_GAMES.forEach(g => {
+            const w = tieGameWinner(m, g.key, cfg.points, cfg.winBy2);
+            if (w === 'A') wa++; else if (w === 'B') wb++;
+        });
+        const dbW = (wa === 2 && wb === 2) ? tieGameWinner(m, 'db', cfg.dbPoints || 21, cfg.winBy2) : '';
+        m.scoreA = wa + (dbW === 'A' ? 1 : 0);
+        m.scoreB = wb + (dbW === 'B' ? 1 : 0);
+        m.done = wa >= 3 || wb >= 3 || Boolean(dbW);
+        const anyPts = tiePoints(m);
+        m.isLive = !m.done && (anyPts.a + anyPts.b) > 0;
+        return m;
+    }
+
+    function toTies(matches) {
+        return matches.map(m => {
+            const t = newMatch({ ...m, id: m.id, stage: 'tie', round: m.round, teamA: m.teamA, teamB: m.teamB });
+            MLP_GAMES.forEach(g => { t[`${g.key}a`] = 0; t[`${g.key}b`] = 0; });
+            t.dba = 0; t.dbb = 0;
+            return t;
+        });
+    }
+
+    function suggestedLineup(teamId) {
+        const mem = membersOf(teamId);
+        const men = mem.filter(a => a.gender !== 'Nữ').sort((a, b) => rating(b) - rating(a));
+        const women = mem.filter(a => a.gender === 'Nữ').sort((a, b) => rating(b) - rating(a));
+        const nm = (a) => (a ? a.name : '?');
+        return {
+            g1: `${nm(men[0])} + ${nm(men[1])}`,
+            g2: `${nm(women[0])} + ${nm(women[1])}`,
+            g3: `${nm(men[0])} + ${nm(women[0])}`,
+            g4: `${nm(men[1])} + ${nm(women[1])}`,
+            db: 'Cả đội, xoay vòng mỗi 4 điểm'
+        };
+    }
+
+    // ---------------------------------------------------------------- Xoay cặp cá nhân
+    function buildRotatingRounds(players, rounds, courts) {
+        const partner = {};
+        const opp = {};
+        const byes = {};
+        const key = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+        const rmap = Object.fromEntries(players.map(p => [p.id, rating(p)]));
+        const out = [];
+        for (let r = 1; r <= rounds; r++) {
+            const sitCount = players.length % 4;
+            // Người nghỉ: ưu tiên người nghỉ ít lượt nhất
+            const ordered = [...players].sort(() => Math.random() - 0.5).sort((a, b) => num(byes[a.id]) - num(byes[b.id]));
+            const sitting = sitCount ? ordered.slice(0, sitCount) : [];
+            sitting.forEach(p => { byes[p.id] = num(byes[p.id]) + 1; });
+            const active = players.filter(p => !sitting.includes(p)).map(p => p.id);
+            let best = null;
+            for (let attempt = 0; attempt < 250; attempt++) {
+                const shuffled = [...active].sort(() => Math.random() - 0.5);
+                let cost = 0;
+                const games = [];
+                for (let i = 0; i + 3 < shuffled.length; i += 4) {
+                    const q = shuffled.slice(i, i + 4);
+                    const options = [[[q[0], q[1]], [q[2], q[3]]], [[q[0], q[2]], [q[1], q[3]]], [[q[0], q[3]], [q[1], q[2]]]];
+                    let bo = null;
+                    options.forEach(([A, B]) => {
+                        const c = num(partner[key(A[0], A[1])]) * 10 + num(partner[key(B[0], B[1])]) * 10
+                            + A.reduce((s, x) => s + B.reduce((t, y) => t + num(opp[key(x, y)]), 0), 0)
+                            + Math.abs((rmap[A[0]] + rmap[A[1]]) - (rmap[B[0]] + rmap[B[1]]));
+                        if (!bo || c < bo.c) bo = { A, B, c };
+                    });
+                    cost += bo.c;
+                    games.push(bo);
+                }
+                if (!best || cost < best.cost) best = { cost, games };
+            }
+            (best ? best.games : []).forEach((g, k) => {
+                partner[key(g.A[0], g.A[1])] = num(partner[key(g.A[0], g.A[1])]) + 1;
+                partner[key(g.B[0], g.B[1])] = num(partner[key(g.B[0], g.B[1])]) + 1;
+                g.A.forEach(x => g.B.forEach(y => { opp[key(x, y)] = num(opp[key(x, y)]) + 1; }));
+                out.push(newMatch({
+                    id: `R${r}_${k + 1}`, stage: 'rot', rnd: r, round: `Lượt ${r}`,
+                    pa1: g.A[0], pa2: g.A[1], pb1: g.B[0], pb2: g.B[1],
+                    court: String((k % Math.max(1, courts)) + 1),
+                    sitOut: k === 0 ? sitting.map(p => p.id).join(',') : ''
+                }));
+            });
+        }
+        return out;
+    }
+
+    // ---------------------------------------------------------------- Swiss
+    function swissNextRound(ids, matches, round, cfg) {
+        const table = standings(ids, matches);
+        const order = table.map(r => r.id);
+        const played = new Set(matches.filter(m => m.stage === 'swiss' && m.teamA && m.teamB).map(m => [m.teamA, m.teamB].sort().join('|')));
+        const hadBye = new Set(matches.filter(m => m.stage === 'swiss' && m.bye).map(m => m.teamA || m.teamB));
+        let pool = round === 1 ? [...ids].sort((a, b) => entryRating(b) - entryRating(a)) : order;
+        const out = [];
+        let byeId = '';
+        if (pool.length % 2) {
+            const cand = [...pool].reverse().find(id => !hadBye.has(id)) || pool[pool.length - 1];
+            byeId = cand;
+            pool = pool.filter(id => id !== cand);
+        }
+        if (round === 1) {
+            const half = pool.length / 2;
+            for (let i = 0; i < half; i++) out.push([pool[i], pool[i + half]]);
+        } else {
+            const left = [...pool];
+            while (left.length) {
+                const a = left.shift();
+                let idx = left.findIndex(b => !played.has([a, b].sort().join('|')));
+                if (idx < 0) idx = 0;
+                const b = left.splice(idx, 1)[0];
+                out.push([a, b]);
+            }
+        }
+        const list = out.map(([a, b], k) => newMatch({ id: `S${round}_${k + 1}`, stage: 'swiss', rnd: round, round: `Vòng ${round}`, teamA: a, teamB: b, court: String((k % Math.max(1, cfg.courts)) + 1) }));
+        if (byeId) list.push(newMatch({ id: `S${round}_BYE`, stage: 'swiss', rnd: round, round: `Vòng ${round} · Miễn đấu`, teamA: byeId, teamB: '', done: true, bye: true }));
+        return list;
+    }
+
+    // ---------------------------------------------------------------- Vua sân
+    function kotcRound(order, round, courts) {
+        const list = [];
+        for (let c = 0; c < courts; c++) {
+            list.push(newMatch({ id: `C${round}_${c + 1}`, stage: 'kotc', rnd: round, round: `Lượt ${round} · Sân ${c + 1}${c === 0 ? ' (Sân Vua)' : ''}`, court: String(c + 1), courtRank: c + 1, teamA: order[c * 2], teamB: order[c * 2 + 1] }));
+        }
+        return list;
+    }
+
+    function kotcNextOrder(prev, courts, queue) {
+        const W = (c) => winnerOf(prev[c]);
+        const L = (c) => loserOf(prev[c]);
+        const next = [];
+        const q = [...queue];
+        for (let c = 0; c < courts; c++) {
+            if (courts === 1) { next.push(W(0), L(0)); break; }
+            if (c === 0) next.push(W(0), W(1));
+            else if (c === courts - 1) {
+                // Sân cuối: người thua sân trên rơi xuống; người thua sân cuối nhường chỗ cho người đang chờ (nếu có)
+                let stay = L(c);
+                if (q.length) { q.push(stay); stay = q.shift(); }
+                next.push(L(c - 1), stay);
+            } else next.push(L(c - 1), W(c + 1));
+        }
+        return { order: next, queue: q };
+    }
+
+    // ---------------------------------------------------------------- xếp & tạo lịch (BTC)
+    function readCfgFromPanel() {
+        const cfg = getFmt().cfg;
+        document.querySelectorAll('[data-fmt-cfg]').forEach(el => {
+            const k = el.dataset.fmtCfg;
+            if (el.type === 'checkbox') cfg[k] = el.checked;
+            else if (el.type === 'number') cfg[k] = Math.max(0, parseInt(el.value, 10) || 0);
+            else cfg[k] = el.value;
+        });
+        cfg.points = Math.max(1, Math.min(99, cfg.points || 11));
+        cfg.courts = Math.max(1, Math.min(30, cfg.courts || 2));
+        return cfg;
+    }
+
+    async function arrange() {
+        if (!isBtcMode()) { showToast('Chỉ chế độ BTC mới được xếp và tạo lịch thi đấu.'); return; }
+        const cfg = readCfgFromPanel();
+        const list = approved();
+        if (list.length < 2) { showToast('⚠️ Cần ít nhất 2 VĐV đã duyệt.'); return; }
+        if ((appState.matches || []).length && !(await uiConfirm({
+            title: 'Tạo lại lịch thi đấu?',
+            message: 'Lịch, tỷ số và cách xếp cặp hiện tại sẽ được thay mới.',
+            confirmText: 'Tạo lại',
+            danger: true
+        }))) return;
+
+        let matches = [];
+        const fmtPatch = { cfg, round: 0, koBuilt: false, queue: [] };
+        if (currentFormat === 'rotating') {
+            if (list.length < 4) { showToast('⚠️ Xoay cặp cần ít nhất 4 VĐV đã duyệt.'); return; }
+            appState.teams = {};
+            list.forEach(a => { a.teamId = ''; });
+            matches = buildRotatingRounds(list, Math.max(1, cfg.rounds || 5), cfg.courts);
+        } else {
+            const { ids, rest } = buildEntries(cfg);
+            if (ids.length < 2) { showToast('⚠️ Chưa đủ cặp / VĐV để tạo lịch.'); return; }
+            if (rest.length) showToast(`ℹ️ ${rest.length} VĐV chưa có cặp, đang ở danh sách dự bị.`);
+            if (['doubles_fixed', 'doubles_balanced', 'singles'].includes(currentFormat)) {
+                if (cfg.structure === 'ko') {
+                    matches = buildKnockout([...ids].sort((a, b) => entryRating(b) - entryRating(a)), { thirdPlace: cfg.thirdPlace });
+                    fmtPatch.koBuilt = true;
+                } else {
+                    const groups = seedGroups(ids, cfg.structure === 'rr' ? 1 : Math.max(1, cfg.groups || 2));
+                    matches = groupMatches(groups);
+                }
+            } else if (currentFormat === 'double_elim') {
+                matches = buildDoubleElim([...ids].sort((a, b) => entryRating(b) - entryRating(a)));
+                fmtPatch.koBuilt = true;
+            } else if (currentFormat === 'swiss') {
+                matches = swissNextRound(ids, [], 1, cfg);
+                fmtPatch.round = 1;
+            } else if (currentFormat === 'king_court') {
+                const sorted = [...ids].sort((a, b) => entryRating(b) - entryRating(a));
+                const courts = Math.floor(sorted.length / 2);
+                const usedCourts = Math.min(courts, Math.max(1, cfg.courts || courts));
+                matches = kotcRound(sorted, 1, usedCourts);
+                fmtPatch.queue = sorted.slice(usedCourts * 2);
+                fmtPatch.round = 1;
+                cfg.courts = usedCourts;
+            }
+            resolveBracket(matches);
+            assignCourts(matches, cfg.courts);
+        }
+        appState.matches = matches;
+        appState.teamsArranged = Object.keys(appState.teams || {}).length >= 2;
+        appState.fmt = { ...fmtPatch, type: currentFormat };
+        afterChange(matches, true);
+        showToast(`⚡ Đã tạo ${matches.filter(m => !m.bye).length} trận theo thể thức ${FORMATS[currentFormat].name}!`);
+    }
+
+    async function buildKoFromGroups() {
+        if (!isBtcMode()) return;
+        const f = getFmt();
+        const groupMs = appState.matches.filter(m => m.stage === 'group');
+        if (!groupMs.length || groupMs.some(m => !m.done)) { showToast('Vòng bảng chưa kết thúc.'); return; }
+        if (f.koBuilt && !(await uiConfirm({ title: 'Tạo lại vòng loại trực tiếp?', message: 'Kết quả nhánh hiện tại sẽ bị xóa.', confirmText: 'Tạo lại', danger: true }))) return;
+        const groups = [...new Set(groupMs.map(m => m.group))].sort();
+        const tables = groups.map(g => standings(idsOfGroup(g), groupMs, m => m.group === g));
+        const seeds = [];
+        const groupOf = {};
+        for (let pos = 0; pos < f.cfg.advance; pos++) {
+            const tier = tables.map((t, gi) => (t[pos] ? { ...t[pos], group: groups[gi] } : null)).filter(Boolean);
+            tier.sort((x, y) => (y.won - x.won) || (y.diff - x.diff) || (y.pf - x.pf));
+            tier.forEach(r => { seeds.push(r.id); groupOf[r.id] = r.group; });
+        }
+        const ko = buildKnockout(seeds, { groupOf, thirdPlace: f.cfg.thirdPlace });
+        resolveBracket(ko);
+        assignCourts(ko, f.cfg.courts);
+        appState.matches = [...groupMs, ...ko];
+        saveFmt({ koBuilt: true });
+        afterChange(appState.matches, true);
+        showToast(`🏆 Đã tạo vòng loại trực tiếp cho ${seeds.length} đội / cặp.`);
+    }
+
+    function idsOfGroup(g) {
+        const set = new Set();
+        appState.matches.filter(m => m.stage === 'group' && m.group === g).forEach(m => { set.add(m.teamA); set.add(m.teamB); });
+        return [...set].filter(Boolean);
+    }
+
+    async function nextRound() {
+        if (!isBtcMode()) return;
+        const f = getFmt();
+        const cur = appState.matches.filter(m => m.rnd === f.round && (m.stage === 'swiss' || m.stage === 'kotc'));
+        if (cur.some(m => !m.done)) { showToast('Lượt hiện tại chưa đánh xong.'); return; }
+        const next = f.round + 1;
+        if (next > (f.cfg.rounds || 1)) { showToast('Đã đủ số vòng BTC cài đặt.'); return; }
+        let add = [];
+        let queue = f.queue;
+        if (currentFormat === 'swiss') add = swissNextRound(entryIds(), appState.matches, next, f.cfg);
+        if (currentFormat === 'king_court') {
+            const prev = cur.sort((a, b) => num(a.courtRank) - num(b.courtRank));
+            const r = kotcNextOrder(prev, prev.length, f.queue);
+            add = kotcRound(r.order, next, prev.length);
+            queue = r.queue;
+        }
+        appState.matches = [...appState.matches, ...add];
+        saveFmt({ round: next, queue });
+        afterChange(add, true);
+        showToast(`▶ Đã tạo lượt ${next}.`);
+    }
+
+    function afterChange(changedMatches, structural) {
+        if (structural) {
+            saveState();
+        } else {
+            pushMatchScores(changedMatches);
+            saveState();
+        }
+        if (typeof populateTeamSelects === 'function') populateTeamSelects();
+        if (typeof syncDynamicSummaries === 'function') syncDynamicSummaries();
+        if (typeof syncRoleUI === 'function') syncRoleUI();
+        if (typeof renderTeamsView === 'function') renderTeamsView();
+        renderOperationsView();
+    }
+
+    // ---------------------------------------------------------------- tỷ số (Trọng tài / BTC)
+    function findMatch(id) {
+        return (appState.matches || []).find(m => m.id === id);
+    }
+
+    function guard() {
+        if (!canScoreMatches()) {
+            showToast('Chế độ Khách chỉ xem tỷ số. Nhấn biểu tượng 🛡️ trên header để mở Trọng tài / BTC.');
+            return false;
+        }
+        return true;
+    }
+
+    function applyScore(m, side, value) {
+        const cfg = getFmt().cfg;
+        if (side === 'A') m.scoreA = Math.max(0, value); else m.scoreB = Math.max(0, value);
+        if (isFinishedScore(num(m.scoreA), num(m.scoreB), cfg.points, cfg.winBy2)) {
+            m.done = true;
+            m.isLive = false;
+            if (m.feedA || m.feedB || isBracketFormat()) resolveBracket(appState.matches);
+            showToast(`🏆 Kết thúc trận ${m.id}: ${m.scoreA} - ${m.scoreB}`);
+        } else {
+            m.isLive = num(m.scoreA) + num(m.scoreB) > 0;
+        }
+        afterChange([m], false);
+    }
+
+    const isBracketFormat = () => appState.matches.some(m => m.feedA || m.feedB);
+
+    function score(id, side, delta) {
+        if (!guard()) return;
+        const m = findMatch(id);
+        if (!m || m.done || !m.teamA && !m.pa1) return;
+        if (m.stage !== 'rot' && (!m.teamA || !m.teamB)) { showToast('Trận chưa xác định đủ 2 bên.'); return; }
+        applyScore(m, side, (side === 'A' ? num(m.scoreA) : num(m.scoreB)) + delta);
+    }
+
+    function setScore(id, side, raw) {
+        if (!guard()) return;
+        const m = findMatch(id);
+        if (!m || m.done) { renderOperationsView(); return; }
+        applyScore(m, side, parseInt(raw, 10) || 0);
+    }
+
+    function finish(id) {
+        if (!guard()) return;
+        const m = findMatch(id);
+        if (!m) return;
+        if (m.stage === 'tie') { showToast('Trận đồng đội tự kết thúc khi đủ số trận thắng.'); return; }
+        if (num(m.scoreA) === num(m.scoreB)) { showToast('Tỷ số đang hòa, chưa thể chốt.'); return; }
+        m.done = true;
+        m.isLive = false;
+        resolveBracket(appState.matches);
+        afterChange([m], false);
+    }
+
+    function reopen(id) {
+        if (!guard()) return;
+        const m = findMatch(id);
+        if (!m) return;
+        const dependents = appState.matches.filter(x => (x.feedA || '').slice(2) === m.id || (x.feedB || '').slice(2) === m.id);
+        const started = dependents.find(x => !x.bye && (x.done || num(x.scoreA) + num(x.scoreB) > 0));
+        if (started) { showToast(`Trận sau (${started.round}) đã bắt đầu, không thể sửa trận này.`); return; }
+        const f = getFmt();
+        if ((m.stage === 'swiss' || m.stage === 'kotc') && m.rnd < f.round) { showToast('Đã sang lượt sau, không thể sửa trận này.'); return; }
+        if (m.stage === 'group' && f.koBuilt) { showToast('Đã tạo vòng loại trực tiếp, không thể sửa trận vòng bảng.'); return; }
+        m.done = false;
+        if (m.stage === 'tie') { m.isLive = true; } else {
+            // Lùi 1 điểm của bên thắng để trận không tự kết thúc lại
+            if (num(m.scoreA) > num(m.scoreB)) m.scoreA = num(m.scoreA) - 1; else m.scoreB = num(m.scoreB) - 1;
+            m.isLive = true;
+        }
+        resolveBracket(appState.matches);
+        afterChange([m], false);
+    }
+
+    function subScore(id, key, side, delta) {
+        if (!guard()) return;
+        const m = findMatch(id);
+        if (!m || m.done) return;
+        const cfg = getFmt().cfg;
+        const pts = key === 'db' ? (cfg.dbPoints || 21) : cfg.points;
+        const fa = `${key}a`;
+        const fb = `${key}b`;
+        if (isFinishedScore(num(m[fa]), num(m[fb]), pts, cfg.winBy2) && delta > 0) { showToast('Trận nhỏ này đã kết thúc.'); return; }
+        const f = side === 'A' ? fa : fb;
+        m[f] = Math.max(0, num(m[f]) + delta);
+        recomputeTie(m, cfg);
+        if (m.done) showToast(`🏆 ${entryName(winnerOf(m))} thắng ${Math.max(m.scoreA, m.scoreB)}-${Math.min(m.scoreA, m.scoreB)}!`);
+        afterChange([m], false);
+    }
+
+    // ---------------------------------------------------------------- live
+    function liveCount() {
+        return (appState.matches || []).filter(m => m.isLive && !m.done).length;
+    }
+
+    function isMatchFinished(m) {
+        return Boolean(m && m.done);
+    }
+
+    // ---------------------------------------------------------------- giao diện: bảng BTC
+    function field(label, inner, cls = '') {
+        return `<div class="${cls}"><label class="block text-xs font-bold text-td-textMain uppercase mb-1">${label}</label>${inner}</div>`;
+    }
+
+    const inputCls = 'w-full px-3.5 py-2.5 rounded-2xl border border-td-border bg-white text-sm font-bold text-td-dark outline-none focus:border-td-primary';
+
+    function numInput(key, val, min, max) {
+        return `<input type="number" data-fmt-cfg="${key}" min="${min}" max="${max}" value="${val}" class="${inputCls}">`;
+    }
+
+    function selectInput(key, val, options) {
+        return `<select data-fmt-cfg="${key}" class="${inputCls}">${Object.entries(options).map(([k, v]) => `<option value="${k}" ${String(val) === k ? 'selected' : ''}>${v}</option>`).join('')}</select>`;
+    }
+
+    function checkInput(key, val, label) {
+        return `<label class="inline-flex items-center gap-2 text-sm font-bold text-td-dark"><input type="checkbox" data-fmt-cfg="${key}" ${val ? 'checked' : ''} class="w-4 h-4"> ${label}</label>`;
+    }
+
+    function renderBtcPanel() {
+        const panel = document.getElementById('btc-format-panel');
+        const rulesRow = document.getElementById('btc-mlp-rules-row');
+        const arrangeRow = document.getElementById('btc-mlp-arrange-row');
+        const title = document.getElementById('btc-panel-title');
+        if (!panel) return;
+        if (!isFormatMode()) {
+            panel.classList.add('hidden');
+            rulesRow?.classList.remove('hidden');
+            arrangeRow?.classList.remove('hidden');
+            if (title) title.textContent = 'Duyệt Hồ Sơ VĐV, Cấu Hình Cuộn Sóng & Xếp Đội Tạo Lịch';
+            return;
+        }
+        rulesRow?.classList.add('hidden');
+        arrangeRow?.classList.toggle('hidden', currentFormat !== 'mlp_standard');
+        if (title) title.textContent = `Duyệt Hồ Sơ VĐV & Tạo Lịch · ${FORMATS[currentFormat].name}`;
+        const { cfg, round, koBuilt } = getFmt();
+        const fields = [];
+        const isGroupFamily = ['doubles_fixed', 'doubles_balanced', 'singles'].includes(currentFormat);
+        if (isGroupFamily) {
+            fields.push(field('Cấu trúc giải', selectInput('structure', cfg.structure, STRUCTURES), 'sm:col-span-4'));
+            fields.push(field('Số bảng', numInput('groups', cfg.groups, 1, 16), 'sm:col-span-2'));
+            fields.push(field('Số đội đi tiếp / bảng', numInput('advance', cfg.advance, 1, 8), 'sm:col-span-2'));
+        }
+        if (['doubles_fixed', 'doubles_balanced'].includes(currentFormat) || (['king_court', 'swiss', 'double_elim'].includes(currentFormat) && cfg.unit !== 'single')) {
+            fields.push(field('Cách ghép cặp', selectInput('pairing', cfg.pairing, PAIRINGS), 'sm:col-span-4'));
+        }
+        if (['king_court', 'swiss', 'double_elim'].includes(currentFormat)) {
+            fields.push(field('Đơn vị thi đấu', selectInput('unit', cfg.unit, { pair: 'Cặp đôi', single: 'Cá nhân (đánh đơn)' }), 'sm:col-span-3'));
+        }
+        if (['rotating', 'king_court', 'swiss'].includes(currentFormat)) {
+            fields.push(field(currentFormat === 'swiss' ? 'Số vòng' : 'Số lượt', numInput('rounds', cfg.rounds, 1, 30), 'sm:col-span-2'));
+        }
+        fields.push(field(currentFormat === 'mlp_standard' ? 'Điểm mỗi trận nhỏ' : 'Điểm kết thúc trận', numInput('points', cfg.points, 1, 99), 'sm:col-span-2'));
+        if (currentFormat === 'mlp_standard') fields.push(field('Điểm Dreambreaker', numInput('dbPoints', cfg.dbPoints || 21, 1, 99), 'sm:col-span-2'));
+        fields.push(field('Số sân', numInput('courts', cfg.courts, 1, 30), 'sm:col-span-2'));
+        const checks = [checkInput('winBy2', cfg.winBy2, 'Thắng cách 2 điểm')];
+        if (isGroupFamily) checks.push(checkInput('thirdPlace', cfg.thirdPlace, 'Có trận tranh hạng 3'));
+
+        const groupMs = (appState.matches || []).filter(m => m.stage === 'group');
+        const groupDone = groupMs.length > 0 && groupMs.every(m => m.done);
+        const extra = [];
+        if (isGroupFamily && cfg.structure === 'group_ko' && groupMs.length) {
+            extra.push(`<button type="button" onclick="TDF.buildKoFromGroups()" ${groupDone ? '' : 'disabled'} class="px-4 py-2.5 rounded-2xl bg-amber-500 disabled:opacity-40 text-white text-xs sm:text-sm font-extrabold">🏆 ${koBuilt ? 'Tạo lại' : 'Tạo'} vòng loại trực tiếp</button>`);
+        }
+        if (['swiss', 'king_court'].includes(currentFormat) && round > 0) {
+            extra.push(`<button type="button" onclick="TDF.nextRound()" class="px-4 py-2.5 rounded-2xl bg-amber-500 text-white text-xs sm:text-sm font-extrabold">▶ Tạo lượt ${round + 1} / ${cfg.rounds}</button>`);
+        }
+        const arrangeBtn = currentFormat === 'mlp_standard'
+            ? `<p class="text-xs text-td-textMuted">Chọn số đội, số VĐV / đội ở hàng bên dưới rồi bấm <strong>⚡ Xếp đội & Tạo lịch thi đấu</strong>. Mỗi lượt gặp nhau gồm 4 trận nhỏ, hòa 2-2 đánh Dreambreaker.</p>`
+            : `<button type="button" onclick="TDF.arrange()" class="px-5 py-2.5 rounded-2xl btn-td-primary text-xs sm:text-sm font-extrabold shadow-md">⚡ ${currentFormat === 'rotating' ? 'Tạo lịch xoay cặp' : 'Xếp cặp & Tạo lịch thi đấu'}</button>`;
+
+        panel.classList.remove('hidden');
+        panel.innerHTML = `
+            <div class="p-4 rounded-2xl bg-teal-50/60 border border-td-primary/25 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <div class="text-xs font-extrabold uppercase tracking-wider text-td-primary">Thể thức (chọn trên Tam Điệp PickleHub)</div>
+                        <div class="font-display font-extrabold text-base text-td-dark">${esc(FORMATS[currentFormat].name)}</div>
+                        <div class="text-xs text-td-textMuted">${esc(FORMATS[currentFormat].short)}</div>
+                    </div>
+                </div>
+                <div class="grid sm:grid-cols-12 gap-3 items-end">${fields.join('')}</div>
+                <div class="flex flex-wrap items-center gap-4">${checks.join('')}</div>
+                <div class="flex flex-wrap items-center gap-2 pt-1">${arrangeBtn}${extra.join('')}</div>
+            </div>`;
+        panel.querySelectorAll('[data-fmt-cfg="unit"], [data-fmt-cfg="structure"]').forEach(el => el.addEventListener('change', () => {
+            saveFmt({ cfg: readCfgFromPanel() });
+            renderBtcPanel();
+        }));
+    }
+
+    // ---------------------------------------------------------------- giao diện: điều hành
+    function stdTable(rows, opts = {}) {
+        const adv = opts.advance || 0;
+        const showGames = currentFormat === 'mlp_standard';
+        return `<div class="overflow-x-auto"><table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead><tr class="bg-slate-50 text-slate-500 text-xs font-bold uppercase tracking-wider border-b border-td-border">
+                <th class="py-3 pl-4 pr-2">Hạng</th><th class="py-3 px-2">${opts.who || 'Đội / cặp'}</th>
+                <th class="py-3 px-2 text-center">Trình</th><th class="py-3 px-2 text-center">Trận</th>
+                <th class="py-3 px-2 text-center">T-B</th>${showGames ? '<th class="py-3 px-2 text-center">Trận nhỏ</th>' : ''}
+                <th class="py-3 pl-2 pr-4 text-right">Hiệu số</th>
+            </tr></thead>
+            <tbody>${rows.map(r => `<tr class="border-b border-slate-100 last:border-none ${adv && r.rank <= adv ? 'bg-emerald-50/70' : ''}">
+                <td class="py-3 pl-4 pr-2 font-mono font-black ${r.rank === 1 ? 'text-[#B45309]' : 'text-slate-600'}">${r.rank === 1 ? '🥇' : '#'}${r.rank}</td>
+                <td class="py-3 px-2 font-extrabold text-td-dark">${esc(r.name)}${opts.courtOf && opts.courtOf[r.id] ? ` <span class="text-xs text-td-orange font-bold">· Sân ${opts.courtOf[r.id]}</span>` : ''}</td>
+                <td class="py-3 px-2 text-center font-mono text-slate-600">${Number(r.rating || 0).toFixed(2)}</td>
+                <td class="py-3 px-2 text-center font-mono">${r.played}</td>
+                <td class="py-3 px-2 text-center font-mono font-bold">${r.won}-${r.lost}</td>
+                ${showGames ? `<td class="py-3 px-2 text-center font-mono">${r.gw}-${r.gl}</td>` : ''}
+                <td class="py-3 pl-2 pr-4 text-right font-mono font-black ${r.diff > 0 ? 'text-emerald-700' : (r.diff < 0 ? 'text-rose-600' : 'text-slate-600')}">${r.diff > 0 ? '+' : ''}${r.diff}</td>
+            </tr>`).join('') || `<tr><td colspan="7" class="py-6 text-center text-td-textMuted">Chưa có dữ liệu.</td></tr>`}</tbody>
+        </table></div>`;
+    }
+
+    function card(title, inner, note = '') {
+        return `<div class="bg-td-card rounded-3xl border border-td-border shadow-sm overflow-hidden">
+            <div class="px-4 sm:px-6 py-3.5 bg-gradient-to-r from-[#004A4D] to-[#00686B] text-white flex flex-wrap items-center justify-between gap-2">
+                <h3 class="font-display font-extrabold text-sm sm:text-base">${title}</h3>
+                ${note ? `<span class="text-xs text-amber-200 font-semibold">${note}</span>` : ''}
+            </div>${inner}</div>`;
+    }
+
+    function bracketHtml(list, title) {
+        if (!list.length) return '';
+        const rounds = [...new Set(list.map(m => m.rnd))].sort((a, b) => a - b);
+        const box = (m) => {
+            const w = winnerOf(m);
+            const row = (side) => {
+                const id = side === 'A' ? m.teamA : m.teamB;
+                const sc = side === 'A' ? m.scoreA : m.scoreB;
+                return `<div class="flex justify-between gap-2 px-2.5 py-1.5 ${w && w === id ? 'bg-emerald-50 font-extrabold text-emerald-900' : ''}">
+                    <span class="truncate">${id ? esc(entryName(id)) : (m.bye ? '<span class="text-slate-300">—</span>' : '<span class="text-slate-400 italic">Chờ</span>')}</span>
+                    <span class="font-mono">${m.bye || (!m.done && !m.isLive) ? '' : num(sc)}</span></div>`;
+            };
+            return `<div class="bg-white rounded-xl border ${m.isLive && !m.done ? 'border-rose-400' : 'border-slate-200'} text-xs sm:text-sm overflow-hidden ${m.bye ? 'opacity-60' : ''}">
+                <div class="px-2.5 pt-1 text-[10px] font-bold text-slate-400">${esc(m.id)}</div>${row('A')}<div class="border-t border-slate-100"></div>${row('B')}</div>`;
+        };
+        return card(title, `<div class="overflow-x-auto p-4"><div class="flex gap-4">${rounds.map(r => {
+            const ms = list.filter(m => m.rnd === r).sort((a, b) => num(a.slot) - num(b.slot));
+            return `<div class="min-w-[210px] flex flex-col"><div class="text-xs font-black uppercase tracking-wider text-td-dark mb-2">${esc(ms[0].round)}</div>
+                <div class="flex flex-col justify-around flex-1 gap-3">${ms.map(box).join('')}</div></div>`;
+        }).join('')}</div></div>`);
+    }
+
+    function renderStandingsArea() {
+        const box = document.getElementById('format-standings');
+        if (!box) return;
+        const ms = appState.matches || [];
+        const f = getFmt();
+        const parts = [];
+        if (!ms.length) {
+            box.innerHTML = card(`Bảng xếp hạng · ${esc(FORMATS[currentFormat].name)}`, `<div class="p-6 text-center text-sm text-td-textMuted">Ban Tổ Chức chưa tạo lịch thi đấu.</div>`);
+            return;
+        }
+        if (currentFormat === 'rotating') {
+            parts.push(card('Bảng xếp hạng cá nhân', stdTable(individualStandings(ms), { who: 'VĐV' }), 'Xếp theo số trận thắng → hiệu số'));
+        } else if (currentFormat === 'mlp_standard') {
+            parts.push(card('Bảng xếp hạng đồng đội', stdTable(standings(entryIds(), ms)), 'Thắng lượt → trận nhỏ → hiệu số điểm'));
+        } else if (['doubles_fixed', 'doubles_balanced', 'singles'].includes(currentFormat)) {
+            const groupMs = ms.filter(m => m.stage === 'group');
+            const groups = [...new Set(groupMs.map(m => m.group))].sort();
+            if (groups.length) {
+                const adv = f.cfg.structure === 'group_ko' ? f.cfg.advance : 0;
+                parts.push(`<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">${groups.map(g => card(groups.length > 1 ? `Bảng ${g}` : 'Bảng xếp hạng', stdTable(standings(idsOfGroup(g), groupMs, m => m.group === g), { advance: adv }), adv ? `Tô xanh: ${adv} đội đi tiếp` : '')).join('')}</div>`);
+            }
+            parts.push(bracketHtml(ms.filter(m => m.stage === 'ko' && m.id !== 'K3RD'), 'Nhánh loại trực tiếp'));
+            const third = ms.find(m => m.id === 'K3RD');
+            if (third) parts.push(bracketHtml([third], 'Tranh hạng 3'));
+        } else if (currentFormat === 'double_elim') {
+            parts.push(bracketHtml(ms.filter(m => m.stage === 'wb' || m.stage === 'ko'), 'Nhánh thắng'));
+            parts.push(bracketHtml(ms.filter(m => m.stage === 'lb'), 'Nhánh thua'));
+            parts.push(bracketHtml(ms.filter(m => m.stage === 'gf'), 'Chung kết tổng'));
+        } else if (currentFormat === 'swiss') {
+            parts.push(card(`Bảng xếp hạng · Vòng ${f.round}/${f.cfg.rounds}`, stdTable(standings(entryIds(), ms)), 'Thắng → hiệu số; miễn đấu tính 1 trận thắng'));
+        } else if (currentFormat === 'king_court') {
+            const cur = ms.filter(m => m.stage === 'kotc' && m.rnd === f.round);
+            const courtOf = {};
+            cur.forEach(m => { [m.teamA, m.teamB].forEach(id => { if (id) courtOf[id] = m.courtRank; }); });
+            const king = cur.find(m => m.courtRank === 1);
+            const kingNote = king && king.done ? `👑 Vua sân lượt ${f.round}: ${entryName(winnerOf(king))}` : `Lượt ${f.round}/${f.cfg.rounds}`;
+            parts.push(card('Bảng xếp hạng Vua sân', stdTable(standings(entryIds(), ms), { courtOf }), kingNote));
+            if (f.queue.length) parts.push(`<div class="text-xs text-td-textMuted px-1">Đang chờ vào sân: ${f.queue.map(id => esc(entryName(id))).join(', ')}</div>`);
+        }
+        const champ = championId();
+        if (champ) parts.unshift(`<div class="p-4 rounded-2xl bg-[#FDE047] text-[#00282A] font-display font-extrabold text-center text-base sm:text-lg">🏆 Vô địch: ${esc(entryName(champ))}</div>`);
+        const toolbar = [];
+        if (isBtcMode()) {
+            const groupMs = ms.filter(m => m.stage === 'group');
+            if (groupMs.length && f.cfg.structure === 'group_ko' && groupMs.every(m => m.done) && !f.koBuilt) toolbar.push(`<button type="button" onclick="TDF.buildKoFromGroups()" class="px-4 py-2.5 rounded-2xl bg-amber-500 text-white text-xs font-extrabold">🏆 Tạo vòng loại trực tiếp</button>`);
+            if (['swiss', 'king_court'].includes(currentFormat) && f.round < f.cfg.rounds && ms.filter(m => m.rnd === f.round && (m.stage === 'swiss' || m.stage === 'kotc')).every(m => m.done)) toolbar.push(`<button type="button" onclick="TDF.nextRound()" class="px-4 py-2.5 rounded-2xl bg-amber-500 text-white text-xs font-extrabold">▶ Tạo lượt ${f.round + 1}</button>`);
+        }
+        if (toolbar.length) parts.unshift(`<div class="flex flex-wrap gap-2">${toolbar.join('')}</div>`);
+        box.innerHTML = parts.filter(Boolean).join('');
+    }
+
+    function championId() {
+        const ms = appState.matches || [];
+        const gf = ms.find(m => m.id === 'GF');
+        if (gf) return winnerOf(gf);
+        const ko = ms.filter(m => m.stage === 'ko' && m.id !== 'K3RD');
+        if (ko.length) {
+            const max = Math.max(...ko.map(m => m.rnd));
+            return winnerOf(ko.find(m => m.rnd === max));
+        }
+        const f = getFmt();
+        const allDone = ms.length && ms.every(m => m.done);
+        if (!allDone) return null;
+        if (currentFormat === 'swiss' && f.round < f.cfg.rounds) return null;
+        if (currentFormat === 'king_court') {
+            if (f.round < f.cfg.rounds) return null;
+            const king = ms.find(m => m.stage === 'kotc' && m.rnd === f.round && m.courtRank === 1);
+            return king ? winnerOf(king) : null;
+        }
+        if (currentFormat === 'rotating') return null;
+        if (['doubles_fixed', 'doubles_balanced', 'singles'].includes(currentFormat) && f.cfg.structure === 'group_ko') return null;
+        const rows = standings(entryIds(), ms);
+        return rows[0] ? rows[0].id : null;
+    }
+
+    function playersLine(m, side) {
+        const map = athById();
+        const nm = (id) => (map[id] ? `${map[id].name} (${formatRating(map[id].rating)})` : '?');
+        if (m.stage === 'rot') return side === 'A' ? `${nm(m.pa1)} + ${nm(m.pa2)}` : `${nm(m.pb1)} + ${nm(m.pb2)}`;
+        const id = side === 'A' ? m.teamA : m.teamB;
+        if (!id || isTeamFormat()) return '';
+        const mem = membersOf(id);
+        if (mem.length < 2) return mem.length ? `Trình ${formatRating(mem[0].rating)}` : '';
+        return mem.map(a => `${a.name} (${formatRating(a.rating)})`).join(' + ');
+    }
+
+    function sideName(m, side) {
+        if (m.stage === 'rot') {
+            const map = athById();
+            const ids = side === 'A' ? [m.pa1, m.pa2] : [m.pb1, m.pb2];
+            return ids.map(id => (map[id] ? map[id].name : '?')).join(' & ');
+        }
+        const id = side === 'A' ? m.teamA : m.teamB;
+        return id ? entryName(id) : (m.bye ? 'Miễn đấu' : 'Chờ xác định');
+    }
+
+    function matchCard(m, editable, cfg) {
+        const w = winnerOf(m);
+        const live = m.isLive && !m.done;
+        const badge = m.done
+            ? `<span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-extrabold text-xs shrink-0">✓ KẾT THÚC</span>`
+            : (live ? `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-600 text-white font-black text-xs shrink-0"><span class="w-2 h-2 rounded-full bg-white live-dot"></span>LIVE</span>`
+                : `<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 font-bold text-xs shrink-0">CHƯA ĐẤU</span>`);
+        const ready = m.stage === 'rot' || (m.teamA && m.teamB);
+        const side = (S) => {
+            const isW = w && ((S === 'A' && w === m.teamA && m.teamA) || (S === 'B' && w === m.teamB && m.teamB) || (m.stage === 'rot' && m.done && ((S === 'A') === (num(m.scoreA) > num(m.scoreB)))));
+            const sc = S === 'A' ? m.scoreA : m.scoreB;
+            const color = S === 'A' ? 'td-primary' : 'td-orange';
+            const scoreEl = editable && ready && !m.done && m.stage !== 'tie'
+                ? `<input type="number" min="0" value="${num(sc)}" onchange="TDF.setScore('${m.id}','${S}',this.value)" onfocus="this.select()" class="direct-score-input w-20 h-12 rounded-2xl bg-white border-2 border-${color}/35 text-center font-mono text-3xl font-black text-${color} outline-none shrink-0">`
+                : `<div class="font-mono text-3xl font-black text-${color} px-2 shrink-0">${m.bye ? '' : num(sc)}</div>`;
+            const ctrls = editable && ready && !m.done && m.stage !== 'tie' ? `<div class="flex items-center gap-2 w-full">
+                    <button type="button" onclick="TDF.score('${m.id}','${S}',-1)" class="w-11 h-11 rounded-2xl bg-slate-200 hover:bg-slate-300 font-black text-slate-700 shrink-0">-1</button>
+                    <button type="button" onclick="TDF.score('${m.id}','${S}',1)" class="flex-1 h-11 rounded-2xl ${S === 'A' ? 'btn-td-primary' : 'btn-td-orange'} font-display font-black text-sm shadow-md">+1 ĐIỂM</button></div>` : '';
+            const pl = playersLine(m, S);
+            return `<div class="sm:col-span-5 p-3.5 rounded-2xl ${isW ? 'bg-emerald-50 border-emerald-300' : 'bg-td-body border-td-border'} border flex flex-col justify-between space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="min-w-0 font-display font-extrabold text-sm sm:text-base text-td-dark break-words">${isW ? '🏅 ' : ''}${esc(sideName(m, S))}</div>${scoreEl}
+                </div>${ctrls}${pl ? `<div class="pt-2 border-t border-slate-200/80 text-xs text-slate-600">${esc(pl)}</div>` : ''}</div>`;
+        };
+        let tieHtml = '';
+        if (m.stage === 'tie') {
+            const la = suggestedLineup(m.teamA);
+            const lb = suggestedLineup(m.teamB);
+            const games = [...MLP_GAMES];
+            const needDb = (() => { let a = 0; let b = 0; MLP_GAMES.forEach(g => { const x = tieGameWinner(m, g.key, cfg.points, cfg.winBy2); if (x === 'A') a++; if (x === 'B') b++; }); return a === 2 && b === 2; })();
+            if (needDb || num(m.dba) + num(m.dbb) > 0) games.push({ key: 'db', name: 'Dreambreaker' });
+            tieHtml = `<div class="rounded-2xl border border-td-border overflow-hidden">${games.map(g => {
+                const pts = g.key === 'db' ? (cfg.dbPoints || 21) : cfg.points;
+                const gw = tieGameWinner(m, g.key, pts, cfg.winBy2);
+                const btn = (S, d, label) => `<button type="button" onclick="TDF.subScore('${m.id}','${g.key}','${S}',${d})" class="w-9 h-9 rounded-xl ${d > 0 ? (S === 'A' ? 'btn-td-primary' : 'btn-td-orange') : 'bg-slate-200 text-slate-700'} font-black text-sm">${label}</button>`;
+                const can = editable && !m.done && !gw;
+                return `<div class="grid grid-cols-12 items-center gap-2 px-3 py-2 border-b border-slate-100 last:border-none ${gw ? 'bg-emerald-50/60' : ''}">
+                    <div class="col-span-12 sm:col-span-3 text-xs font-extrabold text-td-dark">${g.name}<div class="font-medium text-[11px] text-slate-500">${esc(la[g.key])} · vs · ${esc(lb[g.key])}</div></div>
+                    <div class="col-span-5 sm:col-span-4 flex items-center justify-end gap-1.5">${can ? btn('A', -1, '-') + btn('A', 1, '+') : ''}<span class="w-10 text-center font-mono text-xl font-black text-td-primary">${num(m[`${g.key}a`])}</span></div>
+                    <div class="col-span-2 sm:col-span-1 text-center text-xs font-black text-slate-400">${gw ? (gw === 'A' ? '◀' : '▶') : 'vs'}</div>
+                    <div class="col-span-5 sm:col-span-4 flex items-center gap-1.5"><span class="w-10 text-center font-mono text-xl font-black text-td-orange">${num(m[`${g.key}b`])}</span>${can ? btn('B', -1, '-') + btn('B', 1, '+') : ''}</div>
+                </div>`;
+            }).join('')}</div>`;
+        }
+        const actions = [];
+        if (editable && ready && m.stage !== 'tie' && !m.done && num(m.scoreA) !== num(m.scoreB)) actions.push(`<button type="button" onclick="TDF.finish('${m.id}')" class="px-3 py-1.5 rounded-full bg-td-dark text-white text-xs font-extrabold">✔ Chốt kết quả</button>`);
+        if (editable && m.done && !m.bye) actions.push(`<button type="button" onclick="TDF.reopen('${m.id}')" class="px-3 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-extrabold">Sửa kết quả</button>`);
+        const sit = m.sitOut ? `<div class="text-xs text-slate-500">Nghỉ lượt này: ${esc(m.sitOut.split(',').map(id => (athById()[id] || {}).name || '?').join(', '))}</div>` : '';
+        const streamBar = typeof renderMatchStreamBar === 'function' ? renderMatchStreamBar(m, live, m.done) : '';
+        return `<div class="bg-td-card rounded-3xl p-4 sm:p-5 border ${live ? 'border-2 border-rose-500 ring-4 ring-rose-500/10' : (m.done ? 'border-emerald-300' : 'border-td-border')} shadow-sm space-y-3 ${m.bye ? 'opacity-70' : ''}">
+            <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                <span class="px-3 py-1 rounded-xl bg-td-dark text-white font-mono text-xs font-extrabold truncate">${esc(m.id)} · ${esc(m.round || '')}${m.court && !m.bye ? ` · Sân ${esc(m.court)}` : ''}</span>${badge}
+            </div>
+            ${m.stage === 'tie' ? `<div class="text-xs font-bold text-td-dark text-center">Thắng ${m.scoreA} - ${m.scoreB} trận nhỏ${m.done ? ` · 🏆 ${esc(entryName(w))}` : ''}</div>` : (cfg && !m.done && ready && !m.bye ? `<div class="px-3 py-1.5 rounded-2xl bg-td-primary/10 text-td-dark text-xs font-bold text-center">Chạm ${cfg.points} điểm${cfg.winBy2 ? ', cách 2 điểm' : ''} là thắng</div>` : '')}
+            ${streamBar}
+            <div class="grid grid-cols-1 sm:grid-cols-11 gap-3 sm:gap-2 items-stretch">${side('A')}<div class="sm:col-span-1 flex items-center justify-center"><span class="px-2.5 py-0.5 rounded-full bg-slate-100 sm:bg-transparent font-display font-black text-xs text-slate-400">VS</span></div>${side('B')}</div>
+            ${tieHtml}${sit}
+            ${actions.length ? `<div class="flex justify-end gap-2">${actions.join('')}</div>` : ''}
+        </div>`;
+    }
+
+    function renderOps() {
+        const mlpCard = document.getElementById('mlp-standings-card');
+        const fmtBox = document.getElementById('format-standings');
+        mlpCard?.classList.add('hidden');
+        fmtBox?.classList.remove('hidden');
+        const f = getFmt();
+        const sub = document.getElementById('ops-rule-subtitle');
+        if (sub) sub.innerHTML = `Thể thức: <strong>${esc(FORMATS[currentFormat].name)}</strong> · ${currentFormat === 'mlp_standard' ? `Mỗi trận nhỏ chạm <strong>${f.cfg.points}</strong>, Dreambreaker chạm <strong>${f.cfg.dbPoints || 21}</strong>` : `Chạm <strong>${f.cfg.points} điểm</strong>${f.cfg.winBy2 ? ' (cách 2 điểm)' : ''}`}.`;
+        renderStandingsArea();
+        const box = document.getElementById('matches-grid-container');
+        if (!box) return;
+        const ms = (appState.matches || []).filter(m => !m.bye || m.stage === 'swiss');
+        if (!ms.length) {
+            box.innerHTML = `<div class="lg:col-span-2 bg-td-card rounded-3xl p-8 border border-td-border text-center space-y-2">
+                <h4 class="font-display font-extrabold text-lg text-td-dark">Chưa có lịch thi đấu</h4>
+                <p class="text-sm text-td-textMuted">BTC duyệt VĐV rồi bấm tạo lịch trong trang Danh sách VĐV.</p></div>`;
+            return;
+        }
+        const editable = canScoreMatches();
+        const order = { live: 0, ready: 1, wait: 2, done: 3 };
+        const state = (m) => (m.done ? 'done' : (m.isLive ? 'live' : ((m.stage === 'rot' || (m.teamA && m.teamB)) ? 'ready' : 'wait')));
+        const sorted = [...ms].sort((a, b) => (order[state(a)] - order[state(b)]) || (num(a.rnd) - num(b.rnd)) || String(a.id).localeCompare(String(b.id)));
+        box.innerHTML = sorted.map(m => matchCard(m, editable, f.cfg)).join('');
+    }
+
+    function summaryText() {
+        const f = getFmt();
+        const ms = (appState.matches || []).filter(m => !m.bye);
+        return `${FORMATS[currentFormat].name}${ms.length ? ` · ${ms.length} trận` : ''} · chạm ${f.cfg.points} điểm`;
+    }
+
+    window.TDF = {
+        FORMATS, setFormat, getFormat, isFormatMode, isTeamFormat, getFmt,
+        arrange, buildKoFromGroups, nextRound, score, setScore, finish, reopen, subScore,
+        renderBtcPanel, renderOps, liveCount, isMatchFinished, entryName, toTies, summaryText,
+        // để kiểm thử
+        _engine: { roundRobinRounds, buildKnockout, buildDoubleElim, resolveBracket, winnerOf, standings, swissNextRound, kotcNextOrder, buildRotatingRounds, recomputeTie, makePairs }
+    };
+})();

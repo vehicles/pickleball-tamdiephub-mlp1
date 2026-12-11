@@ -760,7 +760,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
                         <div>
                             <span class="text-xs font-extrabold uppercase tracking-wider text-td-primary">BẢNG ĐIỀU HÀNH BAN TỔ CHỨC (BTC)</span>
-                            <h3 class="font-display font-extrabold text-lg text-td-dark">
+                            <h3 id="btc-panel-title" class="font-display font-extrabold text-lg text-td-dark">
                                 Duyệt Hồ Sơ VĐV, Cấu Hình Cuộn Sóng & Xếp Đội Tạo Lịch
                             </h3>
                             <p class="text-xs text-td-textMuted">
@@ -772,8 +772,11 @@
                         </button>
                     </div>
 
+                    <!-- Thể thức khác MLP cuộn sóng (formats.js): cấu hình động theo thể thức BTC chọn trên hub -->
+                    <div id="btc-format-panel" class="hidden"></div>
+
                     <!-- Hàng 1: Cài đặt Điểm cuộn sóng & Điểm kết thúc -->
-                    <div class="p-4 rounded-2xl bg-teal-50/60 border border-td-primary/25 grid sm:grid-cols-3 gap-3 items-end">
+                    <div id="btc-mlp-rules-row" class="p-4 rounded-2xl bg-teal-50/60 border border-td-primary/25 grid sm:grid-cols-3 gap-3 items-end">
                         <div>
                             <label class="block text-xs font-bold text-td-dark uppercase mb-1">Điểm cuộn sóng (đổi cặp) *</label>
                             <input type="number" id="btc-wave-interval-input" min="1" max="30" value="5" class="w-full px-3.5 py-2.5 rounded-2xl border border-td-border bg-white text-sm font-mono font-extrabold text-td-dark outline-none focus:border-td-primary">
@@ -791,7 +794,7 @@
 
                     <!-- Hàng 2: Xếp Đội & Tạo Lịch Thi Đấu từ VĐV Đã Duyệt -->
                     <div class="p-4 rounded-2xl bg-amber-50/50 border border-amber-200/80 space-y-3">
-                        <div class="grid sm:grid-cols-12 gap-3 items-end">
+                        <div id="btc-mlp-arrange-row" class="grid sm:grid-cols-12 gap-3 items-end">
                             <div class="sm:col-span-3">
                                 <label class="block text-xs font-bold text-td-textMain uppercase mb-1">Số lượng đội cần xếp</label>
                                 <select id="btc-team-count-select" class="w-full px-3.5 py-2.5 rounded-2xl border border-td-border bg-white text-sm font-bold text-td-dark outline-none focus:border-td-primary">
@@ -913,8 +916,11 @@
                     </div>
                 </div>
 
+                <!-- Bảng xếp hạng / nhánh đấu của các thể thức khác (formats.js) -->
+                <div id="format-standings" class="hidden space-y-4"></div>
+
                 <!-- Bảng Xếp Hạng -->
-                <div class="bg-td-card rounded-3xl border border-td-border shadow-sm overflow-hidden">
+                <div id="mlp-standings-card" class="bg-td-card rounded-3xl border border-td-border shadow-sm overflow-hidden">
                     <div class="px-4 sm:px-6 py-4 bg-gradient-to-r from-[#004A4D] to-[#00686B] text-white flex flex-wrap items-center justify-between gap-2">
                         <h3 id="standings-title-heading" class="font-display font-extrabold text-sm sm:text-lg flex items-center gap-2">
                             <i data-lucide="award" class="w-5 h-5 text-[#FDE047] shrink-0"></i>
@@ -1616,7 +1622,8 @@
                 targetScore: 45,
                 teams: {},
                 athletes: [],
-                matches: []
+                matches: [],
+                fmt: null
             };
         }
 
@@ -2063,7 +2070,7 @@
         function buildMainStateUpdates(payload) {
             const P = FB_NODE_PATH;
             const updates = {};
-            ['rosterLocked', 'teamsArranged', 'waveInterval', 'targetScore', 'teams', 'athletes', 'updatedAt'].forEach(k => {
+            ['rosterLocked', 'teamsArranged', 'waveInterval', 'targetScore', 'teams', 'athletes', 'fmt', 'updatedAt'].forEach(k => {
                 const v = payload[k];
                 updates[`${P}/${k}`] = (v === undefined) ? null : v;
             });
@@ -2221,7 +2228,8 @@
                 targetScore: Math.max(11, Math.min(150, Number(remoteData.targetScore) || 45)),
                 teams: remoteData.teams || {},
                 athletes,
-                matches: Array.isArray(remoteData.matches) ? remoteData.matches : (remoteData.matches ? Object.values(remoteData.matches) : [])
+                matches: Array.isArray(remoteData.matches) ? remoteData.matches : (remoteData.matches ? Object.values(remoteData.matches) : []),
+                fmt: remoteData.fmt && typeof remoteData.fmt === 'object' ? remoteData.fmt : null
             };
 
             const currentSerialized = JSON.stringify({
@@ -2231,7 +2239,8 @@
                 targetScore: getTargetScore(),
                 teams: appState.teams,
                 athletes: appState.athletes,
-                matches: appState.matches
+                matches: appState.matches,
+                fmt: appState.fmt || null
             });
             const incomingSerialized = JSON.stringify(normalizedIncoming);
 
@@ -2453,6 +2462,19 @@
             if (md) md.setAttribute('content', md.getAttribute('content').split(LEGACY_EVENT_TITLE).join(clean));
         }
 
+        // Thể thức do BTC chọn trên hub (sự kiện → Thể thức thi đấu). Nhớ tạm theo giải để lần sau mở trang không bị nháy.
+        const FORMAT_CACHE_KEY = MLP_EVENT_ID ? `mlp_format__${MLP_EVENT_ID}` : '';
+        function applyEventFormat(fmt) {
+            if (!window.TDF) return;
+            const prev = TDF.getFormat();
+            const next = TDF.setFormat(MLP_EVENT_ID ? (fmt || 'mlp_wave') : 'mlp_wave');
+            try { if (FORMAT_CACHE_KEY) localStorage.setItem(FORMAT_CACHE_KEY, next); } catch (_) {}
+            TDF.renderBtcPanel();
+            if (typeof syncDynamicSummaries === 'function') syncDynamicSummaries();
+            if (typeof renderOperationsView === 'function') renderOperationsView();
+            if (prev !== next && typeof renderTeamsView === 'function') renderTeamsView();
+        }
+
         // Trang của một sự kiện (?giai=): lấy tên, ngày, địa điểm, Zalo, mức điểm trình tối đa từ đúng sự kiện đó.
         async function loadEventInfoFromHub(getJson) {
             const ev = await getJson(`tam_diep_events/${MLP_EVENT_ID}`, '');
@@ -2461,6 +2483,7 @@
                 return;
             }
             applyEventTitleToPage(ev.title);
+            applyEventFormat(ev.formatType);
             const zalo = ev.zaloLink;
             if (zalo && /^https:\/\//i.test(zalo)) {
                 document.querySelectorAll('[data-zalo-link]').forEach(a => {
@@ -2981,6 +3004,8 @@
         }
 
         async function arrangeTeamsAndScheduleFromRegistered() {
+            // Thể thức khác MLP (trừ MLP chuẩn dùng chung cách xếp đội) do formats.js xử lý
+            if (window.TDF && TDF.isFormatMode() && TDF.getFormat() !== 'mlp_standard') return TDF.arrange();
             if (!isBtcMode()) {
                 showToast('Chỉ chế độ BTC mới được xếp đội và tạo lịch thi đấu.');
                 openRoleAuthModal('BTC');
@@ -3081,6 +3106,10 @@
             appState.teams = newTeams;
             appState.teamsArranged = true;
             appState.matches = generateRoundRobinMatches(teamIds);
+            if (window.TDF && TDF.getFormat() === 'mlp_standard') {
+                appState.matches = TDF.toTies(appState.matches);
+                appState.fmt = { ...TDF.getFmt(), type: 'mlp_standard' };
+            }
 
             saveState();
             populateTeamSelects();
@@ -3130,7 +3159,11 @@
             }
 
             const inviteFmt = document.getElementById('invite-format-summary');
-            if (inviteFmt) {
+            if (inviteFmt && window.TDF && TDF.isFormatMode()) {
+                inviteFmt.innerHTML = `• <strong class="text-white">Thể thức:</strong> ${escapeHTML(TDF.summaryText())}.`;
+                if (specWave) specWave.textContent = TDF.FORMATS[TDF.getFormat()].name;
+                if (specTarget) specTarget.textContent = `Chạm ${TDF.getFmt().cfg.points} điểm`;
+            } else if (inviteFmt) {
                 inviteFmt.innerHTML = mCount > 0
                     ? `• <strong class="text-white">Thể thức:</strong> ${tCount} Đội đánh vòng tròn 1 lượt (${mCount} trận) · MLP Cuộn sóng ${waveStep} điểm chạm ${targetPts} điểm.`
                     : `• <strong class="text-white">Thể thức:</strong> Thi đấu vòng tròn 1 lượt · MLP Cuộn sóng ${waveStep} điểm chạm ${targetPts} điểm.`;
@@ -3479,7 +3512,9 @@
 
         function syncLiveIndicatorPills() {
             const targetPts = getTargetScore();
-            const liveCount = appState.matches.filter(m => m.isLive && m.scoreA < targetPts && m.scoreB < targetPts).length;
+            const liveCount = (window.TDF && TDF.isFormatMode())
+                ? TDF.liveCount()
+                : appState.matches.filter(m => m.isLive && m.scoreA < targetPts && m.scoreB < targetPts).length;
             const navPill = document.getElementById('nav-live-pill');
             const mobPill = document.getElementById('mobile-live-pill');
             const summaryEl = document.getElementById('live-matches-summary');
@@ -4934,6 +4969,8 @@
         }
 
         function renderTeamsView() {
+            // Bảng cấu hình thể thức (formats.js): vẽ lại khi dữ liệu đổi, trừ lúc BTC đang gõ trong bảng
+            if (window.TDF && !document.getElementById('btc-format-panel')?.contains(document.activeElement)) TDF.renderBtcPanel();
             const container = document.getElementById('teams-grid-container');
             if (!container) return;
 
@@ -5263,6 +5300,9 @@
 
         function renderOperationsView() {
             syncLiveIndicatorPills();
+            if (window.TDF && TDF.isFormatMode()) { TDF.renderOps(); if (typeof lucide !== 'undefined') lucide.createIcons(); return; }
+            document.getElementById('mlp-standings-card')?.classList.remove('hidden');
+            document.getElementById('format-standings')?.classList.add('hidden');
             const editable = canScoreMatches();
             const waveStep = getWaveInterval();
             const targetPts = getTargetScore();
@@ -5505,8 +5545,8 @@
             }
             const match = appState.matches.find(x => x.id === matchId);
             if (!match) return;
-            const teamA = appState.teams[match.teamA]?.name || match.teamA;
-            const teamB = appState.teams[match.teamB]?.name || match.teamB;
+            const teamA = window.TDF && TDF.isFormatMode() ? TDF.entryName(match.teamA) : (appState.teams[match.teamA]?.name || match.teamA);
+            const teamB = window.TDF && TDF.isFormatMode() ? TDF.entryName(match.teamB) : (appState.teams[match.teamB]?.name || match.teamB);
             const raw = await uiPrompt({
                 title: `Link livestream ${match.id}`,
                 message: `${teamA} vs ${teamB}\nDán link YouTube hoặc Facebook (VD: youtube.com/live/…, youtu.be/…, facebook.com/…/videos/…).`,
@@ -5553,12 +5593,14 @@
                 window.open(stream.url, '_blank', 'noopener');
                 return;
             }
-            const teamA = appState.teams[match.teamA]?.name || match.teamA;
-            const teamB = appState.teams[match.teamB]?.name || match.teamB;
+            const teamA = window.TDF && TDF.isFormatMode() ? TDF.entryName(match.teamA) : (appState.teams[match.teamA]?.name || match.teamA);
+            const teamB = window.TDF && TDF.isFormatMode() ? TDF.entryName(match.teamB) : (appState.teams[match.teamB]?.name || match.teamB);
             document.getElementById('stream-modal-title').textContent = `${match.id} · ${teamA} vs ${teamB}`;
             document.getElementById('stream-modal-sub').textContent = `${match.round || ''} · Phát trên ${stream.platform}`;
             const targetPts = getTargetScore();
-            const finished = Number(match.scoreA) >= targetPts || Number(match.scoreB) >= targetPts;
+            const finished = (window.TDF && TDF.isFormatMode())
+                ? Boolean(match.done)
+                : (Number(match.scoreA) >= targetPts || Number(match.scoreB) >= targetPts);
             const badge = document.getElementById('stream-modal-badge');
             if (badge) {
                 badge.innerHTML = finished ? '🎬 VIDEO' : '<span class="w-2 h-2 rounded-full bg-white live-dot"></span>TRỰC TIẾP';
@@ -5587,6 +5629,12 @@
         window.addEventListener('hashchange', syncPageFromHash);
 
         document.addEventListener('DOMContentLoaded', () => {
+            if (window.TDF) {
+                let cached = '';
+                try { cached = FORMAT_CACHE_KEY ? (localStorage.getItem(FORMAT_CACHE_KEY) || '') : ''; } catch (_) {}
+                TDF.setFormat(MLP_EVENT_ID ? (cached || 'mlp_wave') : 'mlp_wave');
+                TDF.renderBtcPanel();
+            }
             hydrateAllClubLogos();
             populateTeamSelects();
             populateFirebaseInputs();
@@ -5600,5 +5648,6 @@
             if (typeof lucide !== 'undefined') lucide.createIcons();
         });
     </script>
+    <script src="formats.js"></script>
 </body>
 </html>
