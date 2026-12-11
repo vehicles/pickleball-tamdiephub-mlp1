@@ -80,10 +80,11 @@
             message: `Đổi sang "${FORMATS[fmt].name}" sẽ xóa lịch thi đấu và tỷ số hiện tại. Danh sách VĐV vẫn giữ nguyên.`,
             confirmText: 'Đổi thể thức',
             danger: true
-        }))) { renderBtcPanel(); return; }
+        }))) { renderBtcPanel(true); return; }
         appState.matches = [];
         appState.fmt = { type: fmt, cfg: defaultCfg(fmt), round: 0, koBuilt: false, queue: [], pinned: true };
         setFormat(fmt);
+        document.activeElement && document.activeElement.blur && document.activeElement.blur();
         afterChange([], true);
         showToast(`Đã chọn thể thức: ${FORMATS[fmt].name}`);
     }
@@ -907,13 +908,16 @@
         return `<label class="inline-flex items-center gap-2 text-sm font-bold text-td-dark"><input type="checkbox" data-fmt-cfg="${key}" ${val ? 'checked' : ''} class="w-4 h-4"> ${label}</label>`;
     }
 
-    function renderBtcPanel() {
+    function renderBtcPanel(force) {
         const panel = document.getElementById('btc-format-panel');
         const rulesRow = document.getElementById('btc-mlp-rules-row');
         const arrangeRow = document.getElementById('btc-mlp-arrange-row');
         const title = document.getElementById('btc-panel-title');
         if (!panel) return;
         refreshFormat();
+        // BTC đang gõ trong bảng cấu hình: không vẽ lại kẻo mất số đang nhập
+        if (!force && panel.dataset.fmt === currentFormat && panel.contains(document.activeElement)
+            && document.activeElement.matches('input, select')) return;
         const srcText = { page: 'BTC chọn trên trang này', hub: 'theo sự kiện trên Tam Điệp PickleHub', default: 'mặc định (sự kiện trên hub chưa chọn thể thức)' }[formatSource()];
         const picker = eventMode ? `
             <div class="flex flex-wrap items-end gap-3">
@@ -928,6 +932,7 @@
         if (!isFormatMode()) {
             panel.classList.remove('hidden');
             panel.innerHTML = `<div class="p-4 rounded-2xl bg-teal-50/60 border border-td-primary/25 space-y-2">${picker}</div>`;
+            panel.dataset.fmt = currentFormat;
             rulesRow?.classList.remove('hidden');
             arrangeRow?.classList.remove('hidden');
             if (title) title.textContent = 'Duyệt Hồ Sơ VĐV, Cấu Hình Cuộn Sóng & Xếp Đội Tạo Lịch';
@@ -980,9 +985,12 @@
                 <div class="flex flex-wrap items-center gap-4">${checks.join('')}</div>
                 <div class="flex flex-wrap items-center gap-2 pt-1">${arrangeBtn}${extra.join('')}</div>
             </div>`;
-        panel.querySelectorAll('[data-fmt-cfg="unit"], [data-fmt-cfg="structure"]').forEach(el => el.addEventListener('change', () => {
+        panel.dataset.fmt = currentFormat;
+        // Mọi ô cấu hình: đổi là lưu ngay (và đồng bộ), để lần vẽ lại sau không trả về mặc định
+        panel.querySelectorAll('[data-fmt-cfg]').forEach(el => el.addEventListener('change', () => {
             saveFmt({ cfg: readCfgFromPanel() });
-            renderBtcPanel();
+            if (typeof saveState === 'function') saveState();
+            if (['unit', 'structure'].includes(el.dataset.fmtCfg)) renderBtcPanel(true);
         }));
     }
 
