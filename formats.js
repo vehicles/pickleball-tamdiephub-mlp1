@@ -36,6 +36,8 @@
     ];
 
     let currentFormat = 'mlp_wave';
+    let hubFormat = '';        // thể thức BTC chọn trên hub ('' = sự kiện chưa chọn)
+    let eventMode = false;     // trang có ?giai= (giải theo sự kiện)
 
     // ---------------------------------------------------------------- tiện ích
     const num = (v) => Number(v) || 0;
@@ -49,8 +51,44 @@
         currentFormat = FORMATS[fmt] ? fmt : 'mlp_wave';
         return currentFormat;
     }
-    const getFormat = () => currentFormat;
-    const isFormatMode = () => currentFormat !== 'mlp_wave';
+
+    // Thể thức hiệu lực: BTC chọn ngay trên trang giải (ghim) > thể thức trên hub > MLP cuộn sóng
+    function setHubFormat(fmt, isEventPage) {
+        hubFormat = FORMATS[fmt] ? fmt : '';
+        eventMode = Boolean(isEventPage);
+        return refreshFormat();
+    }
+
+    function refreshFormat() {
+        if (!eventMode) return setFormat('mlp_wave');
+        const f = appState && appState.fmt;
+        if (f && f.pinned && FORMATS[f.type]) return setFormat(f.type);
+        return setFormat(hubFormat || 'mlp_wave');
+    }
+
+    function formatSource() {
+        const f = appState && appState.fmt;
+        if (f && f.pinned && FORMATS[f.type]) return 'page';
+        return hubFormat ? 'hub' : 'default';
+    }
+
+    async function chooseFormat(fmt) {
+        if (!isBtcMode() || !FORMATS[fmt]) return;
+        if (fmt === currentFormat) return;
+        if ((appState.matches || []).length && !(await uiConfirm({
+            title: 'Đổi thể thức của giải?',
+            message: `Đổi sang "${FORMATS[fmt].name}" sẽ xóa lịch thi đấu và tỷ số hiện tại. Danh sách VĐV vẫn giữ nguyên.`,
+            confirmText: 'Đổi thể thức',
+            danger: true
+        }))) { renderBtcPanel(); return; }
+        appState.matches = [];
+        appState.fmt = { type: fmt, cfg: defaultCfg(fmt), round: 0, koBuilt: false, queue: [], pinned: true };
+        setFormat(fmt);
+        afterChange([], true);
+        showToast(`Đã chọn thể thức: ${FORMATS[fmt].name}`);
+    }
+    const getFormat = () => refreshFormat();
+    const isFormatMode = () => refreshFormat() !== 'mlp_wave';
     const isTeamFormat = () => currentFormat === 'mlp_wave' || currentFormat === 'mlp_standard';
 
     function defaultCfg(fmt) {
@@ -71,7 +109,7 @@
     function getFmt() {
         const f = appState.fmt && typeof appState.fmt === 'object' ? appState.fmt : {};
         const cfg = { ...defaultCfg(currentFormat), ...(f.type === currentFormat ? (f.cfg || {}) : {}) };
-        return { type: currentFormat, cfg, round: num(f.round), koBuilt: Boolean(f.koBuilt), queue: toArr(f.queue) };
+        return { type: currentFormat, cfg, round: num(f.round), koBuilt: Boolean(f.koBuilt), queue: toArr(f.queue), pinned: Boolean(f.pinned && f.type === currentFormat) };
     }
 
     function saveFmt(patch) {
@@ -678,7 +716,7 @@
         }
         appState.matches = matches;
         appState.teamsArranged = Object.keys(appState.teams || {}).length >= 2;
-        appState.fmt = { ...fmtPatch, type: currentFormat };
+        appState.fmt = { ...fmtPatch, type: currentFormat, pinned: getFmt().pinned };
         afterChange(matches, true);
         showToast(`⚡ Đã tạo ${matches.filter(m => !m.bye).length} trận theo thể thức ${FORMATS[currentFormat].name}!`);
     }
@@ -875,8 +913,21 @@
         const arrangeRow = document.getElementById('btc-mlp-arrange-row');
         const title = document.getElementById('btc-panel-title');
         if (!panel) return;
+        refreshFormat();
+        const srcText = { page: 'BTC chọn trên trang này', hub: 'theo sự kiện trên Tam Điệp PickleHub', default: 'mặc định (sự kiện trên hub chưa chọn thể thức)' }[formatSource()];
+        const picker = eventMode ? `
+            <div class="flex flex-wrap items-end gap-3">
+                <div class="min-w-[260px] flex-1">
+                    <label class="block text-xs font-bold text-td-textMain uppercase mb-1">Thể thức thi đấu của giải</label>
+                    <select onchange="TDF.chooseFormat(this.value)" class="${inputCls}">${Object.entries(FORMATS).map(([k, v]) => `<option value="${k}" ${k === currentFormat ? 'selected' : ''}>${v.name}</option>`).join('')}</select>
+                </div>
+                <div class="text-xs text-td-textMuted pb-2">Nguồn: <strong>${srcText}</strong></div>
+            </div>
+            <div class="text-xs text-td-textMuted">${esc(FORMATS[currentFormat].short)}</div>` : `
+            <div class="text-xs text-td-textMuted">Trang này là giải <strong>MLP Tam Điệp Tour 2026</strong> (MLP cuộn sóng). Giải khác: tạo sự kiện trên Tam Điệp PickleHub, chọn thể thức rồi bấm <strong>Điều hành</strong> để mở trang riêng của giải.</div>`;
         if (!isFormatMode()) {
-            panel.classList.add('hidden');
+            panel.classList.remove('hidden');
+            panel.innerHTML = `<div class="p-4 rounded-2xl bg-teal-50/60 border border-td-primary/25 space-y-2">${picker}</div>`;
             rulesRow?.classList.remove('hidden');
             arrangeRow?.classList.remove('hidden');
             if (title) title.textContent = 'Duyệt Hồ Sơ VĐV, Cấu Hình Cuộn Sóng & Xếp Đội Tạo Lịch';
@@ -924,13 +975,7 @@
         panel.classList.remove('hidden');
         panel.innerHTML = `
             <div class="p-4 rounded-2xl bg-teal-50/60 border border-td-primary/25 space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <div class="text-xs font-extrabold uppercase tracking-wider text-td-primary">Thể thức (chọn trên Tam Điệp PickleHub)</div>
-                        <div class="font-display font-extrabold text-base text-td-dark">${esc(FORMATS[currentFormat].name)}</div>
-                        <div class="text-xs text-td-textMuted">${esc(FORMATS[currentFormat].short)}</div>
-                    </div>
-                </div>
+                ${picker}
                 <div class="grid sm:grid-cols-12 gap-3 items-end">${fields.join('')}</div>
                 <div class="flex flex-wrap items-center gap-4">${checks.join('')}</div>
                 <div class="flex flex-wrap items-center gap-2 pt-1">${arrangeBtn}${extra.join('')}</div>
@@ -1183,7 +1228,7 @@
     }
 
     window.TDF = {
-        FORMATS, setFormat, getFormat, isFormatMode, isTeamFormat, getFmt,
+        FORMATS, setFormat, setHubFormat, refreshFormat, chooseFormat, getFormat, isFormatMode, isTeamFormat, getFmt,
         arrange, buildKoFromGroups, nextRound, score, setScore, finish, reopen, subScore,
         renderBtcPanel, renderOps, liveCount, isMatchFinished, entryName, toTies, summaryText,
         // để kiểm thử

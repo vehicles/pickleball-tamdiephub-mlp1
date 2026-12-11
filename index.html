@@ -702,7 +702,7 @@
                                 Đồng Bộ Dữ Liệu Trực Tuyến (Firebase Realtime Database)
                             </h3>
                             <p class="text-xs text-td-textMuted">
-                                Lưu tự động vào <code>localStorage</code> và đồng bộ theo thời gian thực lên Firebase khi cấu hình URL Database.
+                                Dữ liệu tự đồng bộ theo thời gian thực lên Firebase của Tam Điệp PickleHub (đã cấu hình sẵn, không cần khai báo).
                             </p>
                         </div>
                         <span id="fb-sync-status-badge" class="px-3 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-extrabold">
@@ -711,39 +711,6 @@
                     </div>
 
                     <div class="space-y-3">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span class="text-xs font-bold text-td-textMain uppercase tracking-wider">Chế độ nhập cấu hình</span>
-                            <div class="inline-flex rounded-xl bg-td-body p-1 border border-td-border text-xs font-bold">
-                                <button type="button" id="fb-mode-btn-json" onclick="switchFbInputMode('json')" class="px-3 py-1 rounded-lg bg-td-primary text-white transition">
-                                    { } Dán JSON cấu hình
-                                </button>
-                                <button type="button" id="fb-mode-btn-form" onclick="switchFbInputMode('form')" class="px-3 py-1 rounded-lg text-slate-600 hover:text-td-dark transition">
-                                    Nhập từng ô (URL / Secret)
-                                </button>
-                            </div>
-                        </div>
-
-                        <div id="fb-input-json-box" class="space-y-2">
-                            <div class="flex items-center justify-between gap-2 flex-wrap">
-                                <label class="block text-xs font-bold text-td-textMain uppercase">JSON cấu hình Firebase (Realtime Database URL, Secret/Auth)</label>
-                                <button type="button" onclick="fillSampleFirebaseJson()" class="text-xs font-bold text-td-primary hover:underline">
-                                    Chèn mẫu JSON
-                                </button>
-                            </div>
-                            <textarea id="fb-config-json-input" rows="3" placeholder='{"databaseURL":"https://your-project-default-rtdb.firebaseio.com","databaseSecret":""}' class="w-full px-3.5 py-2.5 rounded-2xl border border-td-border bg-td-body text-xs font-mono outline-none focus:border-td-primary"></textarea>
-                        </div>
-
-                        <div id="fb-input-form-box" class="hidden grid sm:grid-cols-2 gap-3">
-                            <div>
-                                <label class="block text-xs font-bold text-td-textMain uppercase mb-1">Firebase Realtime Database URL</label>
-                                <input type="url" id="fb-db-url-input" placeholder="https://your-project-default-rtdb.firebaseio.com" class="w-full px-3.5 py-2.5 rounded-2xl border border-td-border bg-td-body text-xs sm:text-sm font-mono outline-none focus:border-td-primary">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-bold text-td-textMain uppercase mb-1">Database Secret / Auth (tùy chọn)</label>
-                                <input type="password" id="fb-db-secret-input" placeholder="Để trống nếu Rules mở hoặc dùng token" class="w-full px-3.5 py-2.5 rounded-2xl border border-td-border bg-td-body text-xs sm:text-sm outline-none focus:border-td-primary">
-                            </div>
-                        </div>
-
                         <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
                             <button type="button" onclick="saveFirebaseConfigAndSync()" class="py-2.5 px-4 rounded-2xl btn-td-primary text-xs font-extrabold shadow-xs">
                                 💾 Lưu & Đẩy lên Firebase
@@ -1730,20 +1697,10 @@
         let privateAthletePhones = {};
         let lastRemoteMain = null;
 
+        // Cấu hình Firebase gán cứng: luôn dùng DB chung của Tam Điệp Hub (bỏ phần khai báo URL / Secret trên giao diện).
+        // Xóa cấu hình cũ từng lưu trong trình duyệt để không còn trỏ nhầm DB hoặc dùng Secret cũ.
+        try { localStorage.removeItem(FB_CONFIG_KEY); } catch (_) {}
         function loadFirebaseConfig() {
-            try {
-                const raw = localStorage.getItem(FB_CONFIG_KEY);
-                if (raw) {
-                    const cfg = JSON.parse(raw);
-                    if (cfg && cfg.url) {
-                        return {
-                            url: (cfg.url || '').trim().replace(/\/+$/, ''),
-                            secret: (cfg.secret || '').trim()
-                        };
-                    }
-                }
-            } catch (_) {}
-            // Mặc định dùng DB chung của Tam Điệp Hub: mọi thiết bị đều đồng bộ, không cần cấu hình tay
             return { url: DEFAULT_DB_URL, secret: '' };
         }
 
@@ -2298,30 +2255,6 @@
         }
 
         function saveFirebaseConfigAndSync() {
-            let urlVal = '';
-            let secretVal = '';
-
-            if (fbInputMode === 'json') {
-                const parsed = parseJsonBoxToFormInputs(true);
-                if (!parsed.ok) return;
-                urlVal = parsed.url;
-                secretVal = parsed.secret;
-            } else {
-                urlVal = (document.getElementById('fb-db-url-input')?.value || '').trim().replace(/\/+$/, '');
-                secretVal = (document.getElementById('fb-db-secret-input')?.value || '').trim();
-                syncFormToJsonBox();
-            }
-
-            if (!urlVal) {
-                localStorage.removeItem(FB_CONFIG_KEY);
-                startFirebasePolling();
-                showToast('Đã xóa cấu hình riêng, dùng lại DB mặc định của Tam Điệp Hub.');
-                return;
-            }
-
-            try {
-                localStorage.setItem(FB_CONFIG_KEY, JSON.stringify({ url: urlVal, secret: secretVal }));
-            } catch (_) {}
             startFirebasePolling();
             pushStateToFirebase(true);
         }
@@ -2467,8 +2400,8 @@
         function applyEventFormat(fmt) {
             if (!window.TDF) return;
             const prev = TDF.getFormat();
-            const next = TDF.setFormat(MLP_EVENT_ID ? (fmt || 'mlp_wave') : 'mlp_wave');
-            try { if (FORMAT_CACHE_KEY) localStorage.setItem(FORMAT_CACHE_KEY, next); } catch (_) {}
+            const next = TDF.setHubFormat(fmt || '', Boolean(MLP_EVENT_ID));
+            try { if (FORMAT_CACHE_KEY) localStorage.setItem(FORMAT_CACHE_KEY, fmt || ''); } catch (_) {}
             TDF.renderBtcPanel();
             if (typeof syncDynamicSummaries === 'function') syncDynamicSummaries();
             if (typeof renderOperationsView === 'function') renderOperationsView();
@@ -5632,7 +5565,7 @@
             if (window.TDF) {
                 let cached = '';
                 try { cached = FORMAT_CACHE_KEY ? (localStorage.getItem(FORMAT_CACHE_KEY) || '') : ''; } catch (_) {}
-                TDF.setFormat(MLP_EVENT_ID ? (cached || 'mlp_wave') : 'mlp_wave');
+                TDF.setHubFormat(cached, Boolean(MLP_EVENT_ID));
                 TDF.renderBtcPanel();
             }
             hydrateAllClubLogos();
