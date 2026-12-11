@@ -1013,6 +1013,33 @@
         return '';
     }
 
+    // Có vòng sau cần tạo / xếp lại không? (thử trên bản sao rồi trả lại nguyên trạng)
+    function pendingAdvance() {
+        if (autoBusy || typeof canScoreMatches !== 'function' || !canScoreMatches()) return false;
+        const snap = JSON.stringify({ matches: appState.matches || [], teams: appState.teams || {}, athletes: appState.athletes || [], fmt: appState.fmt || null });
+        autoBusy = true;
+        let msg = '';
+        try { msg = autoAdvanceCore(); } catch (_) { msg = ''; } finally {
+            const back = JSON.parse(snap);
+            appState.matches = back.matches; appState.teams = back.teams; appState.athletes = back.athletes; appState.fmt = back.fmt;
+            autoBusy = false;
+        }
+        return Boolean(msg);
+    }
+
+    // Nút dự phòng cho Trọng tài / BTC khi trang chưa tự tạo được (VD mất mạng lúc nhập điểm trận cuối)
+    function manualAdvance() {
+        if (!guard()) return;
+        if (autoAdvance()) afterChange(appState.matches, true);
+        else showToast('Chưa có vòng nào cần tạo: vòng hiện tại chưa đánh xong hoặc vòng sau đã có.');
+    }
+
+    function advanceButtonHtml() {
+        return pendingAdvance()
+            ? `<button type="button" onclick="TDF.manualAdvance()" class="px-4 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold">⚡ Tạo nhánh vòng trong</button>`
+            : '';
+    }
+
     let autoBusy = false;
     function autoAdvance() {
         if (autoBusy || typeof canScoreMatches !== 'function' || !canScoreMatches()) return false;
@@ -1056,6 +1083,8 @@
         const st = waveKoState();
         const parts = [];
         if (st.champion) parts.push(`<div class="p-4 rounded-2xl bg-[#FDE047] text-[#00282A] font-display font-extrabold text-center text-base sm:text-lg">🏆 Vô địch: ${esc(((appState.teams || {})[st.champion] || {}).name || '')}</div>`);
+        const adv = advanceButtonHtml();
+        if (adv) parts.push(adv);
         bar.className = parts.length ? 'mb-4 flex flex-wrap gap-2 items-center' : 'hidden';
         bar.innerHTML = parts.join('');
     }
@@ -1426,6 +1455,8 @@
         const champ = championId();
         if (champ) parts.unshift(`<div class="p-4 rounded-2xl bg-[#FDE047] text-[#00282A] font-display font-extrabold text-center text-base sm:text-lg">🏆 Vô địch: ${esc(entryName(champ))}</div>`);
         const toolbar = [];
+        const adv = advanceButtonHtml();
+        if (adv) toolbar.push(adv);
         if (isBtcMode()) {
             const groupMs = ms.filter(m => m.stage === 'group');
             if (['swiss', 'king_court'].includes(currentFormat) && f.round < f.cfg.rounds && ms.filter(m => m.rnd === f.round && (m.stage === 'swiss' || m.stage === 'kotc')).every(m => m.done)) toolbar.push(`<button type="button" onclick="TDF.nextRound()" class="px-4 py-2.5 rounded-2xl bg-amber-500 text-white text-xs font-extrabold">▶ Tạo lượt ${f.round + 1}</button>`);
@@ -1680,7 +1711,7 @@
 
     window.TDF = {
         FORMATS, setFormat, setHubFormat, refreshFormat, chooseFormat, getFormat, isFormatMode, isTeamFormat, getFmt,
-        autoAdvance, arrange, buildKoFromGroups, buildPlayoff, waveBuildKo, waveNextKo, renderWaveKoBar, nextRound, score, setScore, finish, reopen, subScore,
+        autoAdvance, manualAdvance, pendingAdvance, arrange, buildKoFromGroups, buildPlayoff, waveBuildKo, waveNextKo, renderWaveKoBar, nextRound, score, setScore, finish, reopen, subScore,
         renderBtcPanel, renderOps, liveCount, isMatchFinished, entryName, toTies, summaryText,
         RATING_TIERS, finalPlacements,
         // để kiểm thử
