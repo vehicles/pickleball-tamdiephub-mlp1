@@ -1,0 +1,115 @@
+{
+  "_ghi_chu": "ĐOẠN BỔ SUNG cho project Firebase tamdiephub. Chỉ dán nhánh mlp_giai bên dưới vào TRONG khối \"rules\" hiện có (cạnh mlp_tam_diep_cup_v5, tam_diep_events...). KHÔNG xóa nhánh cũ. Xóa dòng _ghi_chu trước khi Publish. BTC = tam_diep_admins/{uid}; Trọng tài = mlp_referees/{uid}.",
+  "rules": {
+    "mlp_giai": {
+      "$eid": {
+        "cup": {
+          ".read": true,
+          ".write": "auth != null && newData.exists() && (root.child('tam_diep_admins').child(auth.uid).val() === true || root.child('mlp_referees').child(auth.uid).val() === true)",
+          ".validate": "newData.hasChild('updatedAt')",
+          "athletes": {
+            "$i": {
+              "phone": {
+                ".validate": false
+              },
+              "name": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 100"
+              }
+            }
+          },
+          "matches": {
+            "$m": {
+              "scoreA": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 500"
+              },
+              "scoreB": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 500"
+              }
+            }
+          }
+        },
+        "registrations": {
+          ".read": true,
+          ".write": "auth != null && (root.child('tam_diep_admins').child(auth.uid).val() === true || root.child('mlp_referees').child(auth.uid).val() === true)",
+          "$athId": {
+            ".write": "!data.exists() && newData.exists() && root.child('mlp_giai').child($eid).child('cup').child('rosterLocked').val() !== true",
+            ".validate": "newData.hasChildren(['id', 'name']) && newData.child('id').val() === $athId",
+            "name": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 100"
+            },
+            "phone": {
+              ".validate": false
+            },
+            "avatar": {
+              ".validate": "newData.isString() && newData.val().length <= 150000"
+            },
+            "rating": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10"
+            },
+            "pendingApproval": {
+              ".validate": "newData.val() === true"
+            },
+            "$f": {
+              ".validate": "(newData.isString() && newData.val().length <= 300) || newData.isNumber() || newData.isBoolean()"
+            }
+          }
+        },
+        "athlete_edits": {
+          ".read": true,
+          ".write": "auth != null && (root.child('tam_diep_admins').child(auth.uid).val() === true || root.child('mlp_referees').child(auth.uid).val() === true)",
+          "$athId": {
+            ".write": "newData.exists() && newData.child('updatedAt').val() === now && root.child('mlp_giai').child($eid).child('private').child('athlete_phones').child($athId).exists() && newData.parent().parent().child('edit_proofs').child($athId).child('phone').val() === root.child('mlp_giai').child($eid).child('private').child('athlete_phones').child($athId).val() && newData.parent().parent().child('edit_proofs').child($athId).child('updatedAt').val() === now",
+            ".validate": "newData.hasChildren(['name', 'updatedAt'])",
+            "name": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 100"
+            },
+            "club": {
+              ".validate": "newData.isString() && newData.val().length <= 120"
+            },
+            "gender": {
+              ".validate": "newData.val() === 'Nam' || newData.val() === 'Nữ'"
+            },
+            "rating": {
+              ".validate": "newData.isNumber() && newData.val() >= 1.5 && newData.val() <= 6"
+            },
+            "avatar": {
+              ".validate": "newData.isString() && newData.val().length <= 150000"
+            },
+            "updatedAt": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "edit_proofs": {
+          ".read": "auth != null && root.child('tam_diep_admins').child(auth.uid).val() === true",
+          ".write": "auth != null && (root.child('tam_diep_admins').child(auth.uid).val() === true || root.child('mlp_referees').child(auth.uid).val() === true)",
+          "$athId": {
+            ".write": "newData.exists() && newData.child('updatedAt').val() === now && root.child('mlp_giai').child($eid).child('private').child('athlete_phones').child($athId).exists() && newData.child('phone').val() === root.child('mlp_giai').child($eid).child('private').child('athlete_phones').child($athId).val()",
+            "phone": {
+              ".validate": "newData.isString() && newData.val().length <= 20"
+            },
+            "updatedAt": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "private": {
+          ".read": "auth != null && root.child('tam_diep_admins').child(auth.uid).val() === true",
+          ".write": "auth != null && root.child('tam_diep_admins').child(auth.uid).val() === true",
+          "athlete_phones": {
+            "$athId": {
+              ".write": "!data.exists() && newData.exists()",
+              ".validate": "newData.isString() && newData.val().length <= 20"
+            }
+          }
+        }
+      }
+    }
+  }
+}
