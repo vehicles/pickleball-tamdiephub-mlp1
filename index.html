@@ -3393,7 +3393,7 @@
             document.getElementById('teams-lock-status-banner')?.classList.toggle('hidden', !locked);
 
             document.getElementById('btc-dynamic-teams-panel')?.classList.toggle('hidden', !isBtcMode());
-            document.getElementById('btc-firebase-panel')?.classList.toggle('hidden', !isBtcMode());
+            document.getElementById('btc-firebase-panel')?.classList.add('hidden'); // Firebase gán cứng, tự đồng bộ: không cần hiện bảng này
 
             const btnLock = document.getElementById('btn-btc-lock-roster');
             const lblLock = document.getElementById('btn-btc-lock-label');
@@ -5217,6 +5217,7 @@
             });
 
             appState.matches.forEach(m => {
+                if (m.stage === 'ko') return; // trận loại trực tiếp không tính vào bảng xếp hạng vòng tròn
                 const finished = m.scoreA >= targetPts || m.scoreB >= targetPts;
                 if (!finished) return;
                 const a = table[m.teamA];
@@ -5246,7 +5247,8 @@
         function renderOperationsView() {
             syncLiveIndicatorPills();
             renderLiveBroadcastPanel();
-            if (window.TDF && TDF.isFormatMode()) { TDF.renderOps(); if (typeof lucide !== 'undefined') lucide.createIcons(); return; }
+            if (window.TDF && TDF.isFormatMode()) { document.getElementById('wave-ko-bar')?.classList.add('hidden'); TDF.renderOps(); if (typeof lucide !== 'undefined') lucide.createIcons(); return; }
+            if (window.TDF && TDF.renderWaveKoBar) TDF.renderWaveKoBar();
             document.getElementById('mlp-standings-card')?.classList.remove('hidden');
             document.getElementById('format-standings')?.classList.add('hidden');
             const editable = canScoreMatches();
