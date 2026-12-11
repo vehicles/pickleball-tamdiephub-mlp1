@@ -1364,7 +1364,8 @@
                 <th class="py-3 pl-4 pr-2">Hạng</th><th class="py-3 px-2">${opts.who || 'Đội / cặp'}</th>
                 <th class="py-3 px-2 text-center">Trình</th><th class="py-3 px-2 text-center">Trận</th>
                 <th class="py-3 px-2 text-center">T-B</th>${showGames ? '<th class="py-3 px-2 text-center">Trận nhỏ</th>' : ''}
-                <th class="py-3 pl-2 pr-4 text-right">Hiệu số</th>
+                <th class="py-3 px-2 text-center">Hiệu số</th>
+                <th class="py-3 pl-2 pr-4 text-right">Điểm</th>
             </tr></thead>
             <tbody>${rows.map(r => `<tr class="border-b border-slate-100 last:border-none ${adv && r.rank <= adv ? 'bg-emerald-50/70' : ''}">
                 <td class="py-3 pl-4 pr-2 font-mono font-black ${r.rank === 1 ? 'text-[#B45309]' : 'text-slate-600'}">${r.rank === 1 ? '🥇' : '#'}${r.rank}</td>
@@ -1373,8 +1374,9 @@
                 <td class="py-3 px-2 text-center font-mono">${r.played}</td>
                 <td class="py-3 px-2 text-center font-mono font-bold">${r.won}-${r.lost}</td>
                 ${showGames ? `<td class="py-3 px-2 text-center font-mono">${r.gw}-${r.gl}</td>` : ''}
-                <td class="py-3 pl-2 pr-4 text-right font-mono font-black ${r.diff > 0 ? 'text-emerald-700' : (r.diff < 0 ? 'text-rose-600' : 'text-slate-600')}">${r.diff > 0 ? '+' : ''}${r.diff}</td>
-            </tr>`).join('') || `<tr><td colspan="7" class="py-6 text-center text-td-textMuted">Chưa có dữ liệu.</td></tr>`}</tbody>
+                <td class="py-3 px-2 text-center font-mono font-bold ${r.diff > 0 ? 'text-emerald-700' : (r.diff < 0 ? 'text-rose-600' : 'text-slate-600')}">${r.diff > 0 ? '+' : ''}${r.diff}</td>
+                <td class="py-3 pl-2 pr-4 text-right font-mono font-black text-td-dark text-sm sm:text-base">${r.won}</td>
+            </tr>`).join('') || `<tr><td colspan="8" class="py-6 text-center text-td-textMuted">Chưa có dữ liệu.</td></tr>`}</tbody>
         </table></div>`;
     }
 
