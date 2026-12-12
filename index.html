@@ -1703,6 +1703,7 @@
 
         // Máy khách không lưu SĐT xuống bộ nhớ trình duyệt
         function saveLocalOnly() {
+            if (window.MLP_DEMO) return; // dữ liệu mẫu không lưu vào máy
             try {
                 const toSave = isBtcMode()
                     ? appState
@@ -1886,6 +1887,8 @@
         }
 
         async function fbRest(method, path, body) {
+            // Chế độ dữ liệu mẫu (BTC xem thử): không ghi gì lên Firebase
+            if (window.MLP_DEMO && method !== 'GET') return null;
             const token = await getValidIdToken();
             const url = buildFirebaseUrl(path, token);
             if (!url) throw new Error('NO_DB_URL');
@@ -2196,6 +2199,7 @@
         }
 
         function applyRemoteStateSnapshot(remoteData) {
+            if (window.MLP_DEMO) return; // đang xem dữ liệu mẫu: bỏ qua dữ liệu giải thật
             if (!remoteData || typeof remoteData !== 'object') remoteData = {};
             lastRemoteMain = JSON.parse(JSON.stringify(remoteData)); // bản sao riêng, không dùng chung đối tượng với appState
 
@@ -2306,6 +2310,7 @@
         }
 
         function startFirebasePolling() {
+            if (window.MLP_DEMO) return;
             if (fbEventSource) {
                 fbEventSource.close();
                 fbEventSource = null;

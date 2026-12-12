@@ -1263,6 +1263,159 @@
         return `<label class="inline-flex items-center gap-2 text-sm font-bold text-td-dark"><input type="checkbox" data-fmt-cfg="${key}" ${val ? 'checked' : ''} class="w-4 h-4"> ${label}</label>`;
     }
 
+    // ---------------------------------------------------------------- DỮ LIỆU MẪU (chỉ BTC, chỉ trên máy này)
+    // Bật chế độ xem thử: không ghi Firebase / bộ nhớ máy, không nhận dữ liệu từ giải thật. Thoát = tải lại trang.
+    const DEMO_MEN = ['Nguyễn Văn An', 'Trần Minh Đức', 'Lê Quang Huy', 'Phạm Tuấn Anh', 'Hoàng Gia Bảo', 'Vũ Đình Khoa', 'Đặng Hữu Phúc', 'Bùi Thành Long', 'Đỗ Mạnh Hùng', 'Ngô Quốc Việt', 'Dương Văn Nam', 'Lý Hoàng Sơn', 'Trịnh Công Tâm', 'Mai Xuân Trường', 'Phan Đức Thịnh', 'Tạ Minh Khôi'];
+    const DEMO_WOMEN = ['Nguyễn Thu Hà', 'Trần Thị Mai', 'Lê Ngọc Ánh', 'Phạm Thanh Hương', 'Hoàng Bích Ngọc', 'Vũ Thảo Linh', 'Đặng Minh Thư', 'Bùi Khánh Vy', 'Đỗ Hồng Nhung', 'Ngô Phương Anh', 'Dương Mỹ Linh', 'Lý Thu Trang'];
+    const isDemo = () => Boolean(window.MLP_DEMO);
+
+    function demoAthletes(count) {
+        const clubs = (typeof CLUB_LIST !== 'undefined' && CLUB_LIST.length) ? CLUB_LIST : ['CLB Tam Điệp'];
+        const out = [];
+        let men = 0;
+        let women = 0;
+        for (let i = 0; i < count; i++) {
+            const female = i % 3 === 2 && women < DEMO_WOMEN.length;
+            const name = female ? DEMO_WOMEN[women++] : (DEMO_MEN[men++] || `VĐV mẫu ${i + 1}`);
+            out.push({
+                id: `DEMO_${i + 1}`, name, gender: female ? 'Nữ' : 'Nam',
+                rating: Math.round((2.8 + ((i * 37) % 15) / 10) * 100) / 100,
+                club: clubs[i % clubs.length], order: i + 1, teamId: '', pendingApproval: false, demo: true
+            });
+        }
+        return out;
+    }
+
+    // Đánh xong một trận với kết quả ngẫu nhiên (đội trình cao hơn thắng nhiều hơn)
+    function demoPlay(m, wave) {
+        const cfg = getFmt().cfg;
+        const pickA = Math.random() < 0.6;
+        if (wave) {
+            const t = waveTarget();
+            const lose = Math.max(0, t - 3 - Math.floor(Math.random() * Math.min(20, t)));
+            m.scoreA = pickA ? t : lose; m.scoreB = pickA ? lose : t; m.isLive = false;
+            return;
+        }
+        if (m.stage === 'tie') {
+            const p = num(cfg.points) || 11;
+            const lo = () => Math.max(0, p - 2 - Math.floor(Math.random() * 6));
+            MLP_GAMES.forEach((g, i) => {
+                const aWins = i === 3 ? !pickA : pickA;
+                m[`${g.key}a`] = aWins ? p : lo(); m[`${g.key}b`] = aWins ? lo() : p;
+            });
+            recomputeTie(m, cfg);
+            return;
+        }
+        const p = num(cfg.points) || 11;
+        const lose = Math.max(0, p - 2 - Math.floor(Math.random() * 7));
+        m.scoreA = pickA ? p : lose; m.scoreB = pickA ? lose : p; m.done = true; m.isLive = false;
+    }
+
+    const demoPlayable = (m, wave) => !m.bye && (wave ? !waveDone(m) : !m.done) && (m.stage === 'rot' || (m.teamA && m.teamB));
+
+    function demoLive(m, wave) {
+        if (!m) return;
+        const cfg = getFmt().cfg;
+        const t = wave ? waveTarget() : (num(cfg.points) || 11);
+        m.scoreA = Math.floor(t * 0.6); m.scoreB = Math.floor(t * 0.45); m.isLive = true;
+    }
+
+    // Đánh tiếp cho đến hết (scenario 'final') hoặc tới khi có vòng loại trực tiếp ('ko')
+    function demoRun(scenario) {
+        const wave = currentFormat === 'mlp_wave';
+        for (let step = 0; step < 60; step++) {
+            const hasKo = (appState.matches || []).some(m => isKo(m) || ['wb', 'lb', 'gf'].includes(m.stage));
+            const mainLeft = (appState.matches || []).filter(m => !isKo(m) && demoPlayable(m, wave));
+            if (scenario === 'ko' && hasKo && !mainLeft.length) {
+                const koOpen = appState.matches.filter(m => (isKo(m) || ['wb', 'lb', 'gf'].includes(m.stage)) && demoPlayable(m, wave));
+                const firstR = Math.min(...koOpen.map(m => num(m.rnd)));
+                const cur = koOpen.filter(m => num(m.rnd) === firstR);
+                cur.slice(0, Math.floor(cur.length / 2)).forEach(m => demoPlay(m, wave));
+                if (!wave) resolveBracket(appState.matches);
+                demoLive(cur[Math.floor(cur.length / 2)], wave);
+                return;
+            }
+            const open = (appState.matches || []).filter(m => demoPlayable(m, wave));
+            open.forEach(m => demoPlay(m, wave));
+            if (!wave && open.length) resolveBracket(appState.matches);
+            const f = getFmt();
+            if (['swiss', 'king_court'].includes(currentFormat) && f.round < (f.cfg.rounds || 1)) { nextRound(); continue; }
+            const changed = autoAdvanceCore();
+            if (!open.length && !changed) return;
+        }
+    }
+
+    async function demoStart() {
+        if (!isBtcMode()) { showToast('Chỉ BTC mới tạo được dữ liệu mẫu.'); return; }
+        const sel = document.getElementById('tdk-demo-scenario');
+        const scenario = sel ? sel.value : 'ko';
+        const teamsSel = document.getElementById('tdk-demo-size');
+        const size = Math.max(4, Math.min(8, parseInt(teamsSel ? teamsSel.value : '6', 10) || 6));
+        if (!isDemo() && !(await uiConfirm({
+            title: 'Xem thử với dữ liệu mẫu?',
+            message: 'Trang chuyển sang CHẾ ĐỘ DỮ LIỆU MẪU: tạo VĐV, đội và tỷ số giả để thử bảng xếp hạng, nhánh vòng trong.\nChỉ hiện trên máy này: KHÔNG ghi lên giải, không ảnh hưởng dữ liệu thật. Bấm "Thoát dữ liệu mẫu" để quay lại.',
+            confirmText: 'Tạo dữ liệu mẫu'
+        }))) return;
+        window.MLP_DEMO = true;
+        if (typeof stopFirebaseRealtime === 'function') stopFirebaseRealtime();
+        const wave = currentFormat === 'mlp_wave' || currentFormat === 'mlp_standard';
+        const perTeam = currentFormat === 'mlp_standard' ? 6 : 4;
+        const count = wave ? size * perTeam : (currentFormat === 'singles' ? size : size * 2);
+        appState.athletes = demoAthletes(count);
+        appState.teams = {};
+        appState.matches = [];
+        appState.teamsArranged = false;
+        appState.rosterLocked = false;
+        if (appState.fmt) { appState.fmt.koBuilt = false; appState.fmt.round = 0; appState.fmt.queue = []; delete appState.fmt.ratingSync; }
+        const tc = document.getElementById('btc-team-count-select');
+        if (tc) {
+            if (![...tc.options].some(o => o.value === String(size))) tc.add(new Option(`${size} đội`, String(size)));
+            tc.value = String(size);
+        }
+        const ts = document.getElementById('btc-team-size-select');
+        if (ts) ts.value = String([...ts.options].some(o => o.value === String(perTeam)) ? perTeam : (ts.options[0] || {}).value || '0');
+        if (typeof arrangeTeamsAndScheduleFromRegistered === 'function') await arrangeTeamsAndScheduleFromRegistered();
+        refreshFormat();
+        if (!(appState.matches || []).length) { showToast('⚠️ Không tạo được lịch mẫu cho thể thức này.'); return; }
+        const w = currentFormat === 'mlp_wave';
+        if (scenario === 'mid') {
+            const main = appState.matches.filter(m => demoPlayable(m, w));
+            main.slice(0, Math.ceil(main.length / 2)).forEach(m => demoPlay(m, w));
+            if (!w) resolveBracket(appState.matches);
+            demoLive(main[Math.ceil(main.length / 2)], w);
+        } else {
+            demoRun(scenario);
+        }
+        demoBanner();
+        if (typeof switchPageView === 'function') switchPageView('operations', false);
+        if (typeof renderOperationsView === 'function') renderOperationsView();
+        renderBtcPanel(true);
+        showToast('🧪 Đã tạo dữ liệu mẫu (chỉ trên máy này).');
+    }
+
+    function demoBanner() {
+        let bar = document.getElementById('tdk-demo-banner');
+        if (!bar) {
+            bar = document.createElement('div');
+            bar.id = 'tdk-demo-banner';
+            bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:12px;z-index:9999;max-width:calc(100% - 20px);display:flex;align-items:center;gap:10px;padding:10px 12px 10px 16px;border-radius:18px;background:#7C2D12;color:#fff;font-weight:800;font-size:13px;box-shadow:0 10px 30px -8px rgba(0,0,0,.5)';
+            bar.innerHTML = '<span>🧪 DỮ LIỆU MẪU · không lưu lên giải</span><button type="button" onclick="location.reload()" style="flex:none;padding:7px 12px;border-radius:12px;background:#FDE047;color:#00282A;font-weight:900">Thoát</button>';
+            document.body.appendChild(bar);
+        }
+    }
+
+    function demoPanelHtml() {
+        if (!isBtcMode()) return '';
+        const opt = (v, t, s) => `<option value="${v}" ${s ? 'selected' : ''}>${t}</option>`;
+        const sel = 'px-3 py-2 rounded-xl border border-td-border bg-white text-xs sm:text-sm font-bold text-td-dark';
+        return `<div class="pt-3 mt-1 border-t border-dashed border-td-primary/30 flex flex-wrap items-center gap-2">
+            <span class="text-xs font-black uppercase tracking-wider text-[#7C2D12]">🧪 Dữ liệu mẫu</span>
+            <select id="tdk-demo-size" class="${sel}">${[4, 6, 8].map(n => opt(n, `${n} đội / cặp`, n === 8)).join('')}</select>
+            <select id="tdk-demo-scenario" class="${sel}">${opt('mid', 'Đang giữa vòng tròn')}${opt('ko', 'Đang đấu vòng trong', true)}${opt('final', 'Đã có nhà vô địch')}</select>
+            <button type="button" onclick="TDF.demoStart()" class="px-4 py-2 rounded-xl bg-[#7C2D12] hover:bg-[#9A3412] text-white text-xs sm:text-sm font-extrabold">Tạo dữ liệu mẫu</button>
+            <span class="text-xs text-td-textMuted">${isDemo() ? 'Đang ở chế độ mẫu, bấm Thoát ở cuối màn hình để về dữ liệu thật.' : 'Chỉ hiện trên máy này, không ghi lên giải thật.'}</span></div>`;
+    }
+
     function renderBtcPanel(force) {
         const panel = document.getElementById('btc-format-panel');
         const rulesRow = document.getElementById('btc-mlp-rules-row');
@@ -1286,7 +1439,7 @@
             <div class="text-xs text-td-textMuted">Trang này là giải <strong>MLP Tam Điệp Tour 2026</strong> (MLP cuộn sóng). Giải khác: tạo sự kiện trên Tam Điệp PickleHub, chọn thể thức rồi bấm <strong>Điều hành</strong> để mở trang riêng của giải.</div>`;
         if (!isFormatMode()) {
             panel.classList.remove('hidden');
-            panel.innerHTML = `<div class="p-4 rounded-2xl bg-teal-50/60 border border-td-primary/25 space-y-2">${picker}${eventMode ? waveKoHtml() : ''}</div>`;
+            panel.innerHTML = `<div class="p-4 rounded-2xl bg-teal-50/60 border border-td-primary/25 space-y-2">${picker}${eventMode ? waveKoHtml() : ''}${demoPanelHtml()}</div>`;
             panel.dataset.fmt = currentFormat;
             panel.querySelectorAll('[data-fmt-cfg]').forEach(el => el.addEventListener('change', () => {
                 const cfg = getFmt().cfg;
@@ -1355,6 +1508,7 @@
                 <div class="grid sm:grid-cols-12 gap-3 items-end">${fields.join('')}</div>
                 <div class="flex flex-wrap items-center gap-4">${checks.join('')}</div>
                 <div class="flex flex-wrap items-center gap-2 pt-1">${arrangeBtn}${extra.join('')}</div>
+                ${demoPanelHtml()}
             </div>`;
         panel.dataset.fmt = currentFormat;
         // Mọi ô cấu hình: đổi là lưu ngay (và đồng bộ), để lần vẽ lại sau không trả về mặc định
@@ -1503,6 +1657,22 @@
 .tdk-champ-banner .ic{font-size:2rem}
 .tdk-champ-banner small{display:block;font-size:.68rem;letter-spacing:.16em;text-transform:uppercase;opacity:.75}
 .tdk-champ-banner strong{display:block;font-size:1.15rem}
+@media(max-width:639px){
+.tdk-steps{flex-wrap:wrap;overflow:visible}
+.tdk-step{flex:1 1 calc(33.33% - .4rem);min-width:0}
+.tdk-board{overflow:visible;padding:.9rem .75rem 1rem}
+.tdk-tree{flex-direction:column;gap:16px;width:100%}
+.tdk-col,.tdk-col.champ{width:100%}
+.tdk-colhead{text-align:left;padding:.45rem .75rem;font-size:.72rem}
+.tdk-cells{gap:8px}
+.tdk-cell{padding:0}
+.tdk-cell::after,.tdk-cell::before,.tdk-cell .tdk-in{display:none}
+.tdk-r{font-size:.86rem;padding:.55rem .7rem}
+.tdk-trophy{display:grid;grid-template-columns:auto 1fr;column-gap:.8rem;align-items:center;text-align:left;padding:.8rem 1rem}
+.tdk-trophy .ic{font-size:1.7rem;grid-row:span 2}
+.tdk-trophy .lb{margin-top:0}
+.tdk-third{width:100%}
+}
 `;
         document.head.appendChild(s);
     }
@@ -2027,7 +2197,7 @@
 
     window.TDF = {
         FORMATS, setFormat, setHubFormat, refreshFormat, chooseFormat, getFormat, isFormatMode, isTeamFormat, getFmt,
-        autoAdvance, manualAdvance, pendingAdvance, arrange, buildKoFromGroups, buildPlayoff, waveBuildKo, waveNextKo, renderWaveKoBar, nextRound, score, setScore, finish, reopen, subScore,
+        autoAdvance, manualAdvance, demoStart, pendingAdvance, arrange, buildKoFromGroups, buildPlayoff, waveBuildKo, waveNextKo, renderWaveKoBar, nextRound, score, setScore, finish, reopen, subScore,
         renderBtcPanel, renderOps, liveCount, isMatchFinished, entryName, toTies, summaryText,
         RATING_TIERS, finalPlacements,
         // để kiểm thử
