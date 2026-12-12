@@ -5293,7 +5293,7 @@
             renderRatingSyncPanel();
             if (window.TDF && TDF.isFormatMode()) { document.getElementById('wave-ko-bar')?.classList.add('hidden'); document.getElementById('wave-ko-board')?.classList.add('hidden'); TDF.renderOps(); if (typeof lucide !== 'undefined') lucide.createIcons(); return; }
             if (window.TDF && TDF.renderWaveKoBar) TDF.renderWaveKoBar();
-            document.getElementById('mlp-standings-card')?.classList.remove('hidden');
+            document.getElementById('mlp-standings-card')?.classList.toggle('hidden', Boolean(window.TDF && TDF.currentOpsTab && TDF.currentOpsTab() === 'ko'));
             document.getElementById('format-standings')?.classList.add('hidden');
             const editable = canScoreMatches();
             const waveStep = getWaveInterval();
@@ -5355,7 +5355,10 @@
                 return;
             }
 
-            matchesBox.innerHTML = appState.matches.map(m => {
+            // Tab Vòng tròn / Vòng trong (formats.js): chỉ hiện trận của tab đang mở
+            const tabMatches = (window.TDF && TDF.opsMatchFilter) ? appState.matches.filter(TDF.opsMatchFilter) : appState.matches;
+            if (!tabMatches.length) { matchesBox.innerHTML = TDF.opsEmptyHtml(); return; }
+            matchesBox.innerHTML = tabMatches.map(m => {
                 const totalScore = m.scoreA + m.scoreB;
                 const waveIndex = Math.floor(totalScore / waveStep);
                 const pointsToNextSwitch = waveStep - (totalScore % waveStep);
