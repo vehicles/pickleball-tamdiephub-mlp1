@@ -2195,17 +2195,43 @@
         return id ? entryName(id) : (m.bye ? 'Miễn đấu' : 'Chờ xác định');
     }
 
-    // Ảnh VĐV trong thẻ trận: chỉ cho cặp đôi / đơn (đội MLP nhiều người đã có dòng tên VĐV)
+    // VĐV đang ra sân của một bên: Xoay cặp lấy theo trận, còn lại theo cặp / VĐV đơn
+    function sidePlayers(m, S) {
+        if (m.stage === 'rot') {
+            const map = athById();
+            return (S === 'A' ? [m.pa1, m.pa2] : [m.pb1, m.pb2]).map(id => map[id]).filter(Boolean);
+        }
+        if (isTeamFormat()) return [];
+        return sideMembers(S === 'A' ? m.teamA : m.teamB);
+    }
+
+    // Danh sách VĐV dạng chip (ảnh nhỏ + tên) cho đội nhiều người; on = id VĐV đang ra sân (tô đậm)
+    function rosterChipsHtml(teamId, on = []) {
+        const mem = sideMembers(teamId);
+        if (!mem.length) return '';
+        return `<div class="flex flex-wrap gap-1.5">${mem.map(a => {
+            const active = on.includes(a.id);
+            return `<span class="inline-flex items-center gap-1.5 pl-0.5 pr-2 py-0.5 rounded-full border text-[11px] font-bold ${active ? 'bg-td-primary/10 border-td-primary/40 text-td-dark' : 'bg-white border-slate-200 text-slate-600'}">${avatarImg(a, 'w-6 h-6 rounded-full object-cover bg-teal-50')}${esc(a.name)}</span>`;
+        }).join('')}</div>`;
+    }
+
+    // Hàng VĐV ra sân: ảnh to + tên + trình (dùng cho thẻ trận MLP cuộn sóng)
+    function courtPlayersHtml(list) {
+        const ps = (list || []).filter(Boolean);
+        if (!ps.length) return '';
+        return `<div class="flex flex-col gap-1.5">${ps.map(a => `<div class="flex items-center gap-2 min-w-0">${avatarImg(a, 'w-9 h-9 rounded-full object-cover border-2 border-white shadow bg-teal-50 shrink-0')}<span class="min-w-0 text-left"><span class="block text-sm font-extrabold text-td-dark truncate">${esc(a.name)}</span><span class="block text-[11px] text-slate-500 font-semibold">Trình ${Number(a.rating || 0).toFixed(2)}</span></span></div>`).join('')}</div>`;
+    }
+
+    // Ảnh VĐV trong thẻ trận cho cặp đôi / đơn / xoay cặp (đội MLP dùng dãy chip bên dưới)
     function sideAvatars(m, S) {
-        if (isTeamFormat() || m.stage === 'rot') return '';
-        const mem = sideMembers(S === 'A' ? m.teamA : m.teamB);
+        const mem = sidePlayers(m, S);
         if (!mem.length || mem.length > 2) return '';
         return `<span class="flex shrink-0">${mem.map((a, i) => avatarImg(a, `w-10 h-10 rounded-full object-cover border-2 border-white shadow bg-teal-50 ${i ? '-ml-3' : ''}`)).join('')}</span>`;
     }
 
     // Cặp đôi: mỗi VĐV một dòng cho dễ đọc trên điện thoại
     function sideNameHtml(m, S) {
-        const mem = (isTeamFormat() || m.stage === 'rot') ? [] : sideMembers(S === 'A' ? m.teamA : m.teamB);
+        const mem = sidePlayers(m, S);
         if (mem.length === 2) return mem.map(a => `<span class="block truncate">${esc(a.name)}</span>`).join('');
         return `<span class="break-words">${esc(sideName(m, S))}</span>`;
     }
@@ -2230,7 +2256,7 @@
                     <button type="button" onclick="TDF.score('${m.id}','${S}',1)" class="flex-1 h-11 rounded-2xl ${S === 'A' ? 'btn-td-primary' : 'btn-td-orange'} font-display font-black text-sm shadow-md">+1 ĐIỂM</button></div>` : '';
             const pl = playersLine(m, S);
             // Cặp đôi có ảnh + 2 dòng tên: đưa ô tỷ số xuống hàng nút bấm để tên không bị cắt
-            const pairRow = !isTeamFormat() && m.stage !== 'rot' && sideMembers(S === 'A' ? m.teamA : m.teamB).length === 2;
+            const pairRow = sidePlayers(m, S).length === 2;
             if (pairRow && ctrls) {
                 ctrls = ctrls.replace('<div class="flex items-center gap-2 w-full">', `<div class="flex items-center gap-2 w-full">${scoreEl.replace('w-20 h-12', 'w-16 h-11').replace('text-3xl', 'text-2xl')}`);
                 scoreEl = '';
@@ -2238,7 +2264,7 @@
             return `<div class="sm:col-span-5 p-3.5 rounded-2xl ${isW ? 'bg-emerald-50 border-emerald-300' : 'bg-td-body border-td-border'} border flex flex-col justify-between space-y-2.5">
                 <div class="flex items-center justify-between gap-2">
                     <div class="min-w-0 flex items-center gap-2.5">${sideAvatars(m, S)}<div class="min-w-0 font-display font-extrabold text-sm sm:text-base text-td-dark leading-snug">${isW ? '🏅 ' : ''}${sideNameHtml(m, S)}</div></div>${scoreEl}
-                </div>${ctrls}${pl ? `<div class="pt-2 border-t border-slate-200/80 text-xs text-slate-600">${esc(pl)}</div>` : ''}</div>`;
+                </div>${ctrls}${pl ? `<div class="pt-2 border-t border-slate-200/80 text-xs text-slate-600">${esc(pl)}</div>` : ''}${isTeamFormat() && (S === 'A' ? m.teamA : m.teamB) ? `<div class="pt-2 border-t border-slate-200/80">${rosterChipsHtml(S === 'A' ? m.teamA : m.teamB)}</div>` : ''}</div>`;
         };
         let tieHtml = '';
         if (m.stage === 'tie') {
@@ -2418,7 +2444,7 @@
 
     window.TDF = {
         FORMATS, setFormat, setHubFormat, refreshFormat, chooseFormat, getFormat, isFormatMode, isTeamFormat, getFmt,
-        autoAdvance, manualAdvance, demoStart, focusMatch, setOpsTab, currentOpsTab, opsMatchFilter, opsEmptyHtml, pendingAdvance, arrange, buildKoFromGroups, buildPlayoff, waveBuildKo, waveNextKo, renderWaveKoBar, nextRound, score, setScore, finish, reopen, subScore,
+        autoAdvance, manualAdvance, demoStart, rosterChipsHtml, courtPlayersHtml, focusMatch, setOpsTab, currentOpsTab, opsMatchFilter, opsEmptyHtml, pendingAdvance, arrange, buildKoFromGroups, buildPlayoff, waveBuildKo, waveNextKo, renderWaveKoBar, nextRound, score, setScore, finish, reopen, subScore,
         renderBtcPanel, renderOps, liveCount, isMatchFinished, entryName, toTies, summaryText,
         RATING_TIERS, finalPlacements,
         // để kiểm thử

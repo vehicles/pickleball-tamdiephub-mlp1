@@ -5118,7 +5118,8 @@
                 return {
                     label: `#${members[0].order}`,
                     pairText: `${members[0].name} (${formatRating(members[0].rating)})`,
-                    pairRating: formatRating(members[0].rating)
+                    pairRating: formatRating(members[0].rating),
+                    players: [members[0]]
                 };
             }
             const idx1 = waveIndex % n;
@@ -5129,7 +5130,8 @@
             return {
                 label: `#${p1.order} & #${p2.order}`,
                 pairText: `${p1.name} (${formatRating(p1.rating)}) + ${p2.name} (${formatRating(p2.rating)})`,
-                pairRating
+                pairRating,
+                players: [p1, p2]
             };
         }
 
@@ -5438,9 +5440,10 @@
                                     ${scoreDisplayA}
                                 </div>
                                 ${controlsA}
-                                <div class="pt-2 border-t border-slate-200/80 text-xs sm:text-xs text-left sm:text-center space-y-0.5">
-                                    <div><span class="font-extrabold text-td-orange">Cặp sân (${pairA.label}) · Trình ${pairA.pairRating}:</span></div>
-                                    <div class="text-slate-600 font-medium">${escapeHTML(pairA.pairText)}</div>
+                                <div class="pt-2 border-t border-slate-200/80 text-xs sm:text-xs text-left space-y-2">
+                                    <div><span class="font-extrabold text-td-orange">Cặp sân (${pairA.label}) · Trình ${pairA.pairRating}</span></div>
+                                    ${(window.TDF && TDF.courtPlayersHtml && pairA.players) ? TDF.courtPlayersHtml(pairA.players) : `<div class="text-slate-600 font-medium">${escapeHTML(pairA.pairText)}</div>`}
+                                    ${(window.TDF && TDF.rosterChipsHtml) ? `<div class="pt-2 border-t border-dashed border-slate-200"><div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">Đội hình</div>${TDF.rosterChipsHtml(m.teamA, (pairA.players || []).map(p => p.id))}</div>` : ''}
                                 </div>
                             </div>
 
@@ -5459,9 +5462,10 @@
                                     ${scoreDisplayB}
                                 </div>
                                 ${controlsB}
-                                <div class="pt-2 border-t border-slate-200/80 text-xs sm:text-xs text-left sm:text-center space-y-0.5">
-                                    <div><span class="font-extrabold text-td-primary">Cặp sân (${pairB.label}) · Trình ${pairB.pairRating}:</span></div>
-                                    <div class="text-slate-600 font-medium">${escapeHTML(pairB.pairText)}</div>
+                                <div class="pt-2 border-t border-slate-200/80 text-xs sm:text-xs text-left space-y-2">
+                                    <div><span class="font-extrabold text-td-primary">Cặp sân (${pairB.label}) · Trình ${pairB.pairRating}</span></div>
+                                    ${(window.TDF && TDF.courtPlayersHtml && pairB.players) ? TDF.courtPlayersHtml(pairB.players) : `<div class="text-slate-600 font-medium">${escapeHTML(pairB.pairText)}</div>`}
+                                    ${(window.TDF && TDF.rosterChipsHtml) ? `<div class="pt-2 border-t border-dashed border-slate-200"><div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">Đội hình</div>${TDF.rosterChipsHtml(m.teamB, (pairB.players || []).map(p => p.id))}</div>` : ''}
                                 </div>
                             </div>
                         </div>
