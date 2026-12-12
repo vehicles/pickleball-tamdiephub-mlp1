@@ -5286,7 +5286,7 @@
             syncLiveIndicatorPills();
             renderLiveBroadcastPanel();
             renderRatingSyncPanel();
-            if (window.TDF && TDF.isFormatMode()) { document.getElementById('wave-ko-bar')?.classList.add('hidden'); TDF.renderOps(); if (typeof lucide !== 'undefined') lucide.createIcons(); return; }
+            if (window.TDF && TDF.isFormatMode()) { document.getElementById('wave-ko-bar')?.classList.add('hidden'); document.getElementById('wave-ko-board')?.classList.add('hidden'); TDF.renderOps(); if (typeof lucide !== 'undefined') lucide.createIcons(); return; }
             if (window.TDF && TDF.renderWaveKoBar) TDF.renderWaveKoBar();
             document.getElementById('mlp-standings-card')?.classList.remove('hidden');
             document.getElementById('format-standings')?.classList.add('hidden');

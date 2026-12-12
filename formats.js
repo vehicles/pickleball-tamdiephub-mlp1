@@ -1036,7 +1036,7 @@
 
     function advanceButtonHtml() {
         return pendingAdvance()
-            ? `<button type="button" onclick="TDF.manualAdvance()" class="px-4 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold">⚡ Tạo nhánh vòng trong</button>`
+            ? (ensureKoStyles(), `<button type="button" onclick="TDF.manualAdvance()" class="tdk-btn">⚡ Tạo nhánh vòng trong</button>`)
             : '';
     }
 
@@ -1080,13 +1080,23 @@
             bar.id = 'wave-ko-bar';
             grid.parentNode.insertBefore(bar, grid);
         }
-        const st = waveKoState();
-        const parts = [];
-        if (st.champion) parts.push(`<div class="p-4 rounded-2xl bg-[#FDE047] text-[#00282A] font-display font-extrabold text-center text-base sm:text-lg">🏆 Vô địch: ${esc(((appState.teams || {})[st.champion] || {}).name || '')}</div>`);
-        const adv = advanceButtonHtml();
-        if (adv) parts.push(adv);
-        bar.className = parts.length ? 'mb-4 flex flex-wrap gap-2 items-center' : 'hidden';
-        bar.innerHTML = parts.join('');
+        // Nút & banner vô địch giờ nằm trong khung "Nhánh đấu vòng trong"
+        bar.className = 'hidden';
+        bar.innerHTML = '';
+        const standingsCard = document.getElementById('mlp-standings-card');
+        if (!standingsCard) return;
+        let board = document.getElementById('wave-ko-board');
+        if (!board) {
+            board = document.createElement('div');
+            board.id = 'wave-ko-board';
+        }
+        const html = waveKoBoardHtml();
+        // Nhánh đã bắt đầu: đưa lên trên bảng xếp hạng cho nổi bật; chưa bắt đầu: đặt ngay dưới
+        const started = waveKoState().ko.length > 0;
+        const placed = started ? board.nextElementSibling === standingsCard : standingsCard.nextElementSibling === board;
+        if (!placed) standingsCard.parentNode.insertBefore(board, started ? standingsCard : standingsCard.nextSibling);
+        board.className = html ? '' : 'hidden';
+        keepKoScroll(board, () => { board.innerHTML = html; });
     }
 
     function idsOfGroup(g) {
@@ -1409,6 +1419,296 @@
         }).join('')}</div></div>`);
     }
 
+    // ---------------------------------------------------------------- giao diện: NHÁNH ĐẤU VÒNG TRONG (khung nổi bật)
+    // Một khung chung cho mọi thể thức có loại trực tiếp (kể cả MLP cuộn sóng):
+    // thanh tiến trình các vòng, nút tạo nhánh, sơ đồ nhánh có đường nối, ô Vô địch, trận tranh hạng 3.
+    function ensureKoStyles() {
+        if (document.getElementById('tdk-style')) return;
+        const s = document.createElement('style');
+        s.id = 'tdk-style';
+        s.textContent = `
+.tdk-wrap{position:relative;border-radius:1.75rem;overflow:hidden;color:#fff;background:radial-gradient(120% 140% at 100% 0%,rgba(253,224,71,.18) 0%,rgba(253,224,71,0) 45%),linear-gradient(140deg,#00282A 0%,#004A4D 55%,#00686B 100%);box-shadow:0 18px 40px -18px rgba(0,40,42,.65);border:2px solid rgba(253,224,71,.55)}
+.tdk-head{padding:1.1rem 1.25rem .9rem;display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;justify-content:space-between}
+.tdk-kicker{font-size:.68rem;letter-spacing:.18em;font-weight:900;text-transform:uppercase;color:#FDE047}
+.tdk-title{font-family:inherit;font-weight:900;font-size:1.25rem;line-height:1.2}
+@media(min-width:640px){.tdk-title{font-size:1.5rem}.tdk-head{padding:1.35rem 1.75rem 1rem}}
+.tdk-pill{display:inline-flex;align-items:center;gap:.4rem;padding:.4rem .8rem;border-radius:999px;font-size:.75rem;font-weight:800;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);white-space:nowrap}
+.tdk-pill.gold{background:#FDE047;color:#00282A;border-color:#FDE047}
+.tdk-pill.live{background:#E11D48;border-color:#FB7185}
+.tdk-dot{width:.5rem;height:.5rem;border-radius:999px;background:currentColor;animation:tdkPulse 1.2s infinite}
+@keyframes tdkPulse{0%,100%{opacity:1}50%{opacity:.25}}
+.tdk-steps{display:flex;gap:.4rem;overflow-x:auto;padding:0 1.25rem .9rem;scrollbar-width:none}
+@media(min-width:640px){.tdk-steps{padding:0 1.75rem 1rem}}
+.tdk-step{flex:1 0 auto;min-width:96px;padding:.5rem .7rem;border-radius:1rem;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14)}
+.tdk-step b{display:block;font-size:.78rem;font-weight:900}
+.tdk-step span{display:block;font-size:.68rem;opacity:.75;font-weight:600}
+.tdk-step.done{background:rgba(16,185,129,.18);border-color:rgba(52,211,153,.5)}
+.tdk-step.cur{background:#FDE047;color:#00282A;border-color:#FDE047;box-shadow:0 0 0 3px rgba(253,224,71,.25)}
+.tdk-step.cur span{opacity:.85}
+.tdk-bar{height:.45rem;border-radius:999px;background:rgba(255,255,255,.15);overflow:hidden}
+.tdk-bar>i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#34D399,#FDE047)}
+.tdk-cta{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem;margin:0 1.25rem 1rem;padding:.85rem 1rem;border-radius:1.25rem;background:rgba(253,224,71,.14);border:1px dashed rgba(253,224,71,.7)}
+@media(min-width:640px){.tdk-cta{margin:0 1.75rem 1rem}}
+.tdk-btn{display:inline-flex;align-items:center;gap:.5rem;padding:.8rem 1.3rem;border-radius:1rem;background:#FDE047;color:#00282A;font-weight:900;font-size:.9rem;box-shadow:0 8px 20px -8px rgba(253,224,71,.9);animation:tdkGlow 1.6s infinite}
+.tdk-btn:hover{background:#FACC15}
+@keyframes tdkGlow{0%,100%{box-shadow:0 0 0 0 rgba(253,224,71,.7)}50%{box-shadow:0 0 0 8px rgba(253,224,71,0)}}
+.tdk-board{background:rgba(255,255,255,.96);color:#0f172a;border-radius:1.4rem 1.4rem 0 0;padding:1rem .75rem 1.1rem;overflow-x:auto}
+@media(min-width:640px){.tdk-board{padding:1.25rem 1.5rem 1.4rem}}
+.tdk-tree{display:flex;gap:36px;width:max-content;margin:0 auto;align-items:stretch}
+.tdk-col{display:flex;flex-direction:column;width:200px}
+@media(min-width:640px){.tdk-col{width:224px}}
+.tdk-col.champ{width:170px}
+.tdk-colhead{font-size:.7rem;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:#00686B;text-align:center;padding:.3rem .5rem;margin-bottom:.4rem;border-radius:.7rem;background:#E6F4F4}
+.tdk-colhead.cur{background:#FDE047;color:#00282A}
+.tdk-colhead.done{background:#D1FAE5;color:#065F46}
+.tdk-cells{flex:1;display:flex;flex-direction:column;justify-content:space-around}
+.tdk-cell{position:relative;flex:1;display:flex;align-items:center;padding:7px 0}
+.tdk-cell.out::after{content:'';position:absolute;left:100%;top:50%;width:18px;border-top:2px solid #99C9CA}
+.tdk-cell.top::before,.tdk-cell.bot::before{content:'';position:absolute;left:calc(100% + 18px);border-left:2px solid #99C9CA}
+.tdk-cell.top::before{top:50%;height:50%}
+.tdk-cell.bot::before{top:0;height:50%}
+.tdk-cell.won::after,.tdk-cell.won::before{border-color:#F59E0B}
+.tdk-cell .tdk-in{position:absolute;right:100%;top:50%;width:18px;border-top:2px solid #99C9CA}
+.tdk-cell.fed .tdk-in{border-color:#F59E0B}
+.tdk-m{width:100%;background:#fff;border:1.5px solid #CFE3E3;border-radius:.9rem;overflow:hidden;box-shadow:0 4px 12px -8px rgba(0,40,42,.45)}
+.tdk-m.live{border-color:#F43F5E;box-shadow:0 0 0 3px rgba(244,63,94,.18)}
+.tdk-m.done{border-color:#A7D3D4}
+.tdk-m.proj{border-style:dashed;background:#F8FAFC}
+.tdk-m.bye{opacity:.55}
+.tdk-mh{display:flex;justify-content:space-between;align-items:center;gap:.4rem;padding:.3rem .6rem;font-size:.64rem;font-weight:800;color:#64748B;background:#F1F7F7;border-bottom:1px solid #E2EEEE}
+.tdk-mh .lv{color:#E11D48;display:inline-flex;align-items:center;gap:.25rem}
+.tdk-mh .ok{color:#047857}
+.tdk-r{display:flex;align-items:center;gap:.45rem;padding:.42rem .6rem;font-size:.8rem;font-weight:700}
+.tdk-r+.tdk-r{border-top:1px solid #EEF4F4}
+.tdk-r .sd{flex:none;min-width:1.35rem;height:1.35rem;padding:0 .25rem;border-radius:.45rem;background:#E6F4F4;color:#00686B;font-size:.66rem;font-weight:900;display:inline-flex;align-items:center;justify-content:center}
+.tdk-r .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tdk-r .sc{flex:none;min-width:1.9rem;text-align:center;font-family:ui-monospace,monospace;font-weight:900;padding:.1rem .35rem;border-radius:.45rem;background:#F1F5F9;color:#334155}
+.tdk-r.w{background:linear-gradient(90deg,#FEF9C3,#fff);color:#00282A;font-weight:900;box-shadow:inset 3px 0 0 #F59E0B}
+.tdk-r.w .sc{background:#00686B;color:#fff}
+.tdk-r.w .sd{background:#FDE047;color:#00282A}
+.tdk-r.l{color:#94A3B8}
+.tdk-r.l .nm{text-decoration:line-through;text-decoration-color:rgba(148,163,184,.6)}
+.tdk-r .wait{color:#94A3B8;font-style:italic;font-weight:600}
+.tdk-trophy{width:100%;text-align:center;padding:1rem .6rem;border-radius:1.1rem;border:2px dashed #E2C84B;background:#FFFBEB;color:#92400E}
+.tdk-trophy .ic{font-size:2rem;line-height:1}
+.tdk-trophy .lb{font-size:.66rem;font-weight:900;letter-spacing:.16em;text-transform:uppercase;margin-top:.25rem}
+.tdk-trophy .nm{font-weight:900;font-size:.95rem;margin-top:.2rem;color:#00282A;word-break:break-word}
+.tdk-trophy.win{border-style:solid;border-color:#F59E0B;background:linear-gradient(160deg,#FDE047,#FBBF24);color:#00282A;box-shadow:0 10px 24px -10px rgba(245,158,11,.9)}
+.tdk-foot{display:flex;flex-wrap:wrap;gap:.75rem 1.5rem;align-items:flex-start;justify-content:space-between;background:rgba(255,255,255,.96);color:#475569;padding:0 1rem 1.1rem;font-size:.74rem;font-weight:600}
+@media(min-width:640px){.tdk-foot{padding:0 1.5rem 1.3rem}}
+.tdk-third{width:224px;max-width:100%}
+.tdk-third .cap{font-size:.7rem;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:#B45309;margin-bottom:.35rem}
+.tdk-champ-banner{margin:0 1.25rem 1rem;padding:.9rem 1rem;border-radius:1.25rem;background:linear-gradient(120deg,#FDE047,#FBBF24);color:#00282A;display:flex;align-items:center;gap:.8rem;font-weight:900}
+@media(min-width:640px){.tdk-champ-banner{margin:0 1.75rem 1rem}}
+.tdk-champ-banner .ic{font-size:2rem}
+.tdk-champ-banner small{display:block;font-size:.68rem;letter-spacing:.16em;text-transform:uppercase;opacity:.75}
+.tdk-champ-banner strong{display:block;font-size:1.15rem}
+`;
+        document.head.appendChild(s);
+    }
+
+    const koRoundName = (m) => String((m && m.round) || '').split(' · ')[0];
+
+    // opts: { list (trận nhánh chính, không gồm tranh hạng 3), third, isDone(m), winOf(m), name(id),
+    //         mainLabel, mainTotal, mainDone, playoff (số đội vào vòng trong), projected (id dự kiến, theo thứ hạng),
+    //         seeded (vòng 1 xếp theo hạt giống chuẩn), floorSize (MLP cuộn sóng: lấy 2^k đội, không có miễn đấu),
+    //         cta (html nút), auto (true nếu tự tạo), champion }
+    function koBoardHtml(opts) {
+        ensureKoStyles();
+        const isDone = opts.isDone;
+        const winOf = opts.winOf;
+        const nm = (id) => esc(opts.name(id) || id);
+        let list = (opts.list || []).slice();
+        const built = list.length > 0;
+        // Vòng trong chưa tạo: vẽ nhánh dự kiến từ bảng xếp hạng hiện tại
+        if (!built) {
+            const want = Math.max(2, num(opts.playoff) || 0);
+            const ids = (opts.projected || []).slice(0, want);
+            const cnt = Math.max(ids.length, want);
+            const size = opts.floorSize ? 2 ** Math.floor(Math.log2(cnt)) : pow2(cnt);
+            const order = seedOrder(size);
+            for (let i = 0; i < size / 2; i++) {
+                list.push({ id: '', rnd: 1, slot: i + 1, round: koLabel(size), _proj: true, teamA: ids[order[i * 2] - 1] || '', teamB: ids[order[i * 2 + 1] - 1] || '', _sa: order[i * 2], _sb: order[i * 2 + 1] });
+            }
+        }
+        // Vẽ đủ các vòng sau (ô "Chờ") để thấy cả đường tới chung kết
+        const rnds = [...new Set(list.map(m => num(m.rnd)))].sort((a, b) => a - b);
+        let lastR = rnds[rnds.length - 1];
+        let lastCount = list.filter(m => num(m.rnd) === lastR).length;
+        while (lastCount > 1) {
+            lastR += 1;
+            lastCount = Math.ceil(lastCount / 2);
+            for (let i = 0; i < lastCount; i++) list.push({ id: '', rnd: lastR, slot: i + 1, round: koLabel(lastCount * 2), _ghost: true, teamA: '', teamB: '' });
+            rnds.push(lastR);
+        }
+        const cols = rnds.map(r => list.filter(m => num(m.rnd) === r).sort((a, b) => num(a.slot) - num(b.slot)));
+        const firstCol = cols[0] || [];
+        const seedOf = {};
+        if (opts.seeded || !built) {
+            const order = seedOrder(firstCol.length * 2);
+            firstCol.forEach((m, i) => {
+                if (m.teamA) seedOf[m.teamA] = m._sa || order[i * 2];
+                if (m.teamB) seedOf[m.teamB] = m._sb || order[i * 2 + 1];
+            });
+        }
+        const real = (m) => !m._proj && !m._ghost;
+        const colState = cols.map(c => {
+            const rs = c.filter(real).filter(m => !m.bye);
+            if (!rs.length) return 'todo';
+            return rs.every(isDone) ? 'done' : 'cur';
+        });
+        // Vòng đang đấu = vòng đầu tiên chưa xong
+        let curIdx = colState.findIndex(s => s !== 'done');
+        if (!built) curIdx = -1;
+        const champion = opts.champion || null;
+        const live = list.some(m => real(m) && m.isLive && !isDone(m));
+
+        const box = (m, col, waitText) => {
+            const proj = m._proj || m._ghost;
+            const done = real(m) && (m.bye || isDone(m));
+            const w = real(m) && !m.bye ? winOf(m) : (m.bye ? (m.teamA || m.teamB) : null);
+            const isLive = real(m) && m.isLive && !done;
+            const showScore = real(m) && !m.bye && (done || isLive || num(m.scoreA) || num(m.scoreB));
+            const row = (side) => {
+                const id = side === 'A' ? m.teamA : m.teamB;
+                const sc = side === 'A' ? m.scoreA : m.scoreB;
+                const cls = w ? (w === id ? 'w' : (id ? 'l' : '')) : '';
+                const sd = id && seedOf[id] && col === 0 ? `<span class="sd">${seedOf[id]}</span>` : (col === 0 && side === 'A' && m._sa && !id ? `<span class="sd">${m._sa}</span>` : (col === 0 && side === 'B' && m._sb && !id ? `<span class="sd">${m._sb}</span>` : ''));
+                let label;
+                if (id) label = nm(id);
+                else if (m.bye) label = '<span class="wait">Miễn đấu</span>';
+                else if (m._proj) label = `<span class="wait">Hạt giống #${side === 'A' ? m._sa : m._sb}</span>`;
+                else label = `<span class="wait">${waitText || 'Chờ đội thắng'}</span>`;
+                return `<div class="tdk-r ${cls}">${sd}<span class="nm" title="${id ? nm(id) : ''}">${label}</span>${showScore ? `<span class="sc">${num(sc)}</span>` : ''}</div>`;
+            };
+            const court = m.court ? `Sân ${esc(m.court)}` : (String(m.round || '').split(' · ')[1] ? esc(String(m.round).split(' · ')[1]) : '');
+            const status = isLive ? '<span class="lv"><span class="tdk-dot"></span>LIVE</span>'
+                : (done ? '<span class="ok">✓ Xong</span>' : (proj ? (m._proj ? 'Dự kiến' : 'Chờ') : ((m.teamA && m.teamB) ? 'Sẵn sàng' : 'Chờ')));
+            const head = `<div class="tdk-mh"><span>${m.id ? esc(m.id) : ''}${m.id && court ? ' · ' : ''}${court}</span>${status}</div>`;
+            return `<div class="tdk-m ${isLive ? 'live' : ''} ${done ? 'done' : ''} ${proj ? 'proj' : ''} ${m.bye ? 'bye' : ''}">${head}${row('A')}${row('B')}</div>`;
+        };
+
+        const colsHtml = cols.map((c, ci) => {
+            const head = koRoundName(c.find(real) || c[0]) || koLabel(c.length * 2);
+            const hcls = ci === curIdx ? 'cur' : (colState[ci] === 'done' && built ? 'done' : '');
+            const cells = c.map((m, i) => {
+                const pair = c.length > 1 ? (i % 2 === 0 ? 'top' : 'bot') : '';
+                const won = real(m) && (m.bye || isDone(m)) ? 'won' : '';
+                const prev = ci > 0 ? cols[ci - 1] : null;
+                const fed = prev && [prev[i * 2], prev[i * 2 + 1]].some(p => p && real(p) && (p.bye || isDone(p))) ? 'fed' : '';
+                return `<div class="tdk-cell out ${pair} ${won} ${fed}">${ci > 0 ? '<span class="tdk-in"></span>' : ''}${box(m, ci)}</div>`;
+            }).join('');
+            return `<div class="tdk-col"><div class="tdk-colhead ${hcls}">${esc(head)}</div><div class="tdk-cells">${cells}</div></div>`;
+        }).join('');
+        const finalCol = cols[cols.length - 1] || [];
+        const finalDone = finalCol.length === 1 && real(finalCol[0]) && isDone(finalCol[0]);
+        const trophy = `<div class="tdk-col champ"><div class="tdk-colhead ${champion ? 'cur' : ''}">Vô địch</div><div class="tdk-cells"><div class="tdk-cell ${finalDone ? 'fed' : ''}"><span class="tdk-in"></span>
+            <div class="tdk-trophy ${champion ? 'win' : ''}"><div class="ic">🏆</div><div class="lb">Nhà vô địch</div><div class="nm">${champion ? nm(champion) : '<span style="opacity:.6">Chờ chung kết</span>'}</div></div></div></div></div>`;
+
+        // Thanh tiến trình
+        const steps = [];
+        const mainAll = num(opts.mainTotal);
+        const mainOk = num(opts.mainDone);
+        const mainFinished = mainAll > 0 && mainOk >= mainAll;
+        steps.push(`<div class="tdk-step ${mainFinished ? 'done' : 'cur'}"><b>${mainFinished ? '✓ ' : ''}${esc(opts.mainLabel || 'Vòng đấu chính')}</b><span>${mainOk}/${mainAll} trận</span></div>`);
+        cols.forEach((c, ci) => {
+            const rs = c.filter(real).filter(m => !m.bye);
+            const st = !built ? 'todo' : (colState[ci] === 'done' ? 'done' : (ci === curIdx ? 'cur' : 'todo'));
+            const head = koRoundName(c.find(real) || c[0]) || koLabel(c.length * 2);
+            steps.push(`<div class="tdk-step ${st === 'todo' ? '' : st}"><b>${st === 'done' ? '✓ ' : ''}${esc(head)}</b><span>${rs.length ? `${rs.filter(isDone).length}/${rs.length} trận` : `${c.length} trận`}</span></div>`);
+        });
+        steps.push(`<div class="tdk-step ${champion ? 'cur' : ''}"><b>🏆 Vô địch</b><span>${champion ? nm(champion) : 'Chưa có'}</span></div>`);
+
+        let pill;
+        if (champion) pill = `<span class="tdk-pill gold">🏆 Đã có nhà vô địch</span>`;
+        else if (live) pill = `<span class="tdk-pill live"><span class="tdk-dot"></span>Đang đấu: ${esc(koRoundName((cols[curIdx] || []).find(real)) || '')}</span>`;
+        else if (built) pill = `<span class="tdk-pill gold">▶ ${esc(koRoundName((cols[curIdx] || []).find(real)) || 'Vòng trong')}</span>`;
+        else if (mainFinished) pill = `<span class="tdk-pill gold">✅ Sẵn sàng tạo nhánh</span>`;
+        else pill = `<span class="tdk-pill">⏳ Còn ${Math.max(0, mainAll - mainOk)} trận ${esc((opts.mainLabel || 'vòng đấu chính').toLowerCase())}</span>`;
+
+        const teamsIn = built ? (firstCol.filter(m => !m._ghost).reduce((s, m) => s + (m.teamA ? 1 : 0) + (m.teamB ? 1 : 0), 0) || firstCol.length * 2) : (num(opts.playoff) || firstCol.length * 2);
+        const progress = !built ? `<div style="padding:0 1.25rem .9rem"><div class="tdk-bar"><i style="width:${mainAll ? Math.round(100 * mainOk / mainAll) : 0}%"></i></div></div>` : '';
+        const cta = opts.cta ? `<div class="tdk-cta"><div style="flex:1;min-width:200px;font-size:.8rem;font-weight:700">Vòng trước đã đánh xong nhưng nhánh vòng trong chưa được tạo.<br><span style="opacity:.75;font-weight:600">Bấm để tạo ngay theo bảng xếp hạng.</span></div>${opts.cta}</div>` : '';
+        const banner = champion ? `<div class="tdk-champ-banner"><span class="ic">🏆</span><div><small>Nhà vô địch</small><strong>${nm(champion)}</strong></div></div>` : '';
+        const notes = [];
+        if (!built) notes.push(`📋 Nhánh <strong>dự kiến</strong> theo bảng xếp hạng hiện tại, sẽ thay đổi tới khi ${esc((opts.mainLabel || 'vòng đấu chính').toLowerCase())} kết thúc.`);
+        if (opts.auto && !champion) notes.push('⚡ Tự động: mỗi vòng đánh xong, trang tự tạo vòng tiếp theo.');
+        if (opts.seeded || !built) notes.push('Số nhỏ cạnh tên = hạt giống (thứ hạng sau vòng trước).');
+        const third = opts.third ? `<div class="tdk-third"><div class="cap">🥉 Tranh hạng 3</div>${box(opts.third, 1, 'Chờ đội thua bán kết')}</div>` : '';
+        return `<section class="tdk-wrap" aria-label="Nhánh đấu vòng trong">
+            <div class="tdk-head"><div><div class="tdk-kicker">🏆 Vòng trong · Loại trực tiếp</div><div class="tdk-title">Nhánh đấu ${teamsIn} đội${opts.title ? ` · ${esc(opts.title)}` : ''}</div></div>${pill}</div>
+            <div class="tdk-steps">${steps.join('')}</div>${progress}${banner}${cta}
+            <div class="tdk-board"><div class="tdk-tree">${colsHtml}${trophy}</div></div>
+            <div class="tdk-foot">${third}<div style="flex:1;min-width:220px;display:flex;flex-direction:column;gap:.3rem;align-self:flex-end">${notes.map(n => `<div>${n}</div>`).join('')}</div></div>
+        </section>`;
+    }
+
+    // Thể thức trong formats.js có nhánh loại trực tiếp đơn (vòng bảng → KO, hoặc vòng chính → playoff)
+    function koSectionFormats() {
+        const ms = appState.matches || [];
+        const f = getFmt();
+        const isGroupKo = ['doubles_fixed', 'doubles_balanced', 'singles'].includes(currentFormat) && f.cfg.structure === 'group_ko';
+        const isPlayoff = PLAYOFF_FORMATS.includes(currentFormat) && num(f.cfg.playoff) > 0;
+        if (!isGroupKo && !isPlayoff) return '';
+        const main = ms.filter(m => !isKo(m) && !m.bye);
+        if (!main.length) return '';
+        const ko = ms.filter(m => isKo(m) && m.id !== 'K3RD');
+        const groups = [...new Set(ms.filter(m => m.stage === 'group').map(m => m.group))];
+        let playoff = isGroupKo ? groups.length * num(f.cfg.advance) : num(f.cfg.playoff);
+        let projected = [];
+        if (!ko.length && isPlayoff && currentFormat !== 'rotating') projected = mainStandings().slice(0, playoff).map(r => r.id);
+        const mainLabel = isGroupKo ? 'Vòng bảng' : ({ mlp_standard: 'Vòng tròn', swiss: 'Hệ Thụy Sĩ', king_court: 'Vua sân', rotating: 'Xoay cặp' }[currentFormat] || 'Vòng đấu chính');
+        let mainTotal = main.length;
+        let mainDone = main.filter(m => m.done).length;
+        if (['swiss', 'king_court'].includes(currentFormat)) {
+            // Lượt chưa tạo vẫn tính vào tổng để thanh tiến trình không báo "xong" sớm
+            const perRound = Math.max(1, main.filter(m => m.rnd === 1).length);
+            mainTotal = Math.max(mainTotal, perRound * (f.cfg.rounds || 1));
+        }
+        if (ko.length && !mainStageDone()) mainDone = Math.min(mainDone, mainTotal);
+        const champ = ko.length ? championId() : null;
+        return koBoardHtml({
+            list: ko,
+            third: ms.find(m => m.id === 'K3RD') || null,
+            isDone: (m) => Boolean(m.done),
+            winOf: winnerOf,
+            name: entryName,
+            mainLabel, mainTotal, mainDone,
+            playoff, projected,
+            seeded: !isGroupKo,
+            cta: advanceButtonHtml(),
+            auto: true,
+            champion: champ
+        });
+    }
+
+    // MLP cuộn sóng: khung vòng trong đặt cạnh bảng xếp hạng MLP (trên bảng khi nhánh đã bắt đầu)
+    function waveKoBoardHtml() {
+        const st = waveKoState();
+        if (!st.main.length) return '';
+        const cfg = getFmt().cfg;
+        const rows = typeof computeStandings === 'function' ? computeStandings() : [];
+        const playoff = Math.min(num(cfg.playoff) || 4, rows.length || 0);
+        if (playoff < 2) return '';
+        return koBoardHtml({
+            list: st.ko.filter(m => m.id !== 'WK3RD'),
+            third: st.ko.find(m => m.id === 'WK3RD') || null,
+            isDone: waveDone,
+            winOf: waveWinner,
+            name: (id) => ((appState.teams || {})[id] || {}).name || id,
+            mainLabel: 'Vòng tròn',
+            mainTotal: st.main.length,
+            mainDone: st.main.filter(waveDone).length,
+            playoff,
+            projected: st.ko.length ? [] : rows.map(r => r.teamId),
+            seeded: true,
+            floorSize: true,
+            cta: advanceButtonHtml(),
+            auto: true,
+            champion: st.champion
+        });
+    }
+
     function renderStandingsArea() {
         const box = document.getElementById('format-standings');
         if (!box) return;
@@ -1430,9 +1730,11 @@
                 const adv = f.cfg.structure === 'group_ko' ? f.cfg.advance : 0;
                 parts.push(`<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">${groups.map(g => card(groups.length > 1 ? `Bảng ${g}` : 'Bảng xếp hạng', stdTable(standings(idsOfGroup(g), groupMs, m => m.group === g), { advance: adv }), adv ? `Tô xanh: ${adv} đội đi tiếp` : '')).join('')}</div>`);
             }
-            parts.push(bracketHtml(ms.filter(m => m.stage === 'ko' && m.id !== 'K3RD'), 'Nhánh loại trực tiếp'));
-            const third = ms.find(m => m.id === 'K3RD');
-            if (third) parts.push(bracketHtml([third], 'Tranh hạng 3'));
+            if (f.cfg.structure !== 'group_ko') {
+                parts.push(bracketHtml(ms.filter(m => m.stage === 'ko' && m.id !== 'K3RD'), 'Nhánh loại trực tiếp'));
+                const third = ms.find(m => m.id === 'K3RD');
+                if (third) parts.push(bracketHtml([third], 'Tranh hạng 3'));
+            }
         } else if (currentFormat === 'double_elim') {
             parts.push(bracketHtml(ms.filter(m => m.stage === 'wb' || m.stage === 'ko'), 'Nhánh thắng'));
             parts.push(bracketHtml(ms.filter(m => m.stage === 'lb'), 'Nhánh thua'));
@@ -1448,22 +1750,35 @@
             parts.push(card('Bảng xếp hạng Vua sân', stdTable(standings(entryIds(), ms.filter(m => !isKo(m))), { courtOf, advance: num(f.cfg.playoff) }), kingNote));
             if (f.queue.length) parts.push(`<div class="text-xs text-td-textMuted px-1">Đang chờ vào sân: ${f.queue.map(id => esc(entryName(id))).join(', ')}</div>`);
         }
-        if (PLAYOFF_FORMATS.includes(currentFormat)) {
+        const koBoard = koSectionFormats();
+        if (koBoard) {
+            // Nhánh đã bắt đầu → lên đầu trang cho nổi bật; chưa bắt đầu → dưới bảng xếp hạng (nhánh dự kiến)
+            if (ms.some(m => isKo(m))) parts.unshift(koBoard); else parts.push(koBoard);
+        } else if (PLAYOFF_FORMATS.includes(currentFormat)) {
             parts.push(bracketHtml(ms.filter(m => isKo(m) && m.id !== 'K3RD'), 'Vòng loại trực tiếp'));
             const third3 = ms.find(m => m.id === 'K3RD');
             if (third3) parts.push(bracketHtml([third3], 'Tranh hạng 3'));
         }
-        const champ = championId();
+        const champ = koBoard ? null : championId();
         if (champ) parts.unshift(`<div class="p-4 rounded-2xl bg-[#FDE047] text-[#00282A] font-display font-extrabold text-center text-base sm:text-lg">🏆 Vô địch: ${esc(entryName(champ))}</div>`);
         const toolbar = [];
-        const adv = advanceButtonHtml();
+        const adv = koBoard ? '' : advanceButtonHtml();
         if (adv) toolbar.push(adv);
         if (isBtcMode()) {
             const groupMs = ms.filter(m => m.stage === 'group');
             if (['swiss', 'king_court'].includes(currentFormat) && f.round < f.cfg.rounds && ms.filter(m => m.rnd === f.round && (m.stage === 'swiss' || m.stage === 'kotc')).every(m => m.done)) toolbar.push(`<button type="button" onclick="TDF.nextRound()" class="px-4 py-2.5 rounded-2xl bg-amber-500 text-white text-xs font-extrabold">▶ Tạo lượt ${f.round + 1}</button>`);
         }
         if (toolbar.length) parts.unshift(`<div class="flex flex-wrap gap-2">${toolbar.join('')}</div>`);
-        box.innerHTML = parts.filter(Boolean).join('');
+        keepKoScroll(box, () => { box.innerHTML = parts.filter(Boolean).join(''); });
+    }
+
+    // Giữ vị trí cuộn ngang của sơ đồ nhánh khi trang vẽ lại (tỷ số cập nhật liên tục)
+    function keepKoScroll(el, draw) {
+        const old = el.querySelector('.tdk-board');
+        const x = old ? old.scrollLeft : 0;
+        draw();
+        const now = el.querySelector('.tdk-board');
+        if (now && x) now.scrollLeft = x;
     }
 
     function championId() {
