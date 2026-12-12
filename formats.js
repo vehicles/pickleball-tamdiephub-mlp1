@@ -1090,11 +1090,10 @@
             board = document.createElement('div');
             board.id = 'wave-ko-board';
         }
-        const html = waveKoBoardHtml();
-        // Nhánh đã bắt đầu: đưa lên trên bảng xếp hạng cho nổi bật; chưa bắt đầu: đặt ngay dưới
-        const started = waveKoState().ko.length > 0;
-        const placed = started ? board.nextElementSibling === standingsCard : standingsCard.nextElementSibling === board;
-        if (!placed) standingsCard.parentNode.insertBefore(board, started ? standingsCard : standingsCard.nextSibling);
+        renderOpsTabs();
+        // Tab "Vòng trong" mới hiện khung nhánh; tab "Vòng tròn" hiện bảng xếp hạng
+        const html = currentOpsTab() === 'ko' ? waveKoBoardHtml() : '';
+        if (board.nextElementSibling !== standingsCard) standingsCard.parentNode.insertBefore(board, standingsCard);
         board.className = html ? '' : 'hidden';
         keepKoScroll(board, () => { board.innerHTML = html; });
     }
@@ -1879,6 +1878,98 @@
         });
     }
 
+    // ---------------------------------------------------------------- TAB Điều hành: Vòng tròn / Vòng trong
+    // Khi giải có vòng loại trực tiếp: tách bảng xếp hạng + trận vòng tròn khỏi nhánh + trận vòng trong.
+    let opsTab = null; // null = tự chọn (nhánh đã có → Vòng trong)
+    const isKoMatch = (m) => isKo(m) || ['wb', 'lb', 'gf'].includes(m && m.stage);
+
+    function hasKoStage() {
+        refreshFormat();
+        const ms = appState.matches || [];
+        if (!ms.some(m => !isKoMatch(m))) return false;
+        const f = getFmt();
+        if (currentFormat === 'mlp_wave') return num(f.cfg.playoff || 4) >= 2;
+        if (['doubles_fixed', 'doubles_balanced', 'singles'].includes(currentFormat)) return f.cfg.structure === 'group_ko';
+        return PLAYOFF_FORMATS.includes(currentFormat) && num(f.cfg.playoff) > 0;
+    }
+
+    function currentOpsTab() {
+        if (!hasKoStage()) return 'all';
+        if (opsTab) return opsTab;
+        return (appState.matches || []).some(isKoMatch) ? 'ko' : 'main';
+    }
+
+    function setOpsTab(t) {
+        opsTab = t === 'ko' ? 'ko' : 'main';
+        if (typeof renderOperationsView === 'function') renderOperationsView();
+        const bar = document.getElementById('ops-stage-tabs');
+        if (bar && bar.getBoundingClientRect().top < 0) bar.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    // Lọc trận cho lưới "Lượt trận" theo tab đang mở
+    function opsMatchFilter(m) {
+        const t = currentOpsTab();
+        if (t === 'all') return true;
+        return t === 'ko' ? isKoMatch(m) : !isKoMatch(m);
+    }
+
+    function opsEmptyHtml() {
+        const pending = pendingAdvance();
+        return `<div class="lg:col-span-2 bg-td-card rounded-3xl p-8 border border-dashed border-td-primary/40 text-center space-y-2">
+            <div class="text-3xl">🏆</div>
+            <h4 class="font-display font-extrabold text-lg text-td-dark">Chưa có trận vòng trong</h4>
+            <p class="text-sm text-td-textMuted max-w-md mx-auto">${pending ? 'Vòng tròn đã xong: bấm <strong>⚡ Tạo nhánh vòng trong</strong> ở khung phía trên.' : 'Nhánh tự tạo khi mọi trận vòng tròn đánh xong. Xem nhánh dự kiến ở khung phía trên.'}</p>
+            <button type="button" onclick="TDF.setOpsTab('main')" class="mt-2 px-4 py-2 rounded-xl bg-td-lightBg text-td-dark text-xs font-extrabold">← Về tab Vòng tròn</button></div>`;
+    }
+
+    function renderOpsTabs() {
+        const anchor = document.getElementById('format-standings');
+        if (!anchor) return;
+        let bar = document.getElementById('ops-stage-tabs');
+        if (!bar) {
+            bar = document.createElement('div');
+            bar.id = 'ops-stage-tabs';
+            anchor.parentNode.insertBefore(bar, anchor);
+        }
+        const t = currentOpsTab();
+        const title = document.querySelector('#matches-section-title span');
+        if (title) title.textContent = t === 'ko' ? 'Lượt trận vòng trong' : (t === 'main' ? 'Lượt trận vòng tròn' : 'Lượt trận');
+        if (t === 'all') { bar.className = 'hidden'; bar.innerHTML = ''; return; }
+        const wave = currentFormat === 'mlp_wave';
+        const done = (m) => Boolean(m.bye) || (wave ? waveDone(m) : Boolean(m.done));
+        const ms = appState.matches || [];
+        const main = ms.filter(m => !isKoMatch(m) && !m.bye);
+        const ko = ms.filter(m => isKoMatch(m) && !m.bye && m.id !== 'K3RD' && m.id !== 'WK3RD');
+        const mainLive = main.some(m => m.isLive && !done(m));
+        const koLive = ko.some(m => m.isLive && !done(m));
+        const champ = wave ? waveKoState().champion : (ko.length ? championId() : null);
+        let koSub;
+        if (champ) koSub = '🏆 Đã có vô địch';
+        else if (ko.length) {
+            const open = ko.filter(m => !done(m));
+            const r = open.length ? Math.min(...open.map(m => num(m.rnd))) : 0;
+            koSub = esc(koRoundName(open.find(m => num(m.rnd) === r)) || 'Đang đấu');
+        } else koSub = pendingAdvance() ? '⚡ Sẵn sàng tạo nhánh' : 'Chưa tạo · xem nhánh dự kiến';
+        const mainName = ({ mlp_wave: 'Vòng tròn', mlp_standard: 'Vòng tròn', swiss: 'Hệ Thụy Sĩ', king_court: 'Vua sân', rotating: 'Xoay cặp' }[currentFormat]) || 'Vòng bảng';
+        const tab = (key, icon, label, sub, live, alert) => {
+            const on = t === key;
+            return `<button type="button" onclick="TDF.setOpsTab('${key}')" role="tab" aria-selected="${on}"
+                class="relative flex-1 min-w-0 flex items-center gap-2.5 sm:gap-3 px-3 sm:px-5 py-3 sm:py-3.5 rounded-2xl text-left transition-all ${on ? 'bg-gradient-to-br from-[#00282A] to-[#00686B] text-white shadow-lg ring-2 ring-[#FDE047]/70' : 'bg-white text-td-dark border border-td-border hover:border-td-primary/50'}">
+                <span class="text-xl sm:text-2xl leading-none">${icon}</span>
+                <span class="min-w-0"><span class="block font-display font-extrabold text-sm sm:text-base leading-tight">${label}</span>
+                <span class="block text-[11px] sm:text-xs font-semibold truncate ${on ? 'text-amber-200' : 'text-td-textMuted'}">${sub}</span></span>
+                ${live ? `<span class="absolute top-2 right-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black"><span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>LIVE</span>` : ''}
+                ${!live && alert ? '<span class="absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-white animate-pulse"></span>' : ''}
+            </button>`;
+        };
+        bar.className = '';
+        bar.setAttribute('role', 'tablist');
+        bar.innerHTML = `<div class="flex gap-2 sm:gap-3">
+            ${tab('main', '📊', mainName, `${main.filter(done).length}/${main.length} trận · Bảng xếp hạng`, mainLive, false)}
+            ${tab('ko', '🏆', 'Vòng trong', koSub, koLive, !ko.length && pendingAdvance())}
+        </div>`;
+    }
+
     function renderStandingsArea() {
         const box = document.getElementById('format-standings');
         if (!box) return;
@@ -1920,7 +2011,10 @@
             parts.push(card('Bảng xếp hạng Vua sân', stdTable(standings(entryIds(), ms.filter(m => !isKo(m))), { courtOf, advance: num(f.cfg.playoff) }), kingNote));
             if (f.queue.length) parts.push(`<div class="text-xs text-td-textMuted px-1">Đang chờ vào sân: ${f.queue.map(id => esc(entryName(id))).join(', ')}</div>`);
         }
-        const koBoard = koSectionFormats();
+        renderOpsTabs();
+        const tabNow = currentOpsTab();
+        const koBoard = tabNow === 'main' ? '' : koSectionFormats();
+        if (tabNow === 'ko' && koBoard) { keepKoScroll(box, () => { box.innerHTML = koBoard; }); return; }
         if (koBoard) {
             // Nhánh đã bắt đầu → lên đầu trang cho nổi bật; chưa bắt đầu → dưới bảng xếp hạng (nhánh dự kiến)
             if (ms.some(m => isKo(m))) parts.unshift(koBoard); else parts.push(koBoard);
@@ -1929,10 +2023,10 @@
             const third3 = ms.find(m => m.id === 'K3RD');
             if (third3) parts.push(bracketHtml([third3], 'Tranh hạng 3'));
         }
-        const champ = koBoard ? null : championId();
+        const champ = (koBoard || tabNow === 'main') ? null : championId();
         if (champ) parts.unshift(`<div class="p-4 rounded-2xl bg-[#FDE047] text-[#00282A] font-display font-extrabold text-center text-base sm:text-lg">🏆 Vô địch: ${esc(entryName(champ))}</div>`);
         const toolbar = [];
-        const adv = koBoard ? '' : advanceButtonHtml();
+        const adv = (koBoard || tabNow === 'main') ? '' : advanceButtonHtml();
         if (adv) toolbar.push(adv);
         if (isBtcMode()) {
             const groupMs = ms.filter(m => m.stage === 'group');
@@ -2069,7 +2163,9 @@
         renderStandingsArea();
         const box = document.getElementById('matches-grid-container');
         if (!box) return;
-        const ms = (appState.matches || []).filter(m => !m.bye || m.stage === 'swiss');
+        const all = (appState.matches || []).filter(m => !m.bye || m.stage === 'swiss');
+        const ms = all.filter(opsMatchFilter);
+        if (all.length && !ms.length) { box.innerHTML = opsEmptyHtml(); return; }
         if (!ms.length) {
             box.innerHTML = `<div class="lg:col-span-2 bg-td-card rounded-3xl p-8 border border-td-border text-center space-y-2">
                 <h4 class="font-display font-extrabold text-lg text-td-dark">Chưa có lịch thi đấu</h4>
@@ -2197,7 +2293,7 @@
 
     window.TDF = {
         FORMATS, setFormat, setHubFormat, refreshFormat, chooseFormat, getFormat, isFormatMode, isTeamFormat, getFmt,
-        autoAdvance, manualAdvance, demoStart, pendingAdvance, arrange, buildKoFromGroups, buildPlayoff, waveBuildKo, waveNextKo, renderWaveKoBar, nextRound, score, setScore, finish, reopen, subScore,
+        autoAdvance, manualAdvance, demoStart, setOpsTab, currentOpsTab, opsMatchFilter, opsEmptyHtml, pendingAdvance, arrange, buildKoFromGroups, buildPlayoff, waveBuildKo, waveNextKo, renderWaveKoBar, nextRound, score, setScore, finish, reopen, subScore,
         renderBtcPanel, renderOps, liveCount, isMatchFinished, entryName, toTies, summaryText,
         RATING_TIERS, finalPlacements,
         // để kiểm thử
