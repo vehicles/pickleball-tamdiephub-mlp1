@@ -1649,6 +1649,17 @@
 .tdk-r.l{color:#94A3B8}
 .tdk-r.l .nm{text-decoration:line-through;text-decoration-color:rgba(148,163,184,.6)}
 .tdk-r .wait{color:#94A3B8;font-style:italic;font-weight:600}
+.tdk-avs{display:flex;flex:none}
+.tdk-av{width:28px;height:28px;border-radius:999px;object-fit:cover;border:2px solid #fff;background:#E6F4F4;box-shadow:0 1px 3px rgba(0,0,0,.15);flex:none}
+.tdk-avs .tdk-av+.tdk-av{margin-left:-10px}
+.tdk-names{display:flex;flex-direction:column;line-height:1.25;gap:1px}
+.tdk-names>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tdk-stack{display:flex;align-items:center;margin-top:3px}
+.tdk-av.sm{width:20px;height:20px;border-width:1.5px}
+.tdk-stack .tdk-av+.tdk-av{margin-left:-6px}
+.tdk-stack .more{margin-left:4px;font-size:.66rem;font-weight:800;color:#64748B}
+.tdk-r.l .tdk-av{filter:grayscale(1);opacity:.6}
+.tdk-r.l .tdk-names>span{text-decoration:line-through;text-decoration-color:rgba(148,163,184,.6)}
 .tdk-trophy{width:100%;text-align:center;padding:1rem .6rem;border-radius:1.1rem;border:2px dashed #E2C84B;background:#FFFBEB;color:#92400E}
 .tdk-trophy .ic{font-size:2rem;line-height:1}
 .tdk-trophy .lb{font-size:.66rem;font-weight:900;letter-spacing:.16em;text-transform:uppercase;margin-top:.25rem}
@@ -1681,6 +1692,19 @@
 }
 `;
         document.head.appendChild(s);
+    }
+
+    // Ảnh VĐV (dùng hàm của trang: ảnh tải lên, ảnh từ Hub, hoặc chữ cái đầu)
+    function avatarImg(a, cls) {
+        const src = typeof getAthleteAvatarSrc === 'function' ? getAthleteAvatarSrc(a) : '';
+        const hub = typeof hubAvatarAttr === 'function' ? hubAvatarAttr(a) : '';
+        return src ? `<img src="${esc(src)}" ${hub} alt="" loading="lazy" class="${cls}">` : '';
+    }
+
+    // VĐV của một đội / cặp (sắp theo thứ tự trong đội)
+    function sideMembers(id) {
+        if (!id) return [];
+        return (appState.athletes || []).filter(a => a && a.teamId === id && !a.pendingApproval).sort((a, b) => num(a.order) - num(b.order));
     }
 
     const koRoundName = (m) => String((m && m.round) || '').split(' · ')[0];
@@ -1751,6 +1775,17 @@
                 const cls = w ? (w === id ? 'w' : (id ? 'l' : '')) : '';
                 const sd = id && seedOf[id] && col === 0 ? `<span class="sd">${seedOf[id]}</span>` : (col === 0 && side === 'A' && m._sa && !id ? `<span class="sd">${m._sa}</span>` : (col === 0 && side === 'B' && m._sb && !id ? `<span class="sd">${m._sb}</span>` : ''));
                 let label;
+                const mem = id && !opts.teamMode ? sideMembers(id) : [];
+                if (id && mem.length && mem.length <= 2) {
+                    // Cặp đôi / đơn: ảnh + tên từng VĐV
+                    return `<div class="tdk-r ${cls}">${sd}<span class="tdk-avs">${mem.map(a => avatarImg(a, 'tdk-av')).join('')}</span><span class="nm tdk-names" title="${nm(id)}">${mem.map(a => `<span>${esc(a.name)}</span>`).join('')}</span>${showScore ? `<span class="sc">${num(sc)}</span>` : ''}</div>`;
+                }
+                if (id && opts.teamMode) {
+                    // Đồng đội MLP: tên đội + dãy ảnh nhỏ các VĐV (tên đầy đủ xem ở thẻ trận)
+                    const tm = sideMembers(id);
+                    const stack = tm.length ? `<span class="tdk-stack">${tm.slice(0, 6).map(a => avatarImg(a, 'tdk-av sm')).join('')}${tm.length > 6 ? `<span class="more">+${tm.length - 6}</span>` : ''}</span>` : '';
+                    return `<div class="tdk-r ${cls}">${sd}<span class="nm tdk-names" title="${esc(tm.map(a => a.name).join(', '))}"><span>${nm(id)}</span>${stack}</span>${showScore ? `<span class="sc">${num(sc)}</span>` : ''}</div>`;
+                }
                 if (id) label = nm(id);
                 else if (m.bye) label = '<span class="wait">Miễn đấu</span>';
                 else if (m._proj) label = `<span class="wait">Hạt giống #${side === 'A' ? m._sa : m._sb}</span>`;
@@ -1852,6 +1887,7 @@
             isDone: (m) => Boolean(m.done),
             winOf: winnerOf,
             name: entryName,
+            teamMode: isTeamFormat(),
             mainLabel, mainTotal, mainDone,
             playoff, projected,
             seeded: !isGroupKo,
@@ -1874,6 +1910,7 @@
             third: st.ko.find(m => m.id === 'WK3RD') || null,
             isDone: waveDone,
             winOf: waveWinner,
+            teamMode: true,
             name: (id) => ((appState.teams || {})[id] || {}).name || id,
             mainLabel: 'Vòng tròn',
             mainTotal: st.main.length,
@@ -2112,6 +2149,21 @@
         return id ? entryName(id) : (m.bye ? 'Miễn đấu' : 'Chờ xác định');
     }
 
+    // Ảnh VĐV trong thẻ trận: chỉ cho cặp đôi / đơn (đội MLP nhiều người đã có dòng tên VĐV)
+    function sideAvatars(m, S) {
+        if (isTeamFormat() || m.stage === 'rot') return '';
+        const mem = sideMembers(S === 'A' ? m.teamA : m.teamB);
+        if (!mem.length || mem.length > 2) return '';
+        return `<span class="flex shrink-0">${mem.map((a, i) => avatarImg(a, `w-10 h-10 rounded-full object-cover border-2 border-white shadow bg-teal-50 ${i ? '-ml-3' : ''}`)).join('')}</span>`;
+    }
+
+    // Cặp đôi: mỗi VĐV một dòng cho dễ đọc trên điện thoại
+    function sideNameHtml(m, S) {
+        const mem = (isTeamFormat() || m.stage === 'rot') ? [] : sideMembers(S === 'A' ? m.teamA : m.teamB);
+        if (mem.length === 2) return mem.map(a => `<span class="block truncate">${esc(a.name)}</span>`).join('');
+        return `<span class="break-words">${esc(sideName(m, S))}</span>`;
+    }
+
     function matchCard(m, editable, cfg) {
         const w = winnerOf(m);
         const live = m.isLive && !m.done;
@@ -2124,16 +2176,22 @@
             const isW = w && ((S === 'A' && w === m.teamA && m.teamA) || (S === 'B' && w === m.teamB && m.teamB) || (m.stage === 'rot' && m.done && ((S === 'A') === (num(m.scoreA) > num(m.scoreB)))));
             const sc = S === 'A' ? m.scoreA : m.scoreB;
             const color = S === 'A' ? 'td-primary' : 'td-orange';
-            const scoreEl = editable && ready && !m.done && m.stage !== 'tie'
+            let scoreEl = editable && ready && !m.done && m.stage !== 'tie'
                 ? `<input type="number" min="0" value="${num(sc)}" onchange="TDF.setScore('${m.id}','${S}',this.value)" onfocus="this.select()" class="direct-score-input w-20 h-12 rounded-2xl bg-white border-2 border-${color}/35 text-center font-mono text-3xl font-black text-${color} outline-none shrink-0">`
                 : `<div class="font-mono text-3xl font-black text-${color} px-2 shrink-0">${m.bye ? '' : num(sc)}</div>`;
-            const ctrls = editable && ready && !m.done && m.stage !== 'tie' ? `<div class="flex items-center gap-2 w-full">
+            let ctrls = editable && ready && !m.done && m.stage !== 'tie' ? `<div class="flex items-center gap-2 w-full">
                     <button type="button" onclick="TDF.score('${m.id}','${S}',-1)" class="w-11 h-11 rounded-2xl bg-slate-200 hover:bg-slate-300 font-black text-slate-700 shrink-0">-1</button>
                     <button type="button" onclick="TDF.score('${m.id}','${S}',1)" class="flex-1 h-11 rounded-2xl ${S === 'A' ? 'btn-td-primary' : 'btn-td-orange'} font-display font-black text-sm shadow-md">+1 ĐIỂM</button></div>` : '';
             const pl = playersLine(m, S);
+            // Cặp đôi có ảnh + 2 dòng tên: đưa ô tỷ số xuống hàng nút bấm để tên không bị cắt
+            const pairRow = !isTeamFormat() && m.stage !== 'rot' && sideMembers(S === 'A' ? m.teamA : m.teamB).length === 2;
+            if (pairRow && ctrls) {
+                ctrls = ctrls.replace('<div class="flex items-center gap-2 w-full">', `<div class="flex items-center gap-2 w-full">${scoreEl.replace('w-20 h-12', 'w-16 h-11').replace('text-3xl', 'text-2xl')}`);
+                scoreEl = '';
+            }
             return `<div class="sm:col-span-5 p-3.5 rounded-2xl ${isW ? 'bg-emerald-50 border-emerald-300' : 'bg-td-body border-td-border'} border flex flex-col justify-between space-y-2.5">
                 <div class="flex items-center justify-between gap-2">
-                    <div class="min-w-0 font-display font-extrabold text-sm sm:text-base text-td-dark break-words">${isW ? '🏅 ' : ''}${esc(sideName(m, S))}</div>${scoreEl}
+                    <div class="min-w-0 flex items-center gap-2.5">${sideAvatars(m, S)}<div class="min-w-0 font-display font-extrabold text-sm sm:text-base text-td-dark leading-snug">${isW ? '🏅 ' : ''}${sideNameHtml(m, S)}</div></div>${scoreEl}
                 </div>${ctrls}${pl ? `<div class="pt-2 border-t border-slate-200/80 text-xs text-slate-600">${esc(pl)}</div>` : ''}</div>`;
         };
         let tieHtml = '';
