@@ -1316,6 +1316,7 @@
         if (!m) return;
         const cfg = getFmt().cfg;
         const t = wave ? waveTarget() : (num(cfg.points) || 11);
+        if (m.stage === 'tie') { m.g1a = Math.floor(t * 0.6); m.g1b = Math.floor(t * 0.45); recomputeTie(m, cfg); return; }
         m.scoreA = Math.floor(t * 0.6); m.scoreB = Math.floor(t * 0.45); m.isLive = true;
     }
 
@@ -1628,6 +1629,12 @@
 .tdk-m.done{border-color:#A7D3D4}
 .tdk-m.proj{border-style:dashed;background:#F8FAFC}
 .tdk-m.bye{opacity:.55}
+.tdk-m.tap{cursor:pointer;transition:transform .12s,box-shadow .12s}
+.tdk-m.tap:hover{transform:translateY(-1px);box-shadow:0 8px 18px -8px rgba(0,104,107,.55);border-color:#00979C}
+.tdk-m.tap:active{transform:scale(.98)}
+.tdk-tap{padding:.35rem .6rem;font-size:.7rem;font-weight:800;color:#00686B;background:#E6F4F4;border-top:1px solid #D5EAEA;text-align:center}
+.tdk-flash{animation:tdkFlash 1.6s ease-out 1}
+@keyframes tdkFlash{0%,40%{box-shadow:0 0 0 6px rgba(253,224,71,.95)}100%{box-shadow:0 0 0 0 rgba(253,224,71,0)}}
 .tdk-mh{display:flex;justify-content:space-between;align-items:center;gap:.4rem;padding:.3rem .6rem;font-size:.64rem;font-weight:800;color:#64748B;background:#F1F7F7;border-bottom:1px solid #E2EEEE}
 .tdk-mh .lv{color:#E11D48;display:inline-flex;align-items:center;gap:.25rem}
 .tdk-mh .ok{color:#047857}
@@ -1754,7 +1761,10 @@
             const status = isLive ? '<span class="lv"><span class="tdk-dot"></span>LIVE</span>'
                 : (done ? '<span class="ok">✓ Xong</span>' : (proj ? (m._proj ? 'Dự kiến' : 'Chờ') : ((m.teamA && m.teamB) ? 'Sẵn sàng' : 'Chờ')));
             const head = `<div class="tdk-mh"><span>${m.id ? esc(m.id) : ''}${m.id && court ? ' · ' : ''}${court}</span>${status}</div>`;
-            return `<div class="tdk-m ${isLive ? 'live' : ''} ${done ? 'done' : ''} ${proj ? 'proj' : ''} ${m.bye ? 'bye' : ''}">${head}${row('A')}${row('B')}</div>`;
+            // Trọng tài / BTC bấm vào trận trên nhánh → nhảy tới thẻ nhập điểm của trận đó
+            const tap = real(m) && !m.bye && m.teamA && m.teamB && typeof canScoreMatches === 'function' && canScoreMatches();
+            const hint = tap ? `<div class="tdk-tap">${done ? '✎ Sửa tỷ số' : '✎ Bấm để nhập điểm'}</div>` : '';
+            return `<div class="tdk-m ${isLive ? 'live' : ''} ${done ? 'done' : ''} ${proj ? 'proj' : ''} ${m.bye ? 'bye' : ''} ${tap ? 'tap' : ''}" ${tap ? `role="button" tabindex="0" onclick="TDF.focusMatch('${esc(m.id)}')"` : ''}>${head}${row('A')}${row('B')}${hint}</div>`;
         };
 
         const colsHtml = cols.map((c, ci) => {
@@ -1897,6 +1907,17 @@
         if (!hasKoStage()) return 'all';
         if (opsTab) return opsTab;
         return (appState.matches || []).some(isKoMatch) ? 'ko' : 'main';
+    }
+
+    function focusMatch(id) {
+        const m = (appState.matches || []).find(x => x && x.id === id);
+        if (m && currentOpsTab() !== 'all' && !opsMatchFilter(m)) setOpsTab(isKoMatch(m) ? 'ko' : 'main');
+        const card = document.getElementById(`match-card-${id}`);
+        if (!card) { showToast('Không tìm thấy thẻ nhập điểm của trận này.'); return; }
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        card.classList.remove('tdk-flash');
+        void card.offsetWidth;
+        card.classList.add('tdk-flash');
     }
 
     function setOpsTab(t) {
@@ -2140,7 +2161,7 @@
         if (editable && m.done && !m.bye) actions.push(`<button type="button" onclick="TDF.reopen('${m.id}')" class="px-3 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-extrabold">Sửa kết quả</button>`);
         const sit = m.sitOut ? `<div class="text-xs text-slate-500">Nghỉ lượt này: ${esc(m.sitOut.split(',').map(id => (athById()[id] || {}).name || '?').join(', '))}</div>` : '';
         const streamBar = typeof renderMatchStreamBar === 'function' ? renderMatchStreamBar(m, live, m.done) : '';
-        return `<div class="bg-td-card rounded-3xl p-4 sm:p-5 border ${live ? 'border-2 border-rose-500 ring-4 ring-rose-500/10' : (m.done ? 'border-emerald-300' : 'border-td-border')} shadow-sm space-y-3 ${m.bye ? 'opacity-70' : ''}">
+        return `<div id="match-card-${esc(m.id)}" class="scroll-mt-28 bg-td-card rounded-3xl p-4 sm:p-5 border ${live ? 'border-2 border-rose-500 ring-4 ring-rose-500/10' : (m.done ? 'border-emerald-300' : 'border-td-border')} shadow-sm space-y-3 ${m.bye ? 'opacity-70' : ''}">
             <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
                 <span class="px-3 py-1 rounded-xl bg-td-dark text-white font-mono text-xs font-extrabold truncate">${esc(m.id)} · ${esc(m.round || '')}${m.court && !m.bye ? ` · Sân ${esc(m.court)}` : ''}</span>${badge}
             </div>
@@ -2293,7 +2314,7 @@
 
     window.TDF = {
         FORMATS, setFormat, setHubFormat, refreshFormat, chooseFormat, getFormat, isFormatMode, isTeamFormat, getFmt,
-        autoAdvance, manualAdvance, demoStart, setOpsTab, currentOpsTab, opsMatchFilter, opsEmptyHtml, pendingAdvance, arrange, buildKoFromGroups, buildPlayoff, waveBuildKo, waveNextKo, renderWaveKoBar, nextRound, score, setScore, finish, reopen, subScore,
+        autoAdvance, manualAdvance, demoStart, focusMatch, setOpsTab, currentOpsTab, opsMatchFilter, opsEmptyHtml, pendingAdvance, arrange, buildKoFromGroups, buildPlayoff, waveBuildKo, waveNextKo, renderWaveKoBar, nextRound, score, setScore, finish, reopen, subScore,
         renderBtcPanel, renderOps, liveCount, isMatchFinished, entryName, toTies, summaryText,
         RATING_TIERS, finalPlacements,
         // để kiểm thử
