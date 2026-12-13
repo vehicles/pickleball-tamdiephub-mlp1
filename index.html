@@ -5432,7 +5432,7 @@
                     const winTeam = m.scoreA >= targetPts ? teamA.name : teamB.name;
                     statusBanner = `<div class="px-3.5 py-2.5 rounded-2xl bg-emerald-600 text-white text-xs font-extrabold text-center">🏆 KẾT THÚC TRẬN · ${escapeHTML(winTeam)} THẮNG CHẠM ${targetPts} ĐIỂM</div>`;
                 } else {
-                    statusBanner = `<div class="px-3.5 py-2 rounded-2xl bg-td-primary/10 text-td-dark text-xs font-bold text-center">🌊 Sóng #${waveIndex + 1} · Còn <strong>${pointsToNextSwitch} điểm</strong> đổi cặp (Tổng: ${totalScore} · Chạm ${targetPts})</div>`;
+                    statusBanner = ''; // không hiện dòng đếm điểm đổi cặp
                 }
 
                 const cardBorderCls = isLiveNow
