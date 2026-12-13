@@ -2445,7 +2445,7 @@
     window.TDF = {
         FORMATS, setFormat, setHubFormat, refreshFormat, chooseFormat, getFormat, isFormatMode, isTeamFormat, getFmt,
         autoAdvance, manualAdvance, demoStart, rosterChipsHtml, courtPlayersHtml, focusMatch, setOpsTab, currentOpsTab, opsMatchFilter, opsEmptyHtml, pendingAdvance, arrange, buildKoFromGroups, buildPlayoff, waveBuildKo, waveNextKo, renderWaveKoBar, nextRound, score, setScore, finish, reopen, subScore,
-        renderBtcPanel, renderOps, liveCount, isMatchFinished, entryName, toTies, summaryText,
+        renderBtcPanel, renderOps, sideName, sidePlayers, liveCount, isMatchFinished, entryName, toTies, summaryText,
         RATING_TIERS, finalPlacements,
         // để kiểm thử
         _engine: { roundRobinRounds, buildKnockout, buildDoubleElim, resolveBracket, winnerOf, standings, swissNextRound, kotcNextOrder, buildRotatingRounds, recomputeTie, makePairs }
