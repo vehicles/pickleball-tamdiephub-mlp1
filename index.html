@@ -1717,7 +1717,9 @@
         // Chỉ BTC / Trọng tài (đã đăng nhập) mới đẩy trạng thái giải lên Firebase
         function saveState() {
             saveLocalOnly();
-            if (canScoreMatches()) pushStateToFirebase(false);
+            if (!canScoreMatches()) return;
+            holdLocalScores(appState.matches);
+            pushStateToFirebase(false);
         }
 
         // ==================== LƯU DỮ LIỆU FIREBASE REALTIME DATABASE ====================
@@ -2104,7 +2106,28 @@
         }
 
         // Chỉ ghi tỷ số của các trận được chỉ định
-        async function pushMatchScores(matchList) {
+        // Bấm điểm liên tục: gộp lại, gửi lần lượt từng gói (không gửi chồng nhau để Firebase nhận đúng thứ tự)
+        let scorePushTimer = null;
+        let scorePushBusy = false;
+        const scorePushIds = new Set();
+        function pushMatchScores(matchList) {
+            saveLocalOnly();
+            holdLocalScores(matchList);
+            (matchList || []).forEach(m => { if (m && m.id) scorePushIds.add(m.id); });
+            clearTimeout(scorePushTimer);
+            scorePushTimer = setTimeout(flushScorePush, 120);
+            return Promise.resolve(true);
+        }
+        async function flushScorePush() {
+            if (scorePushBusy) { clearTimeout(scorePushTimer); scorePushTimer = setTimeout(flushScorePush, 120); return; }
+            const list = [...scorePushIds].map(id => (appState.matches || []).find(m => m.id === id)).filter(Boolean);
+            scorePushIds.clear();
+            if (!list.length) return;
+            scorePushBusy = true;
+            try { await pushMatchScoresNow(list); } finally { scorePushBusy = false; holdLocalScores(list); }
+        }
+
+        async function pushMatchScoresNow(matchList) {
             saveLocalOnly();
             if (!canScoreMatches() || !buildFirebaseUrl(FB_NODE_PATH)) return false;
             const P = FB_NODE_PATH;
@@ -2200,6 +2223,23 @@
             }
         }
 
+        // Giữ tỷ số vừa bấm trên máy này vài giây: dữ liệu Firebase về chậm (bản cũ hơn) không làm số nhảy lùi
+        const scoreHold = new Map();
+        function holdLocalScores(list) {
+            const until = Date.now() + 3500;
+            (list || []).forEach(m => { if (m && m.id) scoreHold.set(m.id, { scoreA: m.scoreA, scoreB: m.scoreB, isLive: m.isLive, done: m.done, until }); });
+        }
+        function applyScoreHolds(matches) {
+            const now = Date.now();
+            (matches || []).forEach(m => {
+                const h = m && scoreHold.get(m.id);
+                if (!h) return;
+                if (h.until < now) { scoreHold.delete(m.id); return; }
+                m.scoreA = h.scoreA; m.scoreB = h.scoreB; m.isLive = h.isLive;
+                if (h.done !== undefined) m.done = h.done; else delete m.done;
+            });
+        }
+
         function applyRemoteStateSnapshot(remoteData) {
             if (window.MLP_DEMO) return; // đang xem dữ liệu mẫu: bỏ qua dữ liệu giải thật
             if (!remoteData || typeof remoteData !== 'object') remoteData = {};
@@ -2241,6 +2281,7 @@
                 fmt: remoteData.fmt && typeof remoteData.fmt === 'object' ? remoteData.fmt : null
             };
 
+            applyScoreHolds(normalizedIncoming.matches);
             const currentSerialized = JSON.stringify({
                 rosterLocked: Boolean(appState.rosterLocked),
                 teamsArranged: Boolean(appState.teamsArranged),
@@ -5171,9 +5212,9 @@
 
             if (m.scoreA >= targetPts || m.scoreB >= targetPts) {
                 const winnerName = m.scoreA >= targetPts ? appState.teams[m.teamA].name : appState.teams[m.teamB].name;
-                showToast(`🏆 ${winnerName} chạm ${targetPts} điểm và giành chiến thắng!`);
+                /* không hiện thông báo khi bấm điểm */
             } else {
-                showToast(`Đã cập nhật tỷ số trận ${m.id}: ${m.scoreA} - ${m.scoreB}`);
+                /* không hiện thông báo khi bấm điểm */
             }
         }
 
@@ -5214,10 +5255,10 @@
 
             if (m.scoreA >= targetPts || m.scoreB >= targetPts) {
                 const winnerName = m.scoreA >= targetPts ? appState.teams[m.teamA].name : appState.teams[m.teamB].name;
-                showToast(`🏆 ${winnerName} chạm ${targetPts} điểm và giành chiến thắng!`);
+                /* không hiện thông báo khi bấm điểm */
             } else if (delta > 0 && newTotal > 0 && newTotal % waveStep === 0 && newTotal !== prevTotal) {
                 const wave = Math.floor(newTotal / waveStep);
-                showToast(`🔄 Tổng ${newTotal} điểm: ĐỔI CẶP VĐV CUỘN SÓNG (Lượt #${wave + 1})!`);
+                /* không hiện thông báo khi bấm điểm */
             }
         }
 
@@ -5292,6 +5333,7 @@
             if (typeof refAfterRender === 'function') setTimeout(refAfterRender, 0);
             // Tự tạo nhánh vòng trong khi vòng trước xong (chỉ máy Trọng tài / BTC, sau khi đã đọc dữ liệu từ Firebase)
             if (window.TDF && TDF.autoAdvance && lastRemoteMain && TDF.autoAdvance()) saveState();
+            if (typeof refConsole !== 'undefined' && refConsole.open) return; // màn hình trọng tài tự cập nhật, trang sẽ vẽ lại khi thoát
             if (window.TDF && !document.getElementById('btc-format-panel')?.contains(document.activeElement)) TDF.renderBtcPanel();
             syncLiveIndicatorPills();
             renderLiveBroadcastPanel();
@@ -5389,8 +5431,6 @@
                 if (finished) {
                     const winTeam = m.scoreA >= targetPts ? teamA.name : teamB.name;
                     statusBanner = `<div class="px-3.5 py-2.5 rounded-2xl bg-emerald-600 text-white text-xs font-extrabold text-center">🏆 KẾT THÚC TRẬN · ${escapeHTML(winTeam)} THẮNG CHẠM ${targetPts} ĐIỂM</div>`;
-                } else if (justSwitched) {
-                    statusBanner = `<div class="px-3.5 py-2.5 rounded-2xl bg-td-orange text-white text-xs font-extrabold text-center animate-pulse">🔄 ĐỔI CẶP VĐV CUỘN SÓNG NGAY BÂY GIỜ (Tổng ${totalScore} điểm)</div>`;
                 } else {
                     statusBanner = `<div class="px-3.5 py-2 rounded-2xl bg-td-primary/10 text-td-dark text-xs font-bold text-center">🌊 Sóng #${waveIndex + 1} · Còn <strong>${pointsToNextSwitch} điểm</strong> đổi cặp (Tổng: ${totalScore} · Chạm ${targetPts})</div>`;
                 }
@@ -6175,7 +6215,7 @@
         });
     </script>
     <!-- Đổi số v= mỗi lần sửa formats.js để trình duyệt / Zalo tải bản mới ngay -->
-    <script src="formats.js?v=20261213-2"></script>
-    <script src="referee.js?v=20261213-1"></script>
+    <script src="formats.js?v=20261213-3"></script>
+    <script src="referee.js?v=20261213-2"></script>
 </body>
 </html>
