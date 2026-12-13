@@ -685,6 +685,10 @@
                                 </div>
                             </div>
 
+                            <label for="reg-consent" class="flex items-start gap-3 p-3 rounded-2xl bg-teal-50/60 border border-teal-100 text-xs sm:text-sm text-slate-700 leading-relaxed cursor-pointer">
+                                <input type="checkbox" id="reg-consent" required class="mt-0.5 w-5 h-5 shrink-0 accent-teal-700">
+                                <span>Tôi đồng ý để Ban Tổ Chức dùng <strong>số điện thoại</strong> để liên hệ về giải (chỉ BTC xem được), và hiển thị công khai <strong>họ tên, CLB, ảnh chân dung</strong> trên trang giải, bảng thi đấu và màn hình/livestream tại sự kiện (theo Nghị định 13/2023/NĐ-CP).</span>
+                            </label>
                             <div class="pt-3 flex flex-wrap items-center justify-between gap-3">
                                 <button type="button" onclick="switchPageView('home')" class="px-5 py-3 rounded-2xl text-sm font-semibold text-td-textMuted hover:bg-td-body">
                                     ← Về trang chủ
@@ -3887,6 +3891,10 @@
                 return;
             }
 
+            if (!document.getElementById('reg-consent')?.checked) {
+                showToast('⚠️ Vui lòng tick đồng ý về việc sử dụng thông tin cá nhân và hình ảnh.');
+                return;
+            }
             const name = document.getElementById('reg-name').value.trim();
             const club = canonicalClub(document.getElementById('reg-club').value);
             if (!club) {
