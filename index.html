@@ -837,6 +837,8 @@
                         <p id="ops-rule-subtitle" class="text-xs sm:text-sm text-td-textMuted mt-1">
                             Luật hiện hành: Đổi cặp cuộn sóng mỗi <strong>5 điểm</strong> · Chạm <strong>45 điểm</strong> kết thúc trận.
                         </p>
+                        <!-- Trọng tài / BTC: mở màn hình chấm điểm toàn màn hình (referee.js) -->
+                        <button type="button" id="ops-referee-console-btn" onclick="openRefereeConsole()" class="hidden mt-3 px-4 py-2.5 rounded-2xl bg-[#FDE047] hover:bg-amber-300 text-[#00282A] text-xs sm:text-sm font-extrabold shadow-md">⚖️ Mở màn hình trọng tài</button>
                     </div>
                     <div id="ops-control-toolbar" class="hidden flex flex-wrap items-center gap-2.5 self-start md:self-auto">
                         <button type="button" onclick="resetAllMatches()" class="px-4 py-2.5 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold">
@@ -5287,6 +5289,7 @@
         }
 
         function renderOperationsView() {
+            if (typeof refAfterRender === 'function') setTimeout(refAfterRender, 0);
             // Tự tạo nhánh vòng trong khi vòng trước xong (chỉ máy Trọng tài / BTC, sau khi đã đọc dữ liệu từ Firebase)
             if (window.TDF && TDF.autoAdvance && lastRemoteMain && TDF.autoAdvance()) saveState();
             if (window.TDF && !document.getElementById('btc-format-panel')?.contains(document.activeElement)) TDF.renderBtcPanel();
@@ -6172,6 +6175,7 @@
         });
     </script>
     <!-- Đổi số v= mỗi lần sửa formats.js để trình duyệt / Zalo tải bản mới ngay -->
-    <script src="formats.js?v=20261213-1"></script>
+    <script src="formats.js?v=20261213-2"></script>
+    <script src="referee.js?v=20261213-1"></script>
 </body>
 </html>
