@@ -1140,13 +1140,13 @@
         if (structural) {
             saveState();
         } else {
+            // Chỉ đổi tỷ số: gửi riêng các trận vừa bấm (gộp khi bấm liên tục), không vẽ lại cả trang
             pushMatchScores(changedMatches);
-            saveState();
         }
-        if (typeof populateTeamSelects === 'function') populateTeamSelects();
+        if (structural && typeof populateTeamSelects === 'function') populateTeamSelects();
         if (typeof syncDynamicSummaries === 'function') syncDynamicSummaries();
-        if (typeof syncRoleUI === 'function') syncRoleUI();
-        if (typeof renderTeamsView === 'function') renderTeamsView();
+        if (structural && typeof syncRoleUI === 'function') syncRoleUI();
+        if (structural && typeof renderTeamsView === 'function') renderTeamsView();
         renderOperationsView();
     }
 
@@ -1170,11 +1170,10 @@
             m.done = true;
             m.isLive = false;
             if (m.feedA || m.feedB || isBracketFormat()) resolveBracket(appState.matches);
-            showToast(`🏆 Kết thúc trận ${m.id}: ${m.scoreA} - ${m.scoreB}`);
         } else {
             m.isLive = num(m.scoreA) + num(m.scoreB) > 0;
         }
-        afterChange([m], false);
+        afterChange([m], Boolean(m.done)); // kết thúc trận: lưu cả nhánh (đội đi tiếp)
     }
 
     const isBracketFormat = () => appState.matches.some(m => m.feedA || m.feedB);
@@ -1203,7 +1202,7 @@
         m.done = true;
         m.isLive = false;
         resolveBracket(appState.matches);
-        afterChange([m], false);
+        afterChange([m], true);
     }
 
     function reopen(id) {
@@ -1224,7 +1223,7 @@
             m.isLive = true;
         }
         resolveBracket(appState.matches);
-        afterChange([m], false);
+        afterChange([m], true);
     }
 
     function subScore(id, key, side, delta) {
@@ -1240,8 +1239,7 @@
         m[f] = Math.max(0, num(m[f]) + delta);
         recomputeTie(m, cfg);
         if (m.done && (m.feedA || m.feedB || isBracketFormat())) resolveBracket(appState.matches);
-        if (m.done) showToast(`🏆 ${entryName(winnerOf(m))} thắng ${Math.max(m.scoreA, m.scoreB)}-${Math.min(m.scoreA, m.scoreB)}!`);
-        afterChange([m], false);
+        afterChange([m], true);
     }
 
     // ---------------------------------------------------------------- live

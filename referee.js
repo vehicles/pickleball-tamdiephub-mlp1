@@ -106,7 +106,7 @@ function buildRefTeamHalf(m, side) {
             <button type="button" onclick="refScore('${side}', 1)" class="flex-1 min-h-0 w-full flex flex-col items-center justify-center gap-1.5 active:brightness-125 active:scale-[0.99] transition" aria-label="Cộng 1 điểm cho ${escapeHTML(name)}">
                 ${showTeam ? `<div class="font-display font-extrabold text-base sm:text-2xl truncate max-w-full px-3">${escapeHTML(name)}</div>` : ''}
                 ${label}${refPlayersHtml(players)}
-                <div class="font-display font-black leading-none tabular-nums text-[24vw] landscape:text-[17vh] sm:text-[11rem]">${score}</div>
+                <div id="ref-score-${side}" class="font-display font-black leading-none tabular-nums text-[24vw] landscape:text-[17vh] sm:text-[11rem]">${score}</div>
                 <div class="landscape:hidden text-[11px] sm:text-xs font-bold uppercase tracking-widest text-white/60">Chạm để +1</div>
             </button>
             <button type="button" onclick="refScore('${side}', -1)" class="absolute ${isA ? 'left-3' : 'right-3'} bottom-3 landscape:bottom-auto landscape:top-3 w-16 h-12 rounded-2xl bg-black/35 hover:bg-black/50 border border-white/25 font-black text-xl" aria-label="Trừ 1 điểm">−1</button>
@@ -151,16 +151,22 @@ function renderRefereeConsole() {
     } else if (!refIsFmt()) {
         const step = Math.max(1, getWaveInterval());
         const toNext = step - (total % step);
-        const justSwitched = total > 0 && total % step === 0;
-        info.innerHTML = justSwitched
-            ? `<span class="inline-block px-3 py-1 rounded-full bg-[#FF6B35] text-white animate-pulse">🔄 ĐỔI CẶP VĐV CUỘN SÓNG (tổng ${total})</span>`
-            : `<span class="text-amber-200">${escapeHTML(m.round || '')} · 🌊 Sóng #${Math.floor(total / step) + 1} · còn ${toNext} điểm đổi cặp · chạm ${tg.points}</span>`;
+        info.innerHTML = `<span class="text-amber-200">${escapeHTML(m.round || '')} · 🌊 Sóng #${Math.floor(total / step) + 1} · còn ${toNext} điểm đổi cặp · chạm ${tg.points}</span>`;
     } else {
         info.innerHTML = `<span class="text-amber-200">${escapeHTML(m.round || '')} · Chạm ${tg.points} điểm${tg.winBy2 ? ' (cách 2)' : ''}</span>`;
     }
 
-    const halves = [buildRefTeamHalf(m, 'A'), buildRefTeamHalf(m, 'B')];
-    board.innerHTML = refConsole.swapped[m.id] ? halves.reverse().join('') : halves.join('');
+    // Chỉ vẽ lại 2 nửa màn hình khi đổi trận / đổi cặp / đổi bên; bấm điểm thì chỉ đổi con số (không nháy ảnh)
+    const sig = [m.id, Boolean(refConsole.swapped[m.id]), finished, ...['A', 'B'].map(S => refSideName(m, S) + ':' + refSidePlayers(m, S).map(a => a.id).join(','))].join('|');
+    const elA = document.getElementById('ref-score-A');
+    if (sig === refConsole.sig && elA && board.contains(elA)) {
+        elA.textContent = sA;
+        document.getElementById('ref-score-B').textContent = sB;
+    } else {
+        const halves = [buildRefTeamHalf(m, 'A'), buildRefTeamHalf(m, 'B')];
+        board.innerHTML = refConsole.swapped[m.id] ? halves.reverse().join('') : halves.join('');
+        refConsole.sig = sig;
+    }
 
     document.getElementById('ref-undo-btn').disabled = !refConsole.undo.some(u => u.matchId === m.id);
     // Thể thức khác: trọng tài bấm Chốt kết quả khi đã có đội thắng
@@ -201,7 +207,6 @@ function refUndo() {
     if (refIsFmt()) TDF.setScore(m.id, u.side, cur - u.delta);
     else setDirectMatchScore(m.id, u.side, cur - u.delta);
     navigator.vibrate?.([10, 30, 10]);
-    showToast('↶ Đã hoàn tác 1 điểm');
     renderRefereeConsole();
 }
 
