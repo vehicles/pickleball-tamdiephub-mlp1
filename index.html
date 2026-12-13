@@ -3941,6 +3941,8 @@
                 gender,
                 rating: Number(rating.toFixed(2)),
                 phone,
+                consent: true,              // Đồng ý dữ liệu cá nhân & hình ảnh (NĐ 13/2023)
+                consentAt: Date.now(),
                 avatar: pendingAvatars.reg || ''
             };
             if (hubSel) {
