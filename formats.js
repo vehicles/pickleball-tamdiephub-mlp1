@@ -1897,7 +1897,7 @@
         const third = opts.third ? `<div class="tdk-third"><div class="cap">🥉 Tranh hạng 3</div>${box(opts.third, 1, 'Chờ đội thua bán kết')}</div>` : '';
         return `<section class="tdk-wrap" aria-label="Nhánh đấu vòng trong">
             <div class="tdk-head"><div><div class="tdk-kicker">🏆 Vòng trong · Loại trực tiếp</div><div class="tdk-title">Nhánh đấu ${teamsIn} đội${opts.title ? ` · ${esc(opts.title)}` : ''}</div></div>${pill}</div>
-            <div class="tdk-steps">${steps.join('')}</div>${progress}${banner}${cta}
+            ${progress}${banner}${cta}
             <div class="tdk-board"><div class="tdk-tree">${colsHtml}${trophy}</div></div>
             <div class="tdk-foot">${third}<div style="flex:1;min-width:220px;display:flex;flex-direction:column;gap:.3rem;align-self:flex-end">${notes.map(n => `<div>${n}</div>`).join('')}</div></div>
         </section>`;
