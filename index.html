@@ -242,8 +242,9 @@
                 </div>
 
                 <!-- Mobile Hamburger -->
-                <button type="button" onclick="toggleMobileMenu()" class="lg:hidden p-2.5 rounded-2xl text-td-textMain hover:bg-td-lightBg/60 focus:outline-none" aria-label="Mở menu">
-                    <i id="menu-toggle-icon" data-lucide="menu" class="w-6 h-6 transition-transform duration-300"></i>
+                <button type="button" id="mobile-menu-btn" onclick="toggleMobileMenu()" aria-controls="mobile-menu" aria-expanded="false" class="lg:hidden p-2.5 rounded-2xl text-td-textMain hover:bg-td-lightBg/60 focus:outline-none" aria-label="Mở menu">
+                    <span id="mobile-menu-icon-open" class="block"><i data-lucide="menu" class="w-6 h-6"></i></span>
+                    <span id="mobile-menu-icon-close" class="hidden"><i data-lucide="x" class="w-6 h-6"></i></span>
                 </button>
             </div>
         </div>
@@ -3634,11 +3635,21 @@
             if (typeof lucide !== 'undefined') lucide.createIcons();
         }
 
+        function setMobileMenuOpen(open) {
+            document.getElementById('mobile-menu')?.classList.toggle('hidden', !open);
+            const btn = document.getElementById('mobile-menu-btn');
+            if (btn) {
+                btn.setAttribute('aria-expanded', String(open));
+                btn.setAttribute('aria-label', open ? 'Đóng menu' : 'Mở menu');
+            }
+            document.getElementById('mobile-menu-icon-open')?.classList.toggle('hidden', open);
+            document.getElementById('mobile-menu-icon-close')?.classList.toggle('hidden', !open);
+        }
         function toggleMobileMenu() {
-            document.getElementById('mobile-menu')?.classList.toggle('hidden');
+            setMobileMenuOpen(document.getElementById('mobile-menu')?.classList.contains('hidden'));
         }
         function closeMobileMenu() {
-            document.getElementById('mobile-menu')?.classList.add('hidden');
+            setMobileMenuOpen(false);
         }
 
         // ==================== THƯ MỜI CHUNG ====================
