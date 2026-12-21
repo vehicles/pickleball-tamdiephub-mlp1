@@ -889,6 +889,9 @@
                                     <option value="6">6 Đội (15 trận vòng tròn)</option>
                                     <option value="7">7 Đội (21 trận vòng tròn)</option>
                                     <option value="8">8 Đội (28 trận vòng tròn)</option>
+                                    <option value="10">10 Đội (nên chia bảng)</option>
+                                    <option value="12">12 Đội (nên chia bảng)</option>
+                                    <option value="16">16 Đội (nên chia bảng)</option>
                                 </select>
                             </div>
                             <div class="sm:col-span-2">
@@ -2775,7 +2778,7 @@
                     const preset = TEAM_PRESETS[t] || {
                         id: `TEAM_${t + 1}`,
                         name: `Đội ${t + 1} · Tam Điệp`,
-                        badge: `ĐỘI THI ĐẤU 0${t + 1}`
+                        badge: `ĐỘI THI ĐẤU ${String(t + 1).padStart(2, '0')}`
                     };
                     if (!appState.teams[preset.id]) {
                         appState.teams[preset.id] = { ...preset };
@@ -3046,7 +3049,7 @@
 
             const approvedAthletes = appState.athletes.filter(a => !a.pendingApproval);
             const pendingCount = appState.athletes.filter(a => a.pendingApproval).length;
-            const teamCount = Math.max(2, Math.min(8, parseInt(document.getElementById('btc-team-count-select')?.value || '4', 10)));
+            const teamCount = Math.max(2, Math.min(16, parseInt(document.getElementById('btc-team-count-select')?.value || '4', 10)));
             const assignMode = document.getElementById('btc-assign-mode-select')?.value || 'BALANCED';
 
             const teamSize = Math.max(0, parseInt(document.getElementById('btc-team-size-select')?.value || '0', 10) || 0);
@@ -3072,7 +3075,7 @@
                 const preset = TEAM_PRESETS[t] || {
                     id: `TEAM_${t + 1}`,
                     name: `Đội ${t + 1} · Tam Điệp`,
-                    badge: `ĐỘI THI ĐẤU 0${t + 1}`
+                    badge: `ĐỘI THI ĐẤU ${String(t + 1).padStart(2, '0')}`
                 };
                 newTeams[preset.id] = { ...preset };
                 teamIds.push(preset.id);
@@ -3137,7 +3140,8 @@
 
             appState.teams = newTeams;
             appState.teamsArranged = true;
-            appState.matches = generateRoundRobinMatches(teamIds);
+            // MLP cuộn sóng chia bảng (formats.js): lịch vòng tròn trong từng bảng
+            appState.matches = (window.TDF && TDF.waveGroupSchedule && TDF.waveGroupSchedule(teamIds)) || generateRoundRobinMatches(teamIds);
             if (window.TDF && TDF.getFormat() === 'mlp_standard') {
                 appState.matches = TDF.toTies(appState.matches);
                 appState.fmt = { ...TDF.getFmt(), type: 'mlp_standard' };
@@ -5379,7 +5383,7 @@
                         </tr>
                     `;
                 } else {
-                    standingsBody.innerHTML = rows.map((r, idx) => {
+                    const standingRow = (r, idx, adv) => {
                         const diff = r.pf - r.pa;
                         const diffText = diff > 0 ? `+${diff}` : `${diff}`;
                         const diffColor = diff > 0 ? 'text-emerald-700' : (diff < 0 ? 'text-rose-600' : 'text-slate-600');
@@ -5387,16 +5391,23 @@
                             ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-[#FDE047] text-[#00282A] font-black text-xs sm:text-xs">🥇 #1</span>`
                             : `<span class="font-mono font-bold text-slate-600 pl-1">#${idx + 1}</span>`;
                         return `
-                            <tr class="border-b border-slate-100 last:border-none hover:bg-td-body">
+                            <tr class="border-b border-slate-100 last:border-none ${adv ? 'bg-emerald-50/70' : 'hover:bg-td-body'}">
                                 <td class="py-3.5 pl-4 pr-2 sm:pl-6 whitespace-nowrap">${rankBadge}</td>
-                                <td class="py-3.5 px-2 sm:px-4 font-extrabold text-td-dark leading-snug">${escapeHTML(r.name)}</td>
+                                <td class="py-3.5 px-2 sm:px-4 font-extrabold text-td-dark leading-snug">${escapeHTML(r.name)}${adv ? ' <span class="ml-1 inline-flex px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black align-middle whitespace-nowrap">ĐI TIẾP</span>' : ''}</td>
                                 <td class="py-3.5 px-2 sm:px-4 text-center font-mono font-bold text-slate-600">${r.totalRating}</td>
                                 <td class="py-3.5 px-2 sm:px-4 text-center font-mono font-semibold text-slate-700">${r.played}</td>
                                 <td class="py-3.5 px-2 sm:px-4 text-center font-mono font-bold ${diffColor}">${diffText}</td>
                                 <td class="py-3.5 pl-2 pr-4 sm:pr-6 text-right font-mono font-black text-sm sm:text-base text-td-primary">${r.points}</td>
                             </tr>
                         `;
-                    }).join('');
+                    };
+                    // MLP cuộn sóng chia bảng: mỗi bảng một khối, tô xanh đội đi tiếp
+                    const grouped = window.TDF && TDF.waveGroupTables ? TDF.waveGroupTables() : null;
+                    standingsBody.innerHTML = grouped
+                        ? grouped.tables.map(t => `
+                            <tr class="bg-[#00282A] text-white"><td colspan="6" class="py-2 pl-4 sm:pl-6 pr-4 text-xs font-black uppercase tracking-wider">🗂️ Bảng ${escapeHTML(t.key)} <span class="font-semibold normal-case tracking-normal text-amber-200">· ${t.rows.length} đội · ${grouped.advance === 1 ? 'Nhất bảng' : `Top ${grouped.advance}`} vào vòng trong</span></td></tr>
+                            ${t.rows.map((r, idx) => standingRow(r, idx, idx < grouped.advance)).join('')}`).join('')
+                        : rows.map((r, idx) => standingRow(r, idx, false)).join('');
                 }
             }
 
@@ -6236,7 +6247,7 @@
         });
     </script>
     <!-- Đổi số v= mỗi lần sửa formats.js để trình duyệt / Zalo tải bản mới ngay -->
-    <script src="formats.js?v=20261213-3"></script>
+    <script src="formats.js?v=20261221-2"></script>
     <script src="referee.js?v=20261213-2"></script>
 </body>
 </html>
