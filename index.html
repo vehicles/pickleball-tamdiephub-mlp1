@@ -4513,9 +4513,9 @@
                     </button>
                 </div>
 ${currentRole === 'GUEST' ? `
-                <button type="button" onclick="openSelfEditModal('${id}')" class="mt-3 w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100/70 font-medium text-xs transition">
-                    ✏️ <span>Sửa thông tin (xác minh bằng SĐT đã đăng ký)</span>
-                </button>` : ''}`;
+                <div class="mt-3 flex justify-center">
+                    <button type="button" onclick="openSelfEditModal('${id}')" title="Sửa thông tin (xác minh bằng SĐT đã đăng ký)" aria-label="Sửa thông tin VĐV" class="w-9 h-9 inline-flex items-center justify-center rounded-full text-sm opacity-30 hover:opacity-80 hover:bg-slate-100/60 transition">✏️</button>
+                </div>` : ''}`;
         }
 
         // Ảnh gốc độ phân giải cao chọn từ máy, chỉ giữ trong trình duyệt để vẽ thẻ (không lưu lên Firebase)
@@ -4604,7 +4604,11 @@ ${currentRole === 'GUEST' ? `
             ctx.imageSmoothingQuality = 'high';
             // Bo góc theo viền vàng: phần ngoài viền trong suốt khi xuất PNG
             const CARD_R = 64;
+            // Viền vàng = nền vàng bo góc ngoài + phần thân bo góc trong (cùng tâm cung) → góc khớp, không lộ mép tối
+            const BORDER = 12;
             canvasRoundRect(ctx, 0, 0, W, H, CARD_R); ctx.clip();
+            ctx.fillStyle = '#E5C158'; ctx.fillRect(0, 0, W, H);
+            canvasRoundRect(ctx, BORDER, BORDER, W - BORDER * 2, H - BORDER * 2, CARD_R - BORDER); ctx.clip();
             const team = (ath.teamId && appState.teams[ath.teamId]) ? appState.teams[ath.teamId].name
                 : (ath.pendingApproval ? 'Chờ BTC duyệt & xếp đội' : 'Chờ BTC phân đội');
             const isApproved = !ath.pendingApproval;
@@ -4631,10 +4635,6 @@ ${currentRole === 'GUEST' ? `
             // Dải tiêu đề
             ctx.fillStyle = 'rgba(0,31,33,0.88)'; ctx.fillRect(0, 0, W, 194);
             ctx.fillStyle = 'rgba(229,193,88,0.55)'; ctx.fillRect(0, 192, W, 3);
-
-            // Viền vàng sát mép ảnh
-            ctx.lineWidth = 12; ctx.strokeStyle = '#E5C158';
-            canvasRoundRect(ctx, 6, 6, W - 12, H - 12, CARD_R - 6); ctx.stroke();
 
             if (withLogo) {
                 const logo = await loadCanvasImage(LOGO_SRC);
