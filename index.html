@@ -2533,8 +2533,10 @@
             const dateText = isPlaceholder(ev.date) ? '' : ev.date.normalize('NFC').trim();
             const placeText = isPlaceholder(ev.location) ? '' : ev.location.normalize('NFC').trim();
             if (dateText || placeText) applyEventScheduleInfo(dateText, placeText, ev.mapLink);
+            // Trình tối đa: ô riêng trên hub (maxRating), chưa có thì đọc "max 5.6" trong mô tả như cũ
             const m = `${ev.description || ''} ${ev.format || ''}`.match(/max\s*:?\s*(\d+(?:[.,]\d+)?)/i);
-            const v = m ? parseFloat(m[1].replace(',', '.')) : NaN;
+            const own = parseFloat(String(ev.maxRating ?? '').replace(',', '.'));
+            const v = Number.isFinite(own) && own >= 1.5 && own <= 10 ? own : (m ? parseFloat(m[1].replace(',', '.')) : NaN);
             if (Number.isFinite(v) && v >= 1.5 && v <= 10) {
                 eventMaxRating = v;
                 updateRatingLimitHint();
