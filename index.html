@@ -1535,6 +1535,9 @@
         const MLP_EVENT_ROOT = MLP_EVENT_ID ? `mlp_giai/${MLP_EVENT_ID}` : '';
         const LEGACY_EVENT_TITLE = 'MLP Tam Điệp Tour 2026';
         let MLP_EVENT_TITLE = LEGACY_EVENT_TITLE;
+        // Thời gian & địa điểm của giải (lấy từ sự kiện trên hub), hiện trên thẻ VĐV
+        let MLP_EVENT_DATE = '';
+        let MLP_EVENT_PLACE = '';
         const STORAGE_KEY = MLP_EVENT_ID ? `mlp_tam_diep_state_v5__${MLP_EVENT_ID}` : 'mlp_tam_diep_state_v5';
 
         // Vai trò BTC / Trọng tài lấy từ Firebase Auth + nhánh tam_diep_admins / mlp_referees (không còn mật khẩu ghi cứng)
@@ -2612,6 +2615,9 @@
             const mapsLink = mapsUrl
                 ? ` <a href="${escapeHTML(mapsUrl)}" target="_blank" rel="noopener noreferrer" class="underline decoration-dotted underline-offset-2 hover:text-[#FDE047] whitespace-nowrap">📍 Chỉ đường</a>`
                 : '';
+            if (dateText) MLP_EVENT_DATE = dateText;
+            if (placeText) MLP_EVENT_PLACE = placeText;
+            refreshOpenAthleteCards();
             const mainEl = document.getElementById('spec-time-main');
             const subEl = document.getElementById('spec-time-sub');
             if (dateText && mainEl) mainEl.textContent = dateText;
@@ -3862,7 +3868,7 @@
                             </div>
                             <div class="min-w-0 leading-tight">
                                 
-                                <span class="block text-xs font-display font-black uppercase tracking-wider text-[#FDE047] whitespace-nowrap">${escapeHTML(MLP_EVENT_TITLE)}</span>
+                                <span class="block text-xs font-display font-black uppercase tracking-wider text-[#FDE047] whitespace-nowrap overflow-hidden text-ellipsis" title="${escapeHTML(MLP_EVENT_TITLE)}">${escapeHTML(MLP_EVENT_TITLE)}</span>
                             </div>
                         </div>
                         <span class="px-3 py-1 rounded-xl bg-gradient-to-r from-[#FF6B35] to-[#E85520] text-white font-mono text-xs font-black tracking-wider shadow-md border border-white/20 shrink-0 whitespace-nowrap">
@@ -3917,13 +3923,16 @@
                             </div>
                         </div>
 
-                        <!-- Footer thẻ VĐV: khẩu hiệu + mã QR mở lại thẻ này -->
-                        <div class="pt-2.5 border-t border-white/15 flex items-center justify-between gap-3 text-xs text-amber-100/90">
-                            <div class="min-w-0 space-y-1">
-                                <span class="block italic leading-snug">“Kết nối đam mê · Chinh phục đỉnh cao”</span>
-                                <span class="block font-mono font-bold text-[#FDE047] whitespace-nowrap">EST. 2026</span>
+                        <!-- Footer thẻ VĐV: thời gian + địa điểm thi đấu -->
+                        <div class="pt-2.5 border-t border-white/15 space-y-1.5 text-xs">
+                            <div class="flex items-start gap-2">
+                                <span class="shrink-0 w-[68px] text-teal-200/80 whitespace-nowrap">🕖 Thời gian</span>
+                                <strong data-card-date class="min-w-0 text-white font-bold leading-snug">${escapeHTML(MLP_EVENT_DATE || 'BTC sẽ thông báo')}</strong>
                             </div>
-                            <div data-card-qr="${escapeHTML(ath.id)}" class="w-[104px] h-[104px] shrink-0 rounded-lg bg-white p-0.5 shadow-md" aria-label="Mã QR mở thẻ VĐV ${escapeHTML(ath.name)}" role="img"></div>
+                            <div class="flex items-start gap-2">
+                                <span class="shrink-0 w-[68px] text-teal-200/80 whitespace-nowrap">📍 Địa điểm</span>
+                                <strong data-card-place class="min-w-0 text-white font-bold leading-snug">${escapeHTML(MLP_EVENT_PLACE || 'BTC sẽ thông báo')}</strong>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -4423,7 +4432,6 @@
             res.innerHTML = found
                 ? buildAthleteBadgeHtml(found) + buildCardActionsHtml(found)
                 : `<div class="p-4 rounded-2xl bg-td-body border border-td-border text-center text-xs text-slate-600">Không tìm thấy VĐV phù hợp.</div>`;
-            if (found) renderCardQrCodes();
         }
 
         function openCardPreviewModal(athId) {
@@ -4431,7 +4439,6 @@
             if (!ath) return;
             document.getElementById('card-preview-modal-body').innerHTML = buildAthleteBadgeHtml(ath) + buildCardActionsHtml(ath);
             document.getElementById('card-preview-modal')?.classList.remove('hidden');
-            renderCardQrCodes();
             if (typeof lucide !== 'undefined') lucide.createIcons();
         }
         function closeCardPreviewModal() {
@@ -4439,7 +4446,7 @@
         }
 
         // ==================== MÃ QR & TẢI ẢNH THẺ VĐV (ĐĂNG MẠNG XÃ HỘI) ====================
-        // Ảnh thẻ khổ 1080×1350 (4:5, hợp Facebook / Instagram / Zalo). Mã QR mở lại đúng thẻ VĐV trên trang.
+        // Ảnh thẻ khổ 1080×1350 (4:5, hợp Facebook / Instagram / Zalo), chân thẻ ghi thời gian & địa điểm giải.
         const PUBLIC_MLP_URL = 'https://vehicles.github.io/pickleball-tamdiephub-mlp1/';
         const QR_LIB_URL = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';
         let qrLibPromise = null;
@@ -4488,14 +4495,10 @@
             return `<svg viewBox="0 0 ${n + q * 2} ${n + q * 2}" class="w-full h-full block" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
         }
 
-        async function renderCardQrCodes() {
-            const boxes = document.querySelectorAll('[data-card-qr]');
-            if (!boxes.length) return;
-            try { await ensureQrLib(); } catch (_) { return; }
-            boxes.forEach(box => {
-                const ath = appState.athletes.find(a => a.id === box.getAttribute('data-card-qr'));
-                if (ath) box.innerHTML = qrSvgMarkup(getAthleteCardUrl(ath));
-            });
+        // Thẻ đang mở trước khi tải xong thông tin giải: điền lại thời gian & địa điểm
+        function refreshOpenAthleteCards() {
+            document.querySelectorAll('[data-card-date]').forEach(el => { el.textContent = MLP_EVENT_DATE || 'BTC sẽ thông báo'; });
+            document.querySelectorAll('[data-card-place]').forEach(el => { el.textContent = MLP_EVENT_PLACE || 'BTC sẽ thông báo'; });
         }
 
         function buildCardActionsHtml(ath) {
@@ -4594,8 +4597,6 @@
             try {
                 await Promise.all(['400', '500', '700'].map(w => document.fonts.load(`${w} 40px "Be Vietnam Pro"`, 'Tam Điệp ĐƯỢC')));
             } catch (_) {}
-            await ensureQrLib().catch(() => null);
-
             const canvas = document.createElement('canvas');
             canvas.width = W; canvas.height = H;
             const ctx = canvas.getContext('2d');
@@ -4651,7 +4652,8 @@
             const titleX = withLogo ? 196 : 64;
             ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
             ctx.fillStyle = '#FDE047'; ctx.font = `700 44px ${FONT}`;
-            ctx.fillText('MLP TAM ĐIỆP TOUR 2026', titleX, 104);
+            fitCanvasFont(ctx, MLP_EVENT_TITLE.toUpperCase(), W - titleX - 56, 44, 28, 700, FONT);
+            ctx.fillText(MLP_EVENT_TITLE.toUpperCase(), titleX, 104);
             ctx.fillStyle = '#99F6E4'; ctx.font = `600 25px ${FONT}`;
             ctx.fillText('TAM ĐIỆP PICKLEBALL CLUB · THẺ VẬN ĐỘNG VIÊN', titleX, 146);
 
@@ -4736,24 +4738,38 @@
             ctx.fillStyle = isApproved ? '#6EE7B7' : '#FCD34D'; ctx.font = `700 24px ${FONT}`;
             ctx.fillText(isApproved ? '● Hồ sơ đã duyệt' : '● Hồ sơ chờ duyệt', 436, boxY + 132);
 
-            // Chân thẻ + QR
-            const qrSize = 196, qrX = W - 56 - qrSize, qrY = 1142 + 40;
-            ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(64, 1160, qrX - 100, 2);
-            ctx.textAlign = 'left';
-            ctx.fillStyle = '#FDE68A'; ctx.font = `italic 400 28px ${FONT}`;
-            ctx.fillText('“Kết nối đam mê · Chinh phục đỉnh cao”', 64, 1232);
-            ctx.fillStyle = '#FDE047'; ctx.font = `700 26px ${FONT}`;
-            ctx.fillText('EST. 2026', 64, 1284);
+            // Chân thẻ: thời gian + địa điểm thi đấu
+            ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(64, 1160, W - 128, 2);
+            const VX = 300, maxW = W - VX - 64;
+            const footLabel = (label, y) => {
+                ctx.textAlign = 'left';
+                ctx.fillStyle = '#99F6E4'; ctx.font = `600 26px ${FONT}`;
+                ctx.fillText(label, 64, y);
+            };
+            const ellipsize = (text) => { // vẫn quá dài thì cắt bớt, thêm dấu …
+                while (text.length > 4 && ctx.measureText(text).width > maxW) text = text.slice(0, -2).trimEnd() + '…';
+                return text;
+            };
+            const dateVal = MLP_EVENT_DATE || 'BTC sẽ thông báo';
+            const placeVal = MLP_EVENT_PLACE || 'BTC sẽ thông báo';
+            footLabel('🕖  THỜI GIAN', 1214);
+            fitCanvasFont(ctx, dateVal, maxW, 36, 24, 700, FONT);
+            ctx.fillStyle = '#FFFFFF'; ctx.fillText(ellipsize(dateVal), VX, 1214);
 
-            if (window.qrcode) {
-                ctx.fillStyle = '#FFFFFF'; canvasRoundRect(ctx, qrX, qrY - 40, qrSize, qrSize, 16); ctx.fill();
-                const { n, isDark } = buildQrMatrix(getAthleteCardUrl(ath));
-                // Ô vuông số nguyên pixel, căn giữa: cạnh mã sắc, không lệch ô
-                const cell = Math.floor((qrSize - 12) / n), off = Math.floor((qrSize - cell * n) / 2);
-                ctx.fillStyle = '#000000';
-                for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
-                    if (isDark(r, c)) ctx.fillRect(qrX + off + c * cell, qrY - 40 + off + r * cell, cell, cell);
-                }
+            footLabel('📍  ĐỊA ĐIỂM', 1272);
+            ctx.font = `700 34px ${FONT}`;
+            if (ctx.measureText(placeVal).width <= maxW) {
+                ctx.fillStyle = '#FFFFFF'; ctx.fillText(placeVal, VX, 1272);
+            } else {
+                // Địa điểm dài: xuống 2 dòng
+                ctx.font = `700 28px ${FONT}`;
+                const words = placeVal.split(/\s+/);
+                let line1 = '';
+                while (words.length && ctx.measureText((line1 + ' ' + words[0]).trim()).width <= maxW) line1 = (line1 + ' ' + words.shift()).trim();
+                if (!line1) line1 = words.shift() || '';
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillText(ellipsize(line1), VX, 1268);
+                if (words.length) ctx.fillText(ellipsize(words.join(' ')), VX, 1308);
             }
             return canvas;
         }
