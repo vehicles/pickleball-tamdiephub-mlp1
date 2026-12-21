@@ -2544,6 +2544,44 @@
         box.innerHTML = sorted.map(m => matchCard(m, editable, f.cfg)).join('');
     }
 
+    // MLP cuộn sóng: mô tả các giai đoạn theo cài đặt (vòng tròn chung / vòng bảng, vòng trong, Serie A/B)
+    function waveStageInfo() {
+        refreshFormat();
+        if (currentFormat !== 'mlp_wave') return null;
+        const g = waveGroupCount();
+        const adv = waveAdvance();
+        const playoff = wavePlayoff();
+        const series = waveSeries();
+        const ms = appState.matches || [];
+        const main = ms.filter(m => !isKo(m));
+        const ko = ms.filter(isKo);
+        const groupOf = waveGroupOf();
+        const keys = g ? (waveGroupKeys().length ? waveGroupKeys() : Array.from({ length: g }, (_, i) => String.fromCharCode(65 + i))) : [];
+        const sizes = keys.map(k => Object.values(groupOf).filter(x => x === k).length);
+        const posName = (i) => ['Nhất', 'Nhì', 'Ba', 'Tư', 'Năm', 'Sáu', 'Bảy', 'Tám'][i] || `hạng ${i + 1}`;
+        const advText = Array.from({ length: adv }, (_, i) => posName(i)).join(', ');
+        const advTextB = Array.from({ length: adv }, (_, i) => posName(adv + i)).join(', ');
+        const koName = playoff >= 2 ? koLabel(2 ** Math.floor(Math.log2(playoff))) : '';
+        const mainName = g ? 'Vòng bảng' : 'Vòng tròn 1 lượt';
+        let mainDesc = g
+            ? `Chia ${g} bảng ${keys.join(', ')}${sizes.some(Boolean) ? ` (${sizes.map((n, i) => `${keys[i]}: ${n} đội`).join(' · ')})` : ''}, các đội trong bảng đánh vòng tròn 1 lượt`
+            : 'Các đội đánh vòng tròn 1 lượt';
+        let koDesc = '';
+        if (playoff >= 2) {
+            if (g) {
+                const cross = g === 2 && adv === 2 ? ' xếp chéo: Nhất A gặp Nhì B, Nhất B gặp Nhì A' : ' xếp chéo bảng';
+                koDesc = series
+                    ? `Serie A: ${advText} mỗi bảng → ${koName}${cross} → Chung kết. Serie B: ${advTextB} mỗi bảng → ${koName} → Chung kết`
+                    : `${advText} mỗi bảng vào vòng trong → ${koName}${cross} → Chung kết`;
+            } else {
+                koDesc = `Top ${playoff} bảng xếp hạng vào vòng trong → ${koName} → Chung kết`;
+            }
+            if (getFmt().cfg.thirdPlace) koDesc += ' · có trận tranh hạng 3';
+        }
+        const short = g ? `${g} bảng${playoff >= 2 ? ` · ${koName}` : ''}${series ? ' · Serie A/B' : ''}` : (playoff >= 2 ? `Vòng tròn · ${koName}` : 'Vòng tròn 1 lượt');
+        return { grouped: Boolean(g), groups: g, keys, mainName, mainDesc, hasKo: playoff >= 2, koDesc, short, main, ko, groupOf };
+    }
+
     function summaryText() {
         const f = getFmt();
         const ms = (appState.matches || []).filter(m => !m.bye);
@@ -2684,7 +2722,7 @@
 
     window.TDF = {
         FORMATS, setFormat, setHubFormat, refreshFormat, chooseFormat, getFormat, isFormatMode, isTeamFormat, getFmt,
-        waveGroupSchedule, waveGroupTables, waveGroupCount, waveSetGroups,
+        waveGroupSchedule, waveGroupTables, waveGroupCount, waveSetGroups, waveStageInfo,
         autoAdvance, manualAdvance, demoStart, rosterChipsHtml, courtPlayersHtml, focusMatch, setOpsTab, currentOpsTab, opsMatchFilter, opsEmptyHtml, pendingAdvance, arrange, buildKoFromGroups, buildPlayoff, waveBuildKo, waveNextKo, renderWaveKoBar, nextRound, score, setScore, finish, reopen, subScore,
         renderBtcPanel, renderOps, sideName, sidePlayers, liveCount, isMatchFinished, entryName, toTies, summaryText,
         RATING_TIERS, finalPlacements,
