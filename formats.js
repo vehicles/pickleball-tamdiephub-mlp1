@@ -1545,15 +1545,16 @@
         const teamsSel = document.getElementById('tdk-demo-size');
         const mlp8x7 = preset === 'mlp8x7';
         const size = mlp8x7 ? 8 : Math.max(4, Math.min(8, parseInt(teamsSel ? teamsSel.value : '6', 10) || 6));
-        if (!isDemo() && !(await uiConfirm({
-            title: 'Xem thử với dữ liệu mẫu?',
-            message: 'Trang chuyển sang CHẾ ĐỘ DỮ LIỆU MẪU: tạo VĐV, đội và tỷ số giả để thử bảng xếp hạng, nhánh vòng trong.\nChỉ hiện trên máy này: KHÔNG ghi lên giải, không ảnh hưởng dữ liệu thật. Bấm "Thoát dữ liệu mẫu" để quay lại.',
-            confirmText: 'Tạo dữ liệu mẫu'
+        // Dữ liệu mẫu LƯU LÊN GIẢI như dữ liệu thật (BTC xóa bằng nút "Xóa toàn bộ dữ liệu" để làm lại)
+        const hasData = (appState.athletes || []).length > 0 || (appState.matches || []).length > 0;
+        if (!(await uiConfirm({
+            title: 'Tạo dữ liệu mẫu cho giải này?',
+            message: `Trang tạo VĐV, đội, lịch và tỷ số mẫu rồi LƯU LÊN GIẢI: mọi người mở trang đều thấy.${hasData ? `\nDanh sách ${(appState.athletes || []).length} VĐV, đội hình, lịch và tỷ số hiện tại sẽ bị THAY THẾ.` : ''}\nMuốn làm lại từ đầu: bấm "Xóa toàn bộ dữ liệu".`,
+            confirmText: 'Tạo & lưu dữ liệu mẫu',
+            danger: hasData
         }))) return;
-        window.MLP_DEMO = true;
-        if (typeof stopFirebaseRealtime === 'function') stopFirebaseRealtime();
         if (mlp8x7) {
-            // Chỉ đổi thể thức trên máy này (chế độ mẫu không ghi lên giải)
+            // Mẫu MLP chia bảng: đặt luôn thể thức của giải
             appState.fmt = { type: 'mlp_wave', cfg: { ...defaultCfg('mlp_wave'), ...((appState.fmt && appState.fmt.type === 'mlp_wave' && appState.fmt.cfg) || {}), groups: 2, advance: 2 }, round: 0, koBuilt: false, queue: [], pinned: true };
             setFormat('mlp_wave');
         }
@@ -1585,11 +1586,14 @@
         } else {
             demoRun(scenario);
         }
-        demoBanner();
+        if (typeof saveState === 'function') saveState();
+        if (typeof populateTeamSelects === 'function') populateTeamSelects();
+        if (typeof syncDynamicSummaries === 'function') syncDynamicSummaries();
+        if (typeof renderTeamsView === 'function') renderTeamsView();
         if (typeof switchPageView === 'function') switchPageView('operations', false);
         if (typeof renderOperationsView === 'function') renderOperationsView();
         renderBtcPanel(true);
-        showToast('🧪 Đã tạo dữ liệu mẫu (chỉ trên máy này).');
+        showToast('🧪 Đã tạo và lưu dữ liệu mẫu lên giải.');
     }
 
     function demoBanner() {
@@ -1613,7 +1617,7 @@
             <select id="tdk-demo-scenario" class="${sel}">${opt('mid', 'Đang giữa vòng tròn')}${opt('ko', 'Đang đấu vòng trong', true)}${opt('final', 'Đã có nhà vô địch')}</select>
             <button type="button" onclick="TDF.demoStart()" class="px-4 py-2 rounded-xl bg-[#7C2D12] hover:bg-[#9A3412] text-white text-xs sm:text-sm font-extrabold">Tạo dữ liệu mẫu</button>
             <button type="button" onclick="TDF.demoStart('mlp8x7')" title="MLP cuộn sóng chia bảng: 8 đội × 7 VĐV (4 nam, 3 nữ), 2 bảng A, B, Nhất & Nhì vào vòng trong" class="px-4 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-[#7C2D12] text-xs sm:text-sm font-extrabold">🗂️ Mẫu 8 đội × 7 VĐV · 2 bảng</button>
-            <span class="text-xs text-td-textMuted">${isDemo() ? 'Đang ở chế độ mẫu, bấm Thoát ở cuối màn hình để về dữ liệu thật.' : 'Chỉ hiện trên máy này, không ghi lên giải thật.'}</span></div>`;
+            <span class="text-xs text-td-textMuted">Lưu lên giải như dữ liệu thật · làm lại: bấm "Xóa toàn bộ dữ liệu".</span></div>`;
     }
 
     const pickerValue = () => (currentFormat === 'mlp_wave' && waveGroupCount() >= 2 ? WAVE_GROUPS_KEY : currentFormat);
