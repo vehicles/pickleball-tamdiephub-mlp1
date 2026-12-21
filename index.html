@@ -1444,6 +1444,25 @@
             `;
         }
 
+        // Ảnh hero: ảnh banner của sự kiện trên hub (?giai=); chưa có thì dùng ảnh mặc định
+        let eventBannerSrc = '';
+        function renderHeroBackdrop() {
+            const heroFrame = document.getElementById('hero-backdrop-frame');
+            if (!heroFrame) return;
+            if (eventBannerSrc) {
+                // Ảnh sự kiện có thể dọc (poster): hiện trọn ảnh, nền là chính ảnh làm mờ
+                heroFrame.innerHTML = `
+                    <img src="${escapeHTML(eventBannerSrc)}" alt="" aria-hidden="true" class="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-60">
+                    <img src="${escapeHTML(eventBannerSrc)}" alt="Ảnh sự kiện" class="relative w-full h-full object-contain block">
+                `;
+                return;
+            }
+            heroFrame.innerHTML = `
+                <img src="${escapeHTML(BACKDROP_SRC)}" alt="Backdrop MLP Tam Điệp Tour 2026" class="w-full h-full object-cover block" onerror="this.onerror=null; this.style.display='none'; this.nextElementSibling.style.display='block';">
+                <div style="display:none;" class="w-full h-full">${getBackdropSvgFallback()}</div>
+            `;
+        }
+
         function getBackdropSvgFallback() {
             return `
                 <svg viewBox="0 0 1280 720" class="w-full h-full object-cover block" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Backdrop MLP Tam Điệp Tour 2026">
@@ -1499,13 +1518,7 @@
             });
 
             // Nạp Ảnh 3 Backdrop ở trang chủ
-            const heroFrame = document.getElementById('hero-backdrop-frame');
-            if (heroFrame) {
-                heroFrame.innerHTML = `
-                    <img src="${escapeHTML(BACKDROP_SRC)}" alt="Backdrop MLP Tam Điệp Tour 2026" class="w-full h-full object-cover block" onerror="this.onerror=null; this.style.display='none'; this.nextElementSibling.style.display='block';">
-                    <div style="display:none;" class="w-full h-full">${getBackdropSvgFallback()}</div>
-                `;
-            }
+            renderHeroBackdrop();
 
             // Cập nhật Favicon
             const favLink = document.getElementById('app-favicon');
@@ -2519,6 +2532,11 @@
             }
             applyEventTitleToPage(ev.title);
             applyEventFormat(ev.formatType);
+            const banner = typeof ev.banner === 'string' ? ev.banner.trim() : '';
+            if (/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(banner) || /^https:\/\//i.test(banner)) {
+                eventBannerSrc = banner;
+                renderHeroBackdrop();
+            }
             const zalo = ev.zaloLink;
             if (zalo && /^https:\/\//i.test(zalo)) {
                 document.querySelectorAll('[data-zalo-link]').forEach(a => {
@@ -6251,7 +6269,7 @@
         });
     </script>
     <!-- Đổi số v= mỗi lần sửa formats.js để trình duyệt / Zalo tải bản mới ngay -->
-    <script src="formats.js?v=20261221-2"></script>
+    <script src="formats.js?v=20261221-3"></script>
     <script src="referee.js?v=20261213-2"></script>
 </body>
 </html>
