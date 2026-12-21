@@ -526,7 +526,7 @@
                                     <span class="px-3 py-1 rounded-xl bg-td-orange text-white font-display font-extrabold text-xs">BẾ MẠC & TRAO GIẢI</span>
                                 </div>
                                 <ul class="space-y-3 text-xs sm:text-sm text-td-textMain">
-                                    <li class="flex gap-3"><strong class="w-28 shrink-0 font-mono text-td-dark">Sau vòng bảng</strong><span>Lễ Bế mạc, Vinh danh & Trao Cúp Vô Địch <strong>MLP Tam Điệp Tour 2026</strong>.</span></li>
+                                    <li class="flex gap-3"><strong id="closing-stage-label" class="w-28 shrink-0 font-mono text-td-dark">Sau vòng bảng</strong><span>Lễ Bế mạc, Vinh danh & Trao Cúp Vô Địch <strong>MLP Tam Điệp Tour 2026</strong>.</span></li>
                                     <li class="flex gap-3"><strong class="w-28 shrink-0 font-mono text-td-dark">Giao lưu</strong><span>Chụp ảnh lưu niệm & Liên hoan giao lưu tổng kết giải đấu.</span></li>
                                 </ul>
                             </div>
@@ -3223,10 +3223,18 @@
                 if (specWave) specWave.textContent = TDF.FORMATS[TDF.getFormat()].name;
                 if (specTarget) specTarget.textContent = `Chạm ${TDF.getFmt().cfg.points} điểm`;
             } else if (inviteFmt) {
-                inviteFmt.innerHTML = mCount > 0
-                    ? `• <strong class="text-white">Thể thức:</strong> ${tCount} Đội đánh vòng tròn 1 lượt (${mCount} trận) · MLP Cuộn sóng ${waveStep} điểm chạm ${targetPts} điểm.`
-                    : `• <strong class="text-white">Thể thức:</strong> Thi đấu vòng tròn 1 lượt · MLP Cuộn sóng ${waveStep} điểm chạm ${targetPts} điểm.`;
+                const wi = window.TDF && TDF.waveStageInfo ? TDF.waveStageInfo() : null;
+                const stageText = wi && (wi.grouped || wi.hasKo)
+                    ? `${tCount ? `${tCount} đội · ` : ''}${wi.mainName}${wi.hasKo ? ` + vòng trong (${wi.short.split(' · ').slice(1).join(' · ')})` : ''}`
+                    : (mCount > 0 ? `${tCount} Đội đánh vòng tròn 1 lượt (${mCount} trận)` : 'Thi đấu vòng tròn 1 lượt');
+                inviteFmt.innerHTML = `• <strong class="text-white">Thể thức:</strong> ${escapeHTML(stageText)} · MLP Cuộn sóng ${waveStep} điểm chạm ${targetPts} điểm.`;
             }
+            // Ô "Bảng đấu" ở hero + nhãn bế mạc theo thể thức thực tế
+            const waveInfo = window.TDF && TDF.waveStageInfo ? TDF.waveStageInfo() : null;
+            const specMatchesSummary = document.getElementById('spec-matches-summary');
+            if (specMatchesSummary && waveInfo) specMatchesSummary.textContent = waveInfo.short;
+            const closingLabel = document.getElementById('closing-stage-label');
+            if (closingLabel) closingLabel.textContent = waveInfo && waveInfo.hasKo ? 'Sau chung kết' : (waveInfo && waveInfo.grouped ? 'Sau vòng bảng' : 'Sau vòng tròn');
 
             const ruleWaveTitle = document.getElementById('rule-wave-title');
             if (ruleWaveTitle) ruleWaveTitle.textContent = `2. Quy tắc Cuộn Sóng mỗi ${waveStep} điểm`;
@@ -3235,34 +3243,56 @@
             if (ruleWaveDesc) ruleWaveDesc.innerHTML = `Cứ mỗi khi <strong>tổng điểm hai đội đạt bội số của ${waveStep}</strong>, hai đội đổi cặp VĐV theo vòng tròn số thứ tự: <strong>#1 & #2 → #2 & #3 → ...</strong>`;
 
             const ruleTargetTitle = document.getElementById('rule-target-title');
-            if (ruleTargetTitle) ruleTargetTitle.textContent = `3. Chạm ${targetPts} điểm & Vòng tròn 1 lượt`;
+            if (ruleTargetTitle) ruleTargetTitle.textContent = `3. Chạm ${targetPts} điểm & ${waveInfo ? waveInfo.mainName : 'Vòng tròn 1 lượt'}`;
 
             const ruleTargetDesc = document.getElementById('rule-target-desc');
-            if (ruleTargetDesc) ruleTargetDesc.innerHTML = `Đội nào chạm mốc <strong>${targetPts} điểm</strong> trước sẽ giành chiến thắng chung cuộc.`;
+            if (ruleTargetDesc) ruleTargetDesc.innerHTML = `Đội nào chạm mốc <strong>${targetPts} điểm</strong> trước sẽ thắng trận.${waveInfo ? ` ${escapeHTML(waveInfo.mainDesc)}.${waveInfo.hasKo ? ` ${escapeHTML(waveInfo.koDesc)}.` : ''}` : ''}`;
 
             const opsSub = document.getElementById('ops-rule-subtitle');
             if (opsSub) opsSub.innerHTML = `Luật hiện hành: Đổi cặp cuộn sóng mỗi <strong>${waveStep} điểm</strong> · Chạm <strong>${targetPts} điểm</strong> kết thúc trận.`;
 
             const morningList = document.getElementById('home-morning-schedule-list');
             if (morningList) {
-                const matchItemsHtml = mCount > 0
-                    ? appState.matches.map(m => {
-                        const nameA = appState.teams[m.teamA]?.name || m.teamA;
-                        const nameB = appState.teams[m.teamB]?.name || m.teamB;
-                        return `<li class="flex gap-2.5 text-sm text-slate-700 pl-2 border-l-2 border-td-primary/40">
+                const wi = waveInfo;
+                const matchLi = (m) => {
+                    const nameA = appState.teams[m.teamA]?.name || m.teamA || 'Chờ xác định';
+                    const nameB = appState.teams[m.teamB]?.name || m.teamB || 'Chờ xác định';
+                    return `<li class="flex gap-2.5 text-sm text-slate-700 pl-2 border-l-2 border-td-primary/40">
                             <span class="font-mono font-bold text-td-dark shrink-0">${escapeHTML(m.id)}:</span>
                             <span><strong>${escapeHTML(nameA)}</strong> vs <strong>${escapeHTML(nameB)}</strong> (${escapeHTML(m.round)})</span>
                         </li>`;
-                    }).join('')
-                    : `<li class="text-sm text-slate-500 italic pl-2 border-l-2 border-amber-300">Danh sách cặp đấu vòng tròn sẽ hiển thị tự động ngay sau khi Ban Tổ Chức duyệt VĐV, xếp đội & tạo lịch thi đấu.</li>`;
+                };
+                const waitLi = (t) => `<li class="text-sm text-slate-500 italic pl-2 border-l-2 border-amber-300">${t}</li>`;
+                const mainMs = wi ? wi.main : appState.matches;
+                const koMs = wi ? wi.ko : [];
+                const mainName = wi ? wi.mainName : 'Vòng tròn 1 lượt';
+                let mainItems;
+                if (!mainMs.length) {
+                    mainItems = waitLi(`Danh sách cặp đấu ${wi && wi.grouped ? 'từng bảng' : 'vòng tròn'} sẽ hiển thị tự động ngay sau khi Ban Tổ Chức duyệt VĐV, xếp đội & tạo lịch thi đấu.`);
+                } else if (wi && wi.grouped) {
+                    // Gom theo bảng
+                    mainItems = wi.keys.map(k => {
+                        const list = mainMs.filter(m => m.group === k);
+                        const teamNames = [...new Set(list.flatMap(m => [m.teamA, m.teamB]))].map(id => appState.teams[id]?.name || id);
+                        return `<li class="space-y-1.5"><div class="text-xs font-black uppercase tracking-wider text-td-dark">Bảng ${escapeHTML(k)} · ${teamNames.map(escapeHTML).join(', ')}</div><ul class="space-y-1.5">${list.map(matchLi).join('')}</ul></li>`;
+                    }).join('');
+                } else {
+                    mainItems = mainMs.map(matchLi).join('');
+                }
+                const stage3 = `${mainName} (${mainMs.length > 0 ? `${mainMs.length} trận · ${tCount} đội` : 'Chờ xếp đội'})`;
+                const koBlock = wi && wi.hasKo ? `
+                    <li class="space-y-2">
+                        <div class="flex gap-3"><strong class="w-28 shrink-0 font-mono text-td-dark">Giai đoạn 4</strong><span><strong>Vòng trong:</strong> ${escapeHTML(wi.koDesc)}.</span></div>
+                        <ul class="sm:pl-28 space-y-1.5">${koMs.length ? koMs.map(matchLi).join('') : waitLi(`Nhánh đấu tự tạo khi ${wi.grouped ? 'vòng bảng' : 'vòng tròn'} kết thúc.`)}</ul>
+                    </li>` : '';
 
                 morningList.innerHTML = `
                     <li class="flex gap-3"><strong class="w-28 shrink-0 font-mono text-td-dark">Giai đoạn 1</strong><span>Mở cổng đăng ký VĐV theo Câu lạc bộ & cập nhật Điểm trình.</span></li>
-                    <li class="flex gap-3"><strong class="w-28 shrink-0 font-mono text-td-dark">Giai đoạn 2</strong><span>Ban Tổ Chức duyệt hồ sơ VĐV, phân về các đội thi đấu & công bố lịch vòng tròn.</span></li>
+                    <li class="flex gap-3"><strong class="w-28 shrink-0 font-mono text-td-dark">Giai đoạn 2</strong><span>Ban Tổ Chức duyệt hồ sơ VĐV, phân về các đội thi đấu${wi && wi.grouped ? `, chia ${wi.groups} bảng` : ''} & công bố lịch ${wi && wi.grouped ? 'vòng bảng' : 'vòng tròn'}.</span></li>
                     <li class="space-y-2">
-                        <div class="flex gap-3"><strong class="w-28 shrink-0 font-mono text-td-dark">Giai đoạn 3</strong><span><strong>Thi đấu vòng tròn 1 lượt (${mCount > 0 ? `${mCount} trận · ${tCount} đội` : 'Chờ xếp đội'}):</strong></span></div>
-                        <ul class="sm:pl-28 space-y-1.5">${matchItemsHtml}</ul>
-                    </li>
+                        <div class="flex gap-3"><strong class="w-28 shrink-0 font-mono text-td-dark">Giai đoạn 3</strong><span><strong>${escapeHTML(stage3)}:</strong>${wi ? ` ${escapeHTML(wi.mainDesc)}.` : ''}</span></div>
+                        <ul class="sm:pl-28 space-y-2">${mainItems}</ul>
+                    </li>${koBlock}
                 `;
             }
 
@@ -6270,7 +6300,7 @@
         });
     </script>
     <!-- Đổi số v= mỗi lần sửa formats.js để trình duyệt / Zalo tải bản mới ngay -->
-    <script src="formats.js?v=20261221-4"></script>
+    <script src="formats.js?v=20261221-5"></script>
     <script src="referee.js?v=20261213-2"></script>
 </body>
 </html>
