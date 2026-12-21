@@ -1440,14 +1440,34 @@
     const DEMO_WOMEN = ['Nguyễn Thu Hà', 'Trần Thị Mai', 'Lê Ngọc Ánh', 'Phạm Thanh Hương', 'Hoàng Bích Ngọc', 'Vũ Thảo Linh', 'Đặng Minh Thư', 'Bùi Khánh Vy', 'Đỗ Hồng Nhung', 'Ngô Phương Anh', 'Dương Mỹ Linh', 'Lý Thu Trang'];
     const isDemo = () => Boolean(window.MLP_DEMO);
 
-    function demoAthletes(count) {
+    // Tên mẫu thêm khi danh sách có sẵn không đủ (VD 8 đội × 7 VĐV)
+    const DEMO_SUR = ['Nguyễn', 'Trần', 'Lê', 'Phạm', 'Hoàng', 'Vũ', 'Đặng', 'Bùi', 'Đỗ', 'Ngô', 'Dương', 'Lý'];
+    const DEMO_GIVEN_M = ['Văn Hải', 'Quốc Bảo', 'Minh Tuấn', 'Đức Anh', 'Hữu Thắng', 'Thanh Tùng', 'Công Danh', 'Gia Huy', 'Xuân Lộc', 'Trung Kiên', 'Hoàng Long', 'Việt Hà', 'Đình Trọng', 'Mạnh Cường', 'Quang Vinh', 'Tiến Dũng', 'Anh Khoa', 'Bá Phước'];
+    const DEMO_GIVEN_F = ['Thu Trang', 'Thị Hoa', 'Ngọc Lan', 'Phương Thảo', 'Minh Châu', 'Hải Yến', 'Kim Oanh', 'Thanh Tâm', 'Bảo Ngọc', 'Thùy Dung', 'Mỹ Linh', 'Hồng Nhung', 'Diệu Linh', 'Quỳnh Anh'];
+    const demoName = (female, k) => {
+        const base = female ? DEMO_WOMEN : DEMO_MEN;
+        if (k < base.length) return base[k];
+        const j = k - base.length;
+        const given = female ? DEMO_GIVEN_F : DEMO_GIVEN_M;
+        let name = '';
+        for (let step = 0; step < 40; step++) {
+            name = `${DEMO_SUR[(j + step * 5) % DEMO_SUR.length]} ${given[j % given.length]}`;
+            if (!DEMO_MEN.includes(name) && !DEMO_WOMEN.includes(name)) break;
+        }
+        return name;
+    };
+
+    // count VĐV; women = số VĐV nữ (mặc định 1/3 như trước)
+    function demoAthletes(count, women = null) {
         const clubs = (typeof CLUB_LIST !== 'undefined' && CLUB_LIST.length) ? CLUB_LIST : ['CLB Tam Điệp'];
         const out = [];
         let men = 0;
-        let women = 0;
+        let fem = 0;
+        const wantF = women === null ? null : Math.max(0, Math.min(count, women));
         for (let i = 0; i < count; i++) {
-            const female = i % 3 === 2 && women < DEMO_WOMEN.length;
-            const name = female ? DEMO_WOMEN[women++] : (DEMO_MEN[men++] || `VĐV mẫu ${i + 1}`);
+            const female = wantF === null ? (i % 3 === 2 && fem < DEMO_WOMEN.length)
+                : (fem < wantF && (men >= count - wantF || (i * wantF) % count < wantF));
+            const name = female ? demoName(true, fem++) : demoName(false, men++);
             out.push({
                 id: `DEMO_${i + 1}`, name, gender: female ? 'Nữ' : 'Nam',
                 rating: Math.round((2.8 + ((i * 37) % 15) / 10) * 100) / 100,
@@ -1517,12 +1537,14 @@
         }
     }
 
-    async function demoStart() {
+    // preset 'mlp8x7': MLP cuộn sóng chia bảng · 8 đội × 7 VĐV (4 nam, 3 nữ) · 2 bảng A, B · Nhất, Nhì vào vòng trong
+    async function demoStart(preset) {
         if (!isBtcMode()) { showToast('Chỉ BTC mới tạo được dữ liệu mẫu.'); return; }
         const sel = document.getElementById('tdk-demo-scenario');
         const scenario = sel ? sel.value : 'ko';
         const teamsSel = document.getElementById('tdk-demo-size');
-        const size = Math.max(4, Math.min(8, parseInt(teamsSel ? teamsSel.value : '6', 10) || 6));
+        const mlp8x7 = preset === 'mlp8x7';
+        const size = mlp8x7 ? 8 : Math.max(4, Math.min(8, parseInt(teamsSel ? teamsSel.value : '6', 10) || 6));
         if (!isDemo() && !(await uiConfirm({
             title: 'Xem thử với dữ liệu mẫu?',
             message: 'Trang chuyển sang CHẾ ĐỘ DỮ LIỆU MẪU: tạo VĐV, đội và tỷ số giả để thử bảng xếp hạng, nhánh vòng trong.\nChỉ hiện trên máy này: KHÔNG ghi lên giải, không ảnh hưởng dữ liệu thật. Bấm "Thoát dữ liệu mẫu" để quay lại.',
@@ -1530,10 +1552,15 @@
         }))) return;
         window.MLP_DEMO = true;
         if (typeof stopFirebaseRealtime === 'function') stopFirebaseRealtime();
+        if (mlp8x7) {
+            // Chỉ đổi thể thức trên máy này (chế độ mẫu không ghi lên giải)
+            appState.fmt = { type: 'mlp_wave', cfg: { ...defaultCfg('mlp_wave'), ...((appState.fmt && appState.fmt.type === 'mlp_wave' && appState.fmt.cfg) || {}), groups: 2, advance: 2 }, round: 0, koBuilt: false, queue: [], pinned: true };
+            setFormat('mlp_wave');
+        }
         const wave = currentFormat === 'mlp_wave' || currentFormat === 'mlp_standard';
-        const perTeam = currentFormat === 'mlp_standard' ? 6 : 4;
+        const perTeam = mlp8x7 ? 7 : (currentFormat === 'mlp_standard' ? 6 : 4);
         const count = wave ? size * perTeam : (currentFormat === 'singles' ? size : size * 2);
-        appState.athletes = demoAthletes(count);
+        appState.athletes = demoAthletes(count, mlp8x7 ? size * 3 : null);
         appState.teams = {};
         appState.matches = [];
         appState.teamsArranged = false;
@@ -1585,6 +1612,7 @@
             <select id="tdk-demo-size" class="${sel}">${[4, 6, 8].map(n => opt(n, `${n} đội / cặp`, n === 8)).join('')}</select>
             <select id="tdk-demo-scenario" class="${sel}">${opt('mid', 'Đang giữa vòng tròn')}${opt('ko', 'Đang đấu vòng trong', true)}${opt('final', 'Đã có nhà vô địch')}</select>
             <button type="button" onclick="TDF.demoStart()" class="px-4 py-2 rounded-xl bg-[#7C2D12] hover:bg-[#9A3412] text-white text-xs sm:text-sm font-extrabold">Tạo dữ liệu mẫu</button>
+            <button type="button" onclick="TDF.demoStart('mlp8x7')" title="MLP cuộn sóng chia bảng: 8 đội × 7 VĐV (4 nam, 3 nữ), 2 bảng A, B, Nhất & Nhì vào vòng trong" class="px-4 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-[#7C2D12] text-xs sm:text-sm font-extrabold">🗂️ Mẫu 8 đội × 7 VĐV · 2 bảng</button>
             <span class="text-xs text-td-textMuted">${isDemo() ? 'Đang ở chế độ mẫu, bấm Thoát ở cuối màn hình để về dữ liệu thật.' : 'Chỉ hiện trên máy này, không ghi lên giải thật.'}</span></div>`;
     }
 
