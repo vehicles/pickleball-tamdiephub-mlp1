@@ -2532,9 +2532,11 @@
                 || /^(dự kiến|du kien|chưa (xác định|có|cập nhật)|đang cập nhật|sẽ thông báo|tba|tbd|n\/a)\.?$/i.test(v.normalize('NFC').trim());
             const dateText = isPlaceholder(ev.date) ? '' : ev.date.normalize('NFC').trim();
             const placeText = isPlaceholder(ev.location) ? '' : ev.location.normalize('NFC').trim();
-            if (dateText || placeText) applyEventScheduleInfo(dateText, placeText);
+            if (dateText || placeText) applyEventScheduleInfo(dateText, placeText, ev.mapLink);
+            // Trình tối đa: ô riêng trên hub (maxRating), chưa có thì đọc "max 5.6" trong mô tả như cũ
             const m = `${ev.description || ''} ${ev.format || ''}`.match(/max\s*:?\s*(\d+(?:[.,]\d+)?)/i);
-            const v = m ? parseFloat(m[1].replace(',', '.')) : NaN;
+            const own = parseFloat(String(ev.maxRating ?? '').replace(',', '.'));
+            const v = Number.isFinite(own) && own >= 1.5 && own <= 10 ? own : (m ? parseFloat(m[1].replace(',', '.')) : NaN);
             if (Number.isFinite(v) && v >= 1.5 && v <= 10) {
                 eventMaxRating = v;
                 updateRatingLimitHint();
@@ -2590,12 +2592,14 @@
             }
         }
 
-        function applyEventScheduleInfo(dateText, placeText) {
-            const mapsUrl = placeText
+        function applyEventScheduleInfo(dateText, placeText, mapLink) {
+            // BTC dán link Google Maps trên hub (mapLink) thì dùng link đó; chưa có thì tìm theo địa điểm
+            const ownMap = typeof mapLink === 'string' && /^https:\/\//i.test(mapLink.trim()) ? mapLink.trim() : '';
+            const mapsUrl = ownMap ? ownMap : placeText
                 ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(/tam đi[eệ]p/i.test(placeText) ? placeText : placeText + ', Tam Điệp, Ninh Bình')}`
                 : '';
             const mapsLink = mapsUrl
-                ? ` <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" class="underline decoration-dotted underline-offset-2 hover:text-[#FDE047] whitespace-nowrap">📍 Chỉ đường</a>`
+                ? ` <a href="${escapeHTML(mapsUrl)}" target="_blank" rel="noopener noreferrer" class="underline decoration-dotted underline-offset-2 hover:text-[#FDE047] whitespace-nowrap">📍 Chỉ đường</a>`
                 : '';
             const mainEl = document.getElementById('spec-time-main');
             const subEl = document.getElementById('spec-time-sub');
