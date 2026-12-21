@@ -3920,10 +3920,10 @@
                         <!-- Footer thẻ VĐV: khẩu hiệu + mã QR mở lại thẻ này -->
                         <div class="pt-2.5 border-t border-white/15 flex items-center justify-between gap-3 text-xs text-amber-100/90">
                             <div class="min-w-0 space-y-1">
-                                <span class="block italic truncate">“Kết nối đam mê · Chinh phục đỉnh cao”</span>
+                                <span class="block italic leading-snug">“Kết nối đam mê · Chinh phục đỉnh cao”</span>
                                 <span class="block font-mono font-bold text-[#FDE047] whitespace-nowrap">EST. 2026</span>
                             </div>
-                            <div data-card-qr="${escapeHTML(ath.id)}" class="w-[72px] h-[72px] shrink-0 rounded-xl bg-white p-1.5 shadow-md" aria-label="Mã QR mở thẻ VĐV ${escapeHTML(ath.name)}" role="img"></div>
+                            <div data-card-qr="${escapeHTML(ath.id)}" class="w-[104px] h-[104px] shrink-0 rounded-lg bg-white p-0.5 shadow-md" aria-label="Mã QR mở thẻ VĐV ${escapeHTML(ath.name)}" role="img"></div>
                         </div>
                     </div>
                 </div>
@@ -4462,13 +4462,18 @@
             const base = /^https?:$/.test(window.location.protocol)
                 ? window.location.href.split('#')[0].split('?')[0]
                 : PUBLIC_MLP_URL;
-            // Chỉ dùng ký tự ASCII trong link (mã TĐP-… được mã hóa %) để QR đọc chuẩn
+            // Link ngắn, chỉ ký tự ASCII (Đ → D) để mã QR thưa, dễ quét
             const giai = MLP_EVENT_ID ? `giai=${encodeURIComponent(MLP_EVENT_ID)}&` : '';
-            return `${base}?${giai}vdv=${encodeURIComponent(String(ath.code || '').normalize('NFC'))}`;
+            return `${base}?${giai}vdv=${encodeURIComponent(cardCodeKey(ath.code))}`;
+        }
+
+        function cardCodeKey(code) {
+            return String(code || '').normalize('NFC').trim().toUpperCase()
+                .replace(/Đ/g, 'D').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
         }
 
         function buildQrMatrix(text) {
-            const qr = window.qrcode(0, 'M');
+            const qr = window.qrcode(0, 'L');
             qr.addData(text);
             qr.make();
             const n = qr.getModuleCount();
@@ -4477,9 +4482,10 @@
 
         function qrSvgMarkup(text) {
             const { n, isDark } = buildQrMatrix(text);
+            const q = 2; // viền trắng quanh mã để camera nhận nhanh
             let d = '';
-            for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
-            return `<svg viewBox="0 0 ${n} ${n}" class="w-full h-full block" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg"><path d="${d}" fill="#00282A"/></svg>`;
+            for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (isDark(r, c)) d += `M${c + q} ${r + q}h1v1h-1z`;
+            return `<svg viewBox="0 0 ${n + q * 2} ${n + q * 2}" class="w-full h-full block" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
         }
 
         async function renderCardQrCodes() {
@@ -4731,7 +4737,7 @@
             ctx.fillText(isApproved ? '● Hồ sơ đã duyệt' : '● Hồ sơ chờ duyệt', 436, boxY + 132);
 
             // Chân thẻ + QR
-            const qrSize = 160, qrX = W - 64 - qrSize, qrY = 1154 + 40;
+            const qrSize = 196, qrX = W - 56 - qrSize, qrY = 1142 + 40;
             ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(64, 1160, qrX - 100, 2);
             ctx.textAlign = 'left';
             ctx.fillStyle = '#FDE68A'; ctx.font = `italic 400 28px ${FONT}`;
@@ -4740,12 +4746,13 @@
             ctx.fillText('EST. 2026', 64, 1284);
 
             if (window.qrcode) {
-                ctx.fillStyle = '#FFFFFF'; canvasRoundRect(ctx, qrX, qrY - 40, qrSize, qrSize, 20); ctx.fill();
+                ctx.fillStyle = '#FFFFFF'; canvasRoundRect(ctx, qrX, qrY - 40, qrSize, qrSize, 16); ctx.fill();
                 const { n, isDark } = buildQrMatrix(getAthleteCardUrl(ath));
-                const pad = 14, cell = (qrSize - pad * 2) / n;
-                ctx.fillStyle = '#00282A';
+                // Ô vuông số nguyên pixel, căn giữa: cạnh mã sắc, không lệch ô
+                const cell = Math.floor((qrSize - 12) / n), off = Math.floor((qrSize - cell * n) / 2);
+                ctx.fillStyle = '#000000';
                 for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
-                    if (isDark(r, c)) ctx.fillRect(qrX + pad + c * cell, qrY - 40 + pad + r * cell, Math.ceil(cell), Math.ceil(cell));
+                    if (isDark(r, c)) ctx.fillRect(qrX + off + c * cell, qrY - 40 + off + r * cell, cell, cell);
                 }
             }
             return canvas;
@@ -4825,8 +4832,8 @@
         let pendingCardCode = new URLSearchParams(window.location.search || '').get('vdv') || '';
         function tryOpenPendingCard() {
             if (!pendingCardCode) return;
-            const norm = s => String(s || '').normalize('NFC').trim().toUpperCase();
-            const ath = appState.athletes.find(a => norm(a.code) === norm(pendingCardCode));
+            const key = cardCodeKey(pendingCardCode);
+            const ath = appState.athletes.find(a => cardCodeKey(a.code) === key);
             if (!ath) return;
             pendingCardCode = '';
             openCardPreviewModal(ath.id);
