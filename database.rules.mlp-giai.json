@@ -99,6 +99,15 @@
             }
           }
         },
+        "phone_index": {
+          ".read": "auth != null && root.child('tam_diep_admins').child(auth.uid).val() === true",
+          ".write": "auth != null && root.child('tam_diep_admins').child(auth.uid).val() === true",
+          "$phone": {
+            ".read": true,
+            ".write": "!data.exists() && newData.val() === true && root.child('mlp_giai').child($eid).child('cup').child('rosterLocked').val() !== true",
+            ".validate": "$phone.matches(/^0[0-9]{8,14}$/) && newData.val() === true"
+          }
+        },
         "private": {
           ".read": "auth != null && root.child('tam_diep_admins').child(auth.uid).val() === true",
           ".write": "auth != null && root.child('tam_diep_admins').child(auth.uid).val() === true",

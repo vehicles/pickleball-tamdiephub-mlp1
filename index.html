@@ -1751,6 +1751,9 @@
         const FB_NODE_PATH = MLP_EVENT_ROOT ? `${MLP_EVENT_ROOT}/cup` : 'mlp_tam_diep_cup_v5';
         const REG_NODE_PATH = MLP_EVENT_ROOT ? `${MLP_EVENT_ROOT}/registrations` : 'mlp_registrations_v5';            // đăng ký của khách (chỉ được tạo mới)
         const PRIVATE_PHONES_PATH = MLP_EVENT_ROOT ? `${MLP_EVENT_ROOT}/private/athlete_phones` : 'mlp_private/athlete_phones';  // SĐT, chỉ BTC đọc được
+        // Chỉ mục SĐT đã dùng trong giải: <SĐT> = true. Không liệt kê được; ai biết đúng số mới tra được số đó đã đăng ký chưa.
+        const PHONE_INDEX_PATH = MLP_EVENT_ROOT ? `${MLP_EVENT_ROOT}/phone_index` : 'mlp_phone_index';
+        const HUB_PHONE_INDEX_PATH = 'tam_diep_phone_index';
         const DEFAULT_DB_URL = 'https://tamdiephub-default-rtdb.asia-southeast1.firebasedatabase.app';
         const FIREBASE_API_KEY = 'AIzaSyAUgRtC6wgSO_ig4QIWnW9GWrJ0tHrLTps';
         const AUTH_STORE_KEY = 'mlp_tam_diep_auth_v1';
@@ -2051,16 +2054,153 @@
             pullFromFirebaseNow(false, true);
         }
 
+        // ==================== CHẶN TRÙNG VĐV (SĐT / HỒ SƠ HUB / TÊN) ====================
+        let phoneIndexReady = false;      // true khi Rules phone_index đã được Publish
+        let phoneIndexReconciled = false;
+        const isDeniedErr = (err) => /HTTP\s+(401|403)/.test(String(err && err.message || ''));
+
+        // Khóa so trùng: mọi cách viết (+84, 84, 0084, dấu cách, dấu chấm, thiếu số 0) về một dạng 0xxxxxxxxx
+        function phoneKeyV3(v) {
+            let d = String(v || '').replace(/\D/g, '');
+            if (d.startsWith('0084')) d = d.slice(4);
+            else if (d.startsWith('84') && d.length >= 11) d = d.slice(2);
+            d = '0' + d.replace(/^0+/, '');
+            return /^0\d{8,14}$/.test(d) ? d : '';
+        }
+
+        function athletePhoneKey(a) {
+            return a ? phoneKeyV3(privateAthletePhones[a.id] || a.phone) : '';
+        }
+
+        // true: đã có người dùng; false: chưa; null: chưa kiểm tra được (Rules chưa Publish)
+        async function isPhoneTaken(phone, path = PHONE_INDEX_PATH) {
+            const key = phoneKeyV3(phone);
+            if (!key) return false;
+            try {
+                const v = await fbRest('GET', `${path}/${key}`);
+                if (path === PHONE_INDEX_PATH) phoneIndexReady = true;
+                return v === true;
+            } catch (err) {
+                if (isDeniedErr(err)) return null;
+                throw err;
+            }
+        }
+
+        // Ghi dữ liệu kèm chỉ mục SĐT trong cùng một lệnh. Rules chưa có phone_index thì vẫn ghi phần dữ liệu chính.
+        async function patchWithPhoneIndex(updates, indexUpdates) {
+            const idx = {};
+            Object.keys(indexUpdates || {}).forEach(k => { if (k) idx[`${PHONE_INDEX_PATH}/${k}`] = indexUpdates[k]; });
+            if (!Object.keys(idx).length) return fbRest('PATCH', '', updates);
+            try {
+                return await fbRest('PATCH', '', { ...updates, ...idx });
+            } catch (err) {
+                if (!isDeniedErr(err) || phoneIndexReady) throw err;
+                return fbRest('PATCH', '', updates);
+            }
+        }
+
+        // Thay đổi chỉ mục khi SĐT của một VĐV đổi từ oldPhone sang newPhone (giữ số cũ nếu còn VĐV khác dùng chung)
+        function phoneIndexChange(athId, oldPhone, newPhone) {
+            const oldKey = phoneKeyV3(oldPhone), newKey = phoneKeyV3(newPhone);
+            const idx = {};
+            if (oldKey && oldKey !== newKey
+                && !Object.keys(privateAthletePhones).some(id => id !== athId && phoneKeyV3(privateAthletePhones[id]) === oldKey)) idx[oldKey] = null;
+            if (newKey) idx[newKey] = true;
+            return idx;
+        }
+
+        // BTC đăng nhập: bổ sung chỉ mục cho VĐV đã đăng ký từ trước, gỡ số không còn ai dùng.
+        // Đọc chỉ mục TRƯỚC rồi mới đọc SĐT, để không gỡ nhầm lượt đăng ký vừa gửi.
+        async function reconcilePhoneIndex(indexBefore, phones) {
+            const want = new Set(Object.values(phones || {}).map(phoneKeyV3).filter(Boolean));
+            const updates = {};
+            want.forEach(k => { if (indexBefore[k] !== true) updates[`${PHONE_INDEX_PATH}/${k}`] = true; });
+            Object.keys(indexBefore).forEach(k => { if (!want.has(k)) updates[`${PHONE_INDEX_PATH}/${k}`] = null; });
+            if (Object.keys(updates).length) await fbRest('PATCH', '', updates);
+        }
+
+        // Với BTC: VĐV nào đang trùng với ai. hard = chắc chắn trùng (cùng SĐT / cùng hồ sơ Hub), còn lại chỉ là trùng tên.
+        let athleteDupMap = new Map();
+        function buildAthleteDupMap() {
+            const map = new Map();
+            const groupBy = (keyOf, label, hard) => {
+                const groups = new Map();
+                (appState.athletes || []).forEach(a => {
+                    const k = keyOf(a);
+                    if (!k) return;
+                    if (!groups.has(k)) groups.set(k, []);
+                    groups.get(k).push(a);
+                });
+                groups.forEach(list => {
+                    if (list.length < 2) return;
+                    list.forEach(a => {
+                        if (map.has(a.id)) return;
+                        const others = list.filter(x => x !== a);
+                        map.set(a.id, { hard, label, others: others.map(x => `${x.name} (${x.code || ''})`).join(', ') });
+                    });
+                });
+            };
+            groupBy(a => a.hubId, 'Trùng hồ sơ Hub', true);
+            groupBy(athletePhoneKey, 'Trùng SĐT', true);
+            groupBy(a => normalizeSearchV3(a.name), 'Trùng tên', false);
+            return map;
+        }
+
+        // Duyệt VĐV đăng ký từ hồ sơ Hub mà giải đã có sẵn hồ sơ đó: gộp vào hồ sơ có sẵn (giữ đội, lịch đấu).
+        // Trả về hồ sơ được giữ lại.
+        function mergeSameHubAthlete(ath) {
+            const same = ath.hubId ? appState.athletes.filter(a => a !== ath && a.hubId === ath.hubId) : [];
+            const keep = same.find(a => !a.pendingApproval) || same[0];
+            if (!keep) return ath;
+            if (ath.avatar) keep.avatar = ath.avatar;
+            if (ath.consent) { keep.consent = true; keep.consentAt = ath.consentAt || Date.now(); }
+            const newPhone = privateAthletePhones[ath.id] || '';
+            const oldPhone = privateAthletePhones[keep.id] || '';
+            const removed = ath.id;
+            appState.athletes = appState.athletes.filter(a => a !== ath);
+            delete remoteRegistrations[removed];
+            delete privateAthletePhones[removed];
+            const updates = { [`${REG_NODE_PATH}/${removed}`]: null, [`${PRIVATE_PHONES_PATH}/${removed}`]: null };
+            let idx = {};
+            if (newPhone) {
+                privateAthletePhones[keep.id] = newPhone;
+                keep.phone = newPhone;
+                updates[`${PRIVATE_PHONES_PATH}/${keep.id}`] = newPhone;
+                idx = phoneIndexChange(keep.id, oldPhone, newPhone);
+            }
+            patchWithPhoneIndex(updates, idx).catch(err => {
+                console.error('Merge athlete error:', err);
+                showToast('⚠️ Chưa gộp được hồ sơ trùng lên máy chủ, vui lòng tải lại trang.');
+            });
+            return keep;
+        }
+
         async function loadPrivatePhones() {
             if (!isBtcMode()) {
                 privateAthletePhones = {};
                 return;
+            }
+            let indexBefore = null;
+            if (!phoneIndexReconciled) {
+                try {
+                    indexBefore = (await fbRest('GET', PHONE_INDEX_PATH)) || {};
+                    phoneIndexReady = true;
+                } catch (err) {
+                    console.warn('Chưa đọc được phone_index (Rules chưa Publish?):', err);
+                }
             }
             try {
                 privateAthletePhones = (await fbRest('GET', PRIVATE_PHONES_PATH)) || {};
             } catch (err) {
                 console.error('Load phones error:', err);
                 return;
+            }
+            if (indexBefore) {
+                phoneIndexReconciled = true;
+                reconcilePhoneIndex(indexBefore, privateAthletePhones).catch(err => {
+                    phoneIndexReconciled = false;
+                    console.error('Phone index error:', err);
+                });
             }
             let changed = false;
             (appState.athletes || []).forEach(a => {
@@ -2074,13 +2214,14 @@
         }
 
         async function deleteRegistrationRemote(athId) {
+            const freed = phoneIndexChange(athId, privateAthletePhones[athId], '');
             delete remoteRegistrations[athId];
             delete privateAthletePhones[athId];
             try {
-                await fbRest('PATCH', '', {
+                await patchWithPhoneIndex({
                     [`${REG_NODE_PATH}/${athId}`]: null,
                     [`${PRIVATE_PHONES_PATH}/${athId}`]: null
-                });
+                }, freed);
             } catch (err) {
                 console.error('Delete registration error:', err);
             }
@@ -2814,18 +2955,35 @@
             }
         }
 
-        function approveAthlete(athId) {
+        async function approveAthlete(athId) {
             if (!isBtcMode()) {
                 showToast('Chỉ chế độ BTC mới được duyệt VĐV.');
                 openRoleAuthModal('BTC');
                 return;
             }
-            const ath = appState.athletes.find(a => a.id === athId);
+            let ath = appState.athletes.find(a => a.id === athId);
             if (!ath) return;
+            const dup = buildAthleteDupMap().get(athId);
+            const sameHub = Boolean(ath.hubId) && appState.athletes.some(a => a !== ath && a.hubId === ath.hubId);
+            if (dup && dup.hard && !sameHub && !(await uiConfirm({
+                title: 'VĐV có thể bị trùng',
+                message: `${ath.name}: ${dup.label.toLowerCase()} với ${dup.others}. Nếu là cùng một người, hãy bấm Hủy rồi xóa hồ sơ thừa. Nếu là hai người dùng chung số, cứ duyệt.`,
+                confirmText: 'Vẫn duyệt'
+            }))) return;
+            ath = appState.athletes.find(a => a.id === athId);
+            if (!ath) return;
+            const merged = mergeSameHubAthlete(ath);
+            const wasMerged = merged !== ath;
+            ath = merged;
             ath.pendingApproval = false;
             saveState();
             syncDynamicSummaries();
             renderTeamsView();
+            if (wasMerged) {
+                renderOperationsView();
+                showToast(`✅ Đã duyệt và gộp vào hồ sơ có sẵn của ${ath.name} (${ath.code || ''}).`);
+                return;
+            }
             showToast(`✅ Đã duyệt VĐV ${ath.name}! Bấm "Sửa / Chuyển đội" hoặc "Xếp đội & Tạo lịch thi đấu" để phân đội.`);
         }
 
@@ -2839,11 +2997,23 @@
                 showToast('Hiện không có VĐV nào đang chờ duyệt.');
                 return;
             }
-            pendingList.forEach(a => { a.pendingApproval = false; });
+            // Cùng hồ sơ Hub: tự gộp. Trùng SĐT: để lại cho BTC xem từng người.
+            let merged = 0;
+            pendingList.forEach(a => {
+                if (!appState.athletes.includes(a)) return;
+                const keep = mergeSameHubAthlete(a);
+                if (keep !== a) { merged++; keep.pendingApproval = false; }
+            });
+            const dups = buildAthleteDupMap();
+            const rest = appState.athletes.filter(a => a.pendingApproval);
+            const held = rest.filter(a => dups.get(a.id)?.hard);
+            const ok = rest.filter(a => !held.includes(a));
+            ok.forEach(a => { a.pendingApproval = false; });
             saveState();
             syncDynamicSummaries();
             renderTeamsView();
-            showToast(`✅ Đã duyệt tất cả ${pendingList.length} VĐV chờ duyệt!`);
+            if (merged) renderOperationsView();
+            showToast(`✅ Đã duyệt ${ok.length + merged} VĐV${merged ? ` (gộp ${merged} hồ sơ trùng)` : ''}.${held.length ? ` ⚠️ Còn ${held.length} VĐV trùng SĐT, hãy kiểm tra từng người.` : ''}`);
         }
 
         function quickAssignAthleteToTeam(athId, targetTeamId) {
@@ -2851,8 +3021,9 @@
                 showToast('Chỉ chế độ BTC mới được chuyển đội VĐV.');
                 return;
             }
-            const ath = appState.athletes.find(a => a.id === athId);
+            let ath = appState.athletes.find(a => a.id === athId);
             if (!ath) return;
+            if (ath.pendingApproval) ath = mergeSameHubAthlete(ath);
 
             const oldTeamId = ath.teamId;
             ath.pendingApproval = false;
@@ -2944,15 +3115,18 @@
                 return -1;
             }
             const updates = {};
+            const indexUpdates = {};
             (appState.athletes || []).forEach(a => {
                 if (!a || !a.hubId || privateAthletePhones[a.id]) return;
                 const ph = normalizePhoneV3(hubPhones[a.hubId]);
-                if (ph.replace(/\D/g, '').length >= 9) updates[`${PRIVATE_PHONES_PATH}/${a.id}`] = ph;
+                if (ph.replace(/\D/g, '').length < 9) return;
+                updates[`${PRIVATE_PHONES_PATH}/${a.id}`] = ph;
+                if (phoneKeyV3(ph)) indexUpdates[phoneKeyV3(ph)] = true;
             });
             const keys = Object.keys(updates);
             if (!keys.length) return 0;
             try {
-                await fbRest('PATCH', '', updates);
+                await patchWithPhoneIndex(updates, indexUpdates);
             } catch (err) {
                 console.error('Copy hub phones error:', err);
                 return -1;
@@ -2984,6 +3158,21 @@
             const list = Object.entries(players || {})
                 .map(([key, p]) => (p && typeof p === 'object') ? { ...p, id: String(p.id || key) } : null)
                 .filter(p => p && p.status === 'approved' && String(p.name || '').trim());
+            // VĐV đã tự đăng ký (điền tay) trùng cả SĐT lẫn tên với hồ sơ Hub: gắn vào hồ sơ Hub, không thêm người mới
+            let linked = 0;
+            try {
+                const hubPhones = (await fbRest('GET', HUB_PLAYER_PHONES_PATH)) || {};
+                const used = new Set(appState.athletes.map(a => a.hubId).filter(Boolean));
+                list.forEach(p => {
+                    const key = phoneKeyV3(hubPhones[p.id]);
+                    if (!key || used.has(p.id)) return;
+                    const same = appState.athletes.find(a => !a.hubId && athletePhoneKey(a) === key && normalizeSearchV3(a.name) === normalizeSearchV3(p.name));
+                    if (same) { same.hubId = p.id; used.add(p.id); linked++; }
+                });
+                if (linked) saveState();
+            } catch (err) {
+                console.error('Hub duplicate check error:', err);
+            }
             const existingHub = new Set(appState.athletes.map(a => a.hubId).filter(Boolean));
             const fresh = list.filter(p => !existingHub.has(p.id));
             if (!fresh.length) {
@@ -3057,6 +3246,7 @@
             privateAthletePhones = {};
             remoteAthleteEdits = {};
             fbRest('PATCH', '', { [REG_NODE_PATH]: null, [PRIVATE_PHONES_PATH]: null, [SELF_EDITS_PATH]: null, [EDIT_PROOFS_PATH]: null })
+                .then(() => fbRest('PATCH', '', { [PHONE_INDEX_PATH]: null }))
                 .catch(err => console.error('Clear registrations error:', err));
             saveState();
             populateTeamSelects();
@@ -3979,7 +4169,8 @@
             const gender = document.getElementById('reg-gender').value;
             const ratingVal = parseFloat(document.getElementById('reg-rating').value);
             const rating = isNaN(ratingVal) ? 3.00 : Math.max(1.50, Math.min(6.00, ratingVal));
-            const phone = normalizePhoneV3(document.getElementById('reg-phone').value);
+            const phoneRaw = document.getElementById('reg-phone').value;
+            const phone = phoneKeyV3(phoneRaw) || normalizePhoneV3(phoneRaw);
             const phoneOptional = Boolean(regHubSelection) && !phone;
             if (!phoneOptional && phone.replace(/\D/g, '').length < 9) {
                 showToast('⚠️ Số điện thoại chưa đúng.');
@@ -3987,14 +4178,69 @@
             }
 
             const hubSel = regHubSelection;
-            if (hubSel) {
-                const dup = appState.athletes.find(a => a.hubId === hubSel.id);
-                if (dup && !(await uiConfirm({
+            const submitBtn = event.submitter;
+            // Hồ sơ Hub do BTC nạp sẵn (chưa tự đăng ký): VĐV vẫn được gửi đăng ký để xác nhận, BTC duyệt là gộp
+            const hubSame = hubSel ? appState.athletes.filter(a => a.hubId === hubSel.id) : [];
+            const hubRegistered = hubSame.find(a => a.pendingApproval || !String(a.id).startsWith('ath_hub_'));
+            if (hubRegistered) {
+                await offerSelfEdit('Bạn đã đăng ký giải này', `${hubRegistered.name} (${hubRegistered.code || ''}) đã có trong danh sách giải, không cần đăng ký lại. Bạn có thể sửa thông tin bằng SĐT đã đăng ký.`, hubRegistered.id, phone);
+                return;
+            }
+
+            // Chặn trùng SĐT trong giải
+            let phoneToSave = phone;
+            if (phone) {
+                if (submitBtn) submitBtn.disabled = true;
+                let taken, onHub = null;
+                try {
+                    taken = await isPhoneTaken(phone);
+                    if (!hubSel && !taken) onHub = await isPhoneTaken(phone, HUB_PHONE_INDEX_PATH);
+                } catch (err) {
+                    console.error('Phone check error:', err);
+                    showToast('⚠️ Chưa kiểm tra được số điện thoại (lỗi mạng). Vui lòng thử lại.');
+                    return;
+                } finally {
+                    if (submitBtn) submitBtn.disabled = false;
+                }
+                if (isBtcMode()) {
+                    const key = phoneKeyV3(phone);
+                    const owner = appState.athletes.find(a => athletePhoneKey(a) === key && !hubSame.includes(a));
+                    if (owner && !(await uiConfirm({
+                        title: 'Trùng số điện thoại',
+                        message: `Số này đang thuộc về ${owner.name} (${owner.code || ''}). Chỉ tiếp tục nếu đây là hai người khác nhau dùng chung số.`,
+                        confirmText: 'Vẫn thêm VĐV'
+                    }))) return;
+                } else if (taken) {
+                    if (hubSame.length) {
+                        phoneToSave = ''; // số đã gắn với hồ sơ BTC nạp sẵn; khi duyệt sẽ gộp vào hồ sơ đó
+                    } else {
+                        await offerPhoneTaken(name, phone);
+                        return;
+                    }
+                }
+                if (onHub && !(await uiConfirm({
+                    title: 'SĐT đã có hồ sơ trên TamDiepHub',
+                    message: 'Hãy chọn hồ sơ của bạn ở ô "Đã có hồ sơ trên TamDiepHub?" phía trên để lấy đúng điểm trình và tránh tạo hồ sơ trùng. Chỉ đăng ký mới nếu bạn dùng chung số với người khác.',
+                    confirmText: 'Vẫn đăng ký mới',
+                    cancelText: 'Chọn hồ sơ Hub'
+                }))) {
+                    const hq = document.getElementById('reg-hub-query');
+                    if (hq) {
+                        hq.value = name;
+                        hq.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        searchHubForRegistration();
+                    }
+                    return;
+                }
+            }
+
+            if (hubSame.length) {
+                if (!(await uiConfirm({
                     title: 'VĐV đã có trong danh sách giải',
-                    message: `${dup.name} (${dup.code || ''}) đã có trong danh sách giải. Nếu bạn là VĐV này, cứ gửi đăng ký để xác nhận tham gia và cập nhật SĐT; BTC sẽ gộp hồ sơ khi duyệt.`,
+                    message: `BTC đã đưa ${hubSame[0].name} (${hubSame[0].code || ''}) vào danh sách giải. Nếu bạn là VĐV này, cứ gửi đăng ký để xác nhận tham gia; BTC duyệt là hai hồ sơ tự gộp làm một.`,
                     confirmText: 'Gửi đăng ký'
                 }))) return;
-            } else {
+            } else if (!hubSel) {
                 const nName = normalizeSearchV3(name);
                 const same = appState.athletes.find(a => normalizeSearchV3(a.name) === nName);
                 if (same && !(await uiConfirm({
@@ -4015,7 +4261,7 @@
                 name,
                 gender,
                 rating: Number(rating.toFixed(2)),
-                phone,
+                phone: phoneToSave,
                 consent: true,              // Đồng ý dữ liệu cá nhân & hình ảnh (NĐ 13/2023)
                 consentAt: Date.now(),
                 avatar: pendingAvatars.reg || ''
@@ -4030,16 +4276,21 @@
                 confirmText: 'Vẫn gửi đăng ký'
             }))) return;
 
-            const submitBtn = event.submitter;
             if (submitBtn) submitBtn.disabled = true;
             try {
                 const updates = { [`${REG_NODE_PATH}/${newAth.id}`]: stripPhoneV3(newAth) };
-                if (phone) updates[`${PRIVATE_PHONES_PATH}/${newAth.id}`] = phone;
-                await fbRest('PATCH', '', updates);
+                if (phoneToSave) updates[`${PRIVATE_PHONES_PATH}/${newAth.id}`] = phoneToSave;
+                const key = phoneKeyV3(phoneToSave);
+                await patchWithPhoneIndex(updates, key ? { [key]: true } : {});
                 remoteRegistrations[newAth.id] = stripPhoneV3(newAth);
-                if (phone && isBtcMode()) privateAthletePhones[newAth.id] = phone;
+                if (phoneToSave && isBtcMode()) privateAthletePhones[newAth.id] = phoneToSave;
             } catch (err) {
                 console.error('Registration error:', err);
+                // Hai người gửi cùng một số cùng lúc: Rules chỉ nhận người đầu tiên
+                if (phoneToSave && phoneIndexReady && isDeniedErr(err) && await isPhoneTaken(phoneToSave).catch(() => false)) {
+                    await offerPhoneTaken(name, phoneToSave);
+                    return;
+                }
                 showToast(/HTTP\s+(401|403)/.test(err.message || '')
                     ? '🔒 Cổng đăng ký đã khóa hoặc thông tin không hợp lệ.'
                     : '⚠️ Chưa gửi được đăng ký (lỗi mạng). Vui lòng thử lại.');
@@ -4065,6 +4316,22 @@
             showToast(`⏳ Đã gửi đăng ký ${name} (${code}) vào Danh sách chờ BTC duyệt!`);
             resetMobileZoom();
             highlightAthleteRow(newAth.id);
+        }
+
+        // SĐT / hồ sơ đã đăng ký: mời VĐV sửa thông tin (xác minh bằng SĐT) thay vì đăng ký lại
+        async function offerSelfEdit(title, message, athId, phone) {
+            if (!(await uiConfirm({ title, message, confirmText: 'Sửa thông tin của tôi', cancelText: 'Đóng' }))) return false;
+            openSelfEditModal(athId || '');
+            const ph = document.getElementById('self-edit-phone');
+            if (ph) ph.value = phone || '';
+            return true;
+        }
+
+        async function offerPhoneTaken(name, phone) {
+            const opened = await offerSelfEdit('SĐT này đã đăng ký giải',
+                'Mỗi số điện thoại chỉ đăng ký được một VĐV. Nếu đó là bạn, không cần đăng ký lại: hãy sửa thông tin bằng SĐT này. Nếu bạn dùng chung số với người khác, hãy liên hệ BTC để được thêm.', '', phone);
+            const q = document.getElementById('self-edit-query');
+            if (opened && q) q.value = name;
         }
 
         // Đưa trang về cỡ chuẩn sau khi gửi form (iPhone không tự thu nhỏ lại sau khi đã phóng to)
@@ -4332,7 +4599,7 @@
             if (!ath) return;
 
             const raw = document.getElementById('self-edit-phone').value.trim();
-            const candidates = [...new Set([normalizePhoneV3(raw), raw].filter(Boolean))];
+            const candidates = [...new Set([normalizePhoneV3(raw), raw, phoneKeyV3(raw)].filter(Boolean))];
             const btn = event.submitter;
             if (btn) btn.disabled = true;
             let okPhone = '';
@@ -4957,7 +5224,7 @@ ${currentRole === 'GUEST' ? `
             document.getElementById('edit-athlete-modal')?.classList.add('hidden');
         }
 
-        function handleEditAthleteSubmit(event) {
+        async function handleEditAthleteSubmit(event) {
             event.preventDefault();
             if (!isBtcMode()) {
                 closeEditAthleteModal();
@@ -4966,7 +5233,22 @@ ${currentRole === 'GUEST' ? `
             }
 
             const athId = document.getElementById('edit-ath-id').value;
-            const ath = appState.athletes.find(a => a.id === athId);
+            let ath = appState.athletes.find(a => a.id === athId);
+            if (!ath) return;
+
+            const newPhoneRaw = document.getElementById('edit-ath-phone').value;
+            const newPhone = phoneKeyV3(newPhoneRaw) || normalizePhoneV3(newPhoneRaw);
+            const oldPhone = privateAthletePhones[ath.id] || '';
+            const newKey = phoneKeyV3(newPhone);
+            if (newKey && newKey !== phoneKeyV3(oldPhone)) {
+                const owner = appState.athletes.find(a => a.id !== athId && athletePhoneKey(a) === newKey);
+                if (owner && !(await uiConfirm({
+                    title: 'Trùng số điện thoại',
+                    message: `Số này đang thuộc về ${owner.name} (${owner.code || ''}). Chỉ lưu nếu đây là hai người khác nhau dùng chung số.`,
+                    confirmText: 'Vẫn lưu'
+                }))) return;
+            }
+            ath = appState.athletes.find(a => a.id === athId);
             if (!ath) return;
 
             const oldTeamId = ath.teamId;
@@ -4986,11 +5268,13 @@ ${currentRole === 'GUEST' ? `
             }
             ath.gender = document.getElementById('edit-ath-gender').value;
             ath.rating = Number(rating.toFixed(2));
-            ath.phone = document.getElementById('edit-ath-phone').value.trim();
+            ath.phone = newPhone;
             ath.avatar = pendingAvatars.edit || '';
-            if ((ath.phone || '') !== (privateAthletePhones[ath.id] || '')) {
-                privateAthletePhones[ath.id] = ath.phone;
-                fbRest('PATCH', '', { [`${PRIVATE_PHONES_PATH}/${ath.id}`]: ath.phone || null })
+            if (newPhone !== oldPhone) {
+                const idx = phoneIndexChange(ath.id, oldPhone, newPhone);
+                if (newPhone) privateAthletePhones[ath.id] = newPhone;
+                else delete privateAthletePhones[ath.id];
+                patchWithPhoneIndex({ [`${PRIVATE_PHONES_PATH}/${ath.id}`]: newPhone || null }, idx)
                     .catch(err => console.error('Save phone error:', err));
             }
 
@@ -5064,6 +5348,10 @@ ${currentRole === 'GUEST' ? `
             const overLimitBadge = (btcEditable && isOverRatingLimit(m.rating))
                 ? ` <span title="Giới hạn trình của giải: tối đa ${eventMaxRating.toFixed(2)}" class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-xs font-extrabold whitespace-nowrap">⚠️ Vượt trình (max ${eventMaxRating.toFixed(2)})</span>`
                 : '';
+            const dupInfo = btcEditable ? athleteDupMap.get(m.id) : null;
+            const dupBadge = dupInfo
+                ? ` <span class="px-2 py-0.5 rounded-full ${dupInfo.hard ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-slate-50 text-slate-600 border-slate-200'} border text-xs font-extrabold">${dupInfo.hard ? '⚠️ ' : ''}${escapeHTML(dupInfo.label)}: ${escapeHTML(dupInfo.others)}</span>`
+                : '';
             const statusBadge = m.pendingApproval
                 ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-xs font-extrabold whitespace-nowrap">⏳ Chờ BTC duyệt</span>'
                 : '<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-extrabold whitespace-nowrap">✓ Đã duyệt</span>';
@@ -5079,7 +5367,7 @@ ${currentRole === 'GUEST' ? `
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center gap-x-2 gap-y-1 flex-wrap">
                                 <span class="font-bold text-sm sm:text-[15px] text-td-textMain leading-snug break-words" title="${escapeHTML(m.name)}">${escapeHTML(m.name)}</span>
-                                ${statusBadge}${overLimitBadge}
+                                ${statusBadge}${overLimitBadge}${dupBadge}
                             </div>
                             <div class="text-xs text-td-textMuted font-mono mt-0.5 flex items-center gap-2 flex-wrap">
                                 <span>${escapeHTML(m.code)} · ${escapeHTML(m.club || 'VĐV Tự do Tam Điệp')}</span>
@@ -5103,6 +5391,7 @@ ${currentRole === 'GUEST' ? `
             if (!container) return;
 
             const btcEditable = isBtcMode();
+            athleteDupMap = btcEditable ? buildAthleteDupMap() : new Map();
             const teamKeys = Object.keys(appState.teams);
 
             const pendingList = appState.athletes
