@@ -1543,7 +1543,12 @@
         // Vai trò BTC / Trọng tài lấy từ Firebase Auth + nhánh tam_diep_admins / mlp_referees (không còn mật khẩu ghi cứng)
 
         // Gợi ý CLB: danh sách gốc + các CLB đang có trong giải. Gõ tự do; trùng (không phân biệt hoa/dấu) thì dùng tên chuẩn.
-        const CLUB_ALIASES = { 'clb pick 35': 'CLB Pick 35 Plus', 'pick 35': 'CLB Pick 35 Plus' };
+        const CLUB_ALIASES = { 'clb pick 35': 'CLB Pick 35 Plus', 'pick 35': 'CLB Pick 35 Plus', 'clb hoa diep': 'CLB Hoài Anh', 'hoa diep': 'CLB Hoài Anh' };
+        // CLB đã đổi tên: dữ liệu lưu tên cũ vẫn hiện (và được lưu lại) theo tên mới
+        const RENAMED_CLUBS = new Set(['clb hoa diep', 'hoa diep']);
+        function renamedClub(name) {
+            return RENAMED_CLUBS.has(normalizeSearchV3(name)) ? applyClubAlias(name) : name;
+        }
         function applyClubAlias(name) {
             return CLUB_ALIASES[normalizeSearchV3(name)] || name;
         }
@@ -1577,7 +1582,7 @@
             'CLB Nam Sơn',
             'CLB Quang Ngân',
             'CLB Pick 35 Plus',
-            'CLB Hòa Diệp',
+            'CLB Hoài Anh',
             'VĐV Tự do Tam Điệp'
         ];
 
@@ -1703,7 +1708,7 @@
                             if (typeof a.rating !== 'number' || isNaN(a.rating)) {
                                 a.rating = parseFloat(a.rating) || 3.00;
                             }
-                            if (!a.club) a.club = CLUB_LIST[0];
+                            a.club = a.club ? renamedClub(a.club) : CLUB_LIST[0];
                             if (!a.order) a.order = idx + 1;
                             a.pendingApproval = Boolean(a.pendingApproval);
                         });
@@ -3008,7 +3013,7 @@
                     hubId: String(p.id),
                     code: String(p.code || `TĐP-${2001 + baseIdx + idx}`).slice(0, 40),
                     teamId: '',
-                    club: String(p.club || 'VĐV Tự do Tam Điệp').slice(0, 120),
+                    club: renamedClub(String(p.club || 'VĐV Tự do Tam Điệp').slice(0, 120)),
                     pendingApproval: false,
                     order: baseIdx + idx + 1,
                     name: String(p.name).trim().slice(0, 100),
@@ -4112,7 +4117,7 @@
                         id: p.id,
                         name: String(p.name).trim().slice(0, 100),
                         code: String(p.code || ''),
-                        club: String(p.club || 'VĐV Tự do Tam Điệp').slice(0, 120),
+                        club: renamedClub(String(p.club || 'VĐV Tự do Tam Điệp').slice(0, 120)),
                         gender: p.gender === 'Nữ' ? 'Nữ' : 'Nam',
                         rating: Number.isFinite(r) && r > 0 ? Math.round(Math.max(1.5, Math.min(6, r)) * 100) / 100 : null,
                         avatar: typeof p.avatar === 'string' && SAFE_IMAGE_DATA_URL.test(p.avatar) ? p.avatar : ''
@@ -4235,10 +4240,11 @@
         }
 
         function applySelfEditOverlay(a) {
+            if (a && a.club) a.club = renamedClub(a.club);
             const e = a && remoteAthleteEdits[a.id];
             if (!e) return a;
             if (typeof e.name === 'string' && e.name.trim()) a.name = e.name.trim();
-            if (typeof e.club === 'string' && e.club.trim()) a.club = e.club.trim();
+            if (typeof e.club === 'string' && e.club.trim()) a.club = renamedClub(e.club.trim());
             if (typeof e.avatar === 'string') a.avatar = e.avatar;
             if (a.pendingApproval) {
                 if (e.gender === 'Nam' || e.gender === 'Nữ') a.gender = e.gender;
