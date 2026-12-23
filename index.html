@@ -31,7 +31,7 @@
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Barlow+Condensed:ital,wght@0,700;1,800;1,900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -1128,7 +1128,7 @@
     <div id="card-preview-modal" class="fixed inset-0 z-50 hidden overflow-y-auto" role="dialog" aria-modal="true">
         <div class="flex items-center justify-center min-h-screen px-4 py-8 text-center">
             <div onclick="closeCardPreviewModal()" aria-label="Đóng" class="fixed inset-0 bg-td-deeper/85 backdrop-blur-sm"></div>
-            <div class="relative inline-block w-full max-w-lg text-left align-middle z-10">
+            <div class="relative inline-block w-full max-w-[400px] text-left align-middle z-10">
                 <button type="button" onclick="closeCardPreviewModal()" aria-label="Đóng" class="absolute -top-3 -right-3 z-30 w-10 h-10 rounded-full bg-[#00282A] hover:bg-td-orange text-white border border-[#E5C158] shadow-xl flex items-center justify-center">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
@@ -2628,6 +2628,7 @@
             const clean = String(title || '').normalize('NFC').trim();
             if (!clean) return;
             MLP_EVENT_TITLE = clean;
+            refreshOpenAthleteCards();
             const variants = [
                 [LEGACY_EVENT_TITLE, clean],
                 [LEGACY_EVENT_TITLE.toUpperCase(), clean.toUpperCase()],
@@ -3959,6 +3960,7 @@
                     const ok = typeof v === 'string' && SAFE_IMAGE_DATA_URL.test(v);
                     hubAvatarCache.set(hubId, ok ? v : '');
                     if (ok) document.querySelectorAll(`img[data-hub-avatar="${hubId}"]`).forEach(img => { img.src = v; });
+                    if (ok) paintOpenAthleteCards();
                 })
                 .catch(() => hubAvatarCache.set(hubId, ''));
         }
@@ -4023,114 +4025,13 @@
             setAvatarPreviewBox(prefix, '');
         }
 
+        // Khung thẻ VĐV; ảnh poster do paintOpenAthleteCards() vẽ vào sau khi gắn lên trang
         function buildAthleteBadgeHtml(ath) {
-            const team = (ath.teamId && appState.teams[ath.teamId])
-                ? appState.teams[ath.teamId]
-                : { name: ath.pendingApproval ? 'Chờ BTC duyệt & xếp đội' : 'Chờ BTC phân đội' };
-            const avatarSrc = getAthleteAvatarSrc(ath);
-            const ratingStr = formatRating(ath.rating);
-            const clubName = ath.club || 'VĐV Tự do Tam Điệp';
-            const isApproved = !ath.pendingApproval;
-            const statusBadge = isApproved
-                ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-300/45 text-emerald-200 font-bold text-xs whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full bg-emerald-300"></span>Đã duyệt</span>`
-                : `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/45 text-amber-200 font-bold text-xs whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full bg-amber-300 animate-pulse"></span>Chờ duyệt</span>`;
-
-            // Tự động điều chỉnh cỡ chữ tên theo độ dài để tên VĐV luôn nằm gọn trên 1 dòng duy nhất
-            const nameLen = (ath.name || '').trim().length;
-            const nameSizeCls = nameLen > 24
-                ? 'text-base sm:text-lg'
-                : (nameLen > 18 ? 'text-lg sm:text-xl' : 'text-xl sm:text-2xl');
-
+            const team = (ath.teamId && appState.teams[ath.teamId]) ? `, đội ${appState.teams[ath.teamId].name}` : '';
+            const alt = `Thẻ VĐV ${ath.name}, mã ${ath.code}, ${ath.club || 'VĐV Tự do Tam Điệp'}, điểm trình ${formatRating(ath.rating)}${team}, ${ath.pendingApproval ? 'chờ BTC duyệt' : 'đã xác nhận tham gia'}`;
             return `
-                <div class="relative rounded-[28px] overflow-hidden border-2 border-[#E5C158] shadow-[0_28px_70px_rgba(0,30,32,0.55)] text-white select-none"
-                     style="background: radial-gradient(circle at 92% 8%, rgba(253, 224, 71, 0.28), transparent 45%), radial-gradient(circle at 6% 94%, rgba(255, 107, 53, 0.24), transparent 48%), linear-gradient(155deg, #002C2E 0%, #005A5D 48%, #008B90 100%);">
-
-                    <!-- Họa tiết sân Pickleball chìm tinh tế -->
-                    <svg class="absolute inset-0 w-full h-full opacity-[0.07] pointer-events-none" viewBox="0 0 400 260" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <rect x="20" y="20" width="360" height="220" rx="16" stroke="#FFFFFF" stroke-width="3"/>
-                        <line x1="200" y1="20" x2="200" y2="240" stroke="#FDE047" stroke-width="3" stroke-dasharray="8 6"/>
-                        <line x1="135" y1="20" x2="135" y2="240" stroke="#FFFFFF" stroke-width="2"/>
-                        <line x1="265" y1="20" x2="265" y2="240" stroke="#FFFFFF" stroke-width="2"/>
-                        <line x1="20" y1="130" x2="135" y2="130" stroke="#FFFFFF" stroke-width="2"/>
-                        <line x1="265" y1="130" x2="380" y2="130" stroke="#FFFFFF" stroke-width="2"/>
-                    </svg>
-
-                    <!-- Header thẻ VĐV -->
-                    <div class="relative z-10 px-5 py-3.5 bg-[#001F21]/85 backdrop-blur-xs border-b border-[#E5C158]/40 flex items-center justify-between gap-2">
-                        <div class="flex items-center gap-2.5 min-w-0">
-                            <div class="logo-3d-badge w-10 h-10 shrink-0 ring-2 ring-[#FDE047]/70">
-                                <img src="${escapeHTML(LOGO_SRC)}" alt="Tam Điệp Pickleball Club" class="logo-3d-img" onerror="this.onerror=null; this.style.display='none'; this.nextElementSibling.style.display='block';">
-                                <div style="display:none;" class="w-full h-full">${getTamDiepEmblemSvg('badge_' + ath.id)}</div>
-                            </div>
-                            <div class="min-w-0 leading-tight">
-                                
-                                <span class="block text-xs font-display font-black uppercase tracking-wider text-[#FDE047] whitespace-nowrap overflow-hidden text-ellipsis" title="${escapeHTML(MLP_EVENT_TITLE)}">${escapeHTML(MLP_EVENT_TITLE)}</span>
-                            </div>
-                        </div>
-                        <span class="px-3 py-1 rounded-xl bg-gradient-to-r from-[#FF6B35] to-[#E85520] text-white font-mono text-xs font-black tracking-wider shadow-md border border-white/20 shrink-0 whitespace-nowrap">
-                            ${escapeHTML(ath.code)}
-                        </span>
-                    </div>
-
-                    <!-- Thân thẻ VĐV: Ảnh + Tên 1 dòng duy nhất không bao giờ xuống dòng -->
-                    <div class="relative z-10 p-5 sm:p-6 space-y-5">
-                        <div class="flex items-center gap-4 sm:gap-5">
-                            <div class="relative shrink-0">
-                                <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl p-1 bg-gradient-to-br from-[#FDE047] via-[#F5B316] to-[#FF6B35] shadow-[0_10px_25px_rgba(0,0,0,0.4)]">
-                                    <img src="${avatarSrc}" ${hubAvatarAttr(ath)} alt="${escapeHTML(ath.name)}" class="w-full h-full object-cover rounded-[13px] bg-white">
-                                </div>
-                                <span class="absolute -bottom-2.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-[#001F21] border border-[#FDE047] text-[#FDE047] font-mono text-xs font-black shadow whitespace-nowrap">
-                                    STT #${ath.order}
-                                </span>
-                            </div>
-
-                            <div class="min-w-0 flex-1 space-y-1.5">
-                                <div class="flex items-center gap-1.5">
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-[#FDE047]/15 border border-[#FDE047]/45 text-xs font-extrabold uppercase tracking-wide text-[#FDE047] whitespace-nowrap">
-                                        ${escapeHTML(clubName)}
-                                    </span>
-                                </div>
-                                <h4 class="font-display font-extrabold ${nameSizeCls} text-white tracking-tight whitespace-nowrap overflow-hidden text-ellipsis drop-shadow-xs" title="${escapeHTML(ath.name)}">
-                                    ${escapeHTML(ath.name)}
-                                </h4>
-                                <div class="flex items-center gap-2 text-xs text-teal-100 font-semibold whitespace-nowrap">
-                                    <span class="px-2 py-0.5 rounded-md bg-white/10 text-white font-bold">${escapeHTML(ath.gender)}</span>
-                                    <span>•</span>
-                                    <span class="truncate">Tam Điệp Pickleball Club</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Khối thông số 3 cột nổi bật: Điểm trình · Đội thi đấu · Trạng thái -->
-                        <div class="grid grid-cols-12 gap-2.5 pt-1">
-                            <div class="col-span-4 p-3 rounded-2xl bg-gradient-to-br from-[#FDE047]/25 to-amber-500/10 border border-[#FDE047]/45 text-center flex flex-col justify-center">
-                                <span class="text-xs font-extrabold uppercase tracking-wider text-amber-200/95 whitespace-nowrap">Điểm trình</span>
-                                <span class="font-mono font-black text-xl sm:text-2xl text-[#FDE047] leading-tight mt-0.5 whitespace-nowrap">${ratingStr}</span>
-                            </div>
-                            <div class="col-span-8 p-3 rounded-2xl bg-[#001F21]/60 border border-white/15 flex flex-col justify-between space-y-1.5">
-                                <div class="flex items-center justify-between gap-2 text-xs">
-                                    <span class="text-teal-200/80 whitespace-nowrap">Đội đấu:</span>
-                                    <strong class="text-white font-bold truncate">${escapeHTML(team.name)}</strong>
-                                </div>
-                                <div class="flex items-center justify-between gap-2 text-xs pt-1 border-t border-white/10">
-                                    <span class="text-teal-200/80 whitespace-nowrap">Hồ sơ:</span>
-                                    ${statusBadge}
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Footer thẻ VĐV: thời gian + địa điểm thi đấu -->
-                        <div class="pt-2.5 border-t border-white/15 space-y-1.5 text-xs">
-                            <div class="flex items-start gap-2">
-                                <span class="shrink-0 w-[68px] text-teal-200/80 whitespace-nowrap">🕖 Thời gian</span>
-                                <strong data-card-date class="min-w-0 text-white font-bold leading-snug">${escapeHTML(MLP_EVENT_DATE || 'BTC sẽ thông báo')}</strong>
-                            </div>
-                            <div class="flex items-start gap-2">
-                                <span class="shrink-0 w-[68px] text-teal-200/80 whitespace-nowrap">📍 Địa điểm</span>
-                                <strong data-card-place class="min-w-0 text-white font-bold leading-snug">${escapeHTML(MLP_EVENT_PLACE || 'BTC sẽ thông báo')}</strong>
-                            </div>
-                        </div>
-                    </div>
+                <div class="mx-auto w-full max-w-[400px] rounded-2xl overflow-hidden bg-[#002224] shadow-[0_28px_70px_rgba(0,30,32,0.55)]" style="aspect-ratio: 4 / 5;">
+                    <img data-card-poster="${escapeHTML(ath.id)}" alt="${escapeHTML(alt)}" class="block w-full h-full opacity-0 transition-opacity duration-300">
                 </div>
             `;
         }
@@ -4706,12 +4607,14 @@
             res.innerHTML = found
                 ? buildAthleteBadgeHtml(found) + buildCardActionsHtml(found)
                 : `<div class="p-4 rounded-2xl bg-td-body border border-td-border text-center text-xs text-slate-600">Không tìm thấy VĐV phù hợp.</div>`;
+            paintOpenAthleteCards();
         }
 
         function openCardPreviewModal(athId) {
             const ath = appState.athletes.find(a => a.id === athId);
             if (!ath) return;
             document.getElementById('card-preview-modal-body').innerHTML = buildAthleteBadgeHtml(ath) + buildCardActionsHtml(ath);
+            paintOpenAthleteCards();
             document.getElementById('card-preview-modal')?.classList.remove('hidden');
             if (typeof lucide !== 'undefined') lucide.createIcons();
         }
@@ -4720,7 +4623,7 @@
         }
 
         // ==================== MÃ QR & TẢI ẢNH THẺ VĐV (ĐĂNG MẠNG XÃ HỘI) ====================
-        // Ảnh thẻ khổ 1080×1350 (4:5, hợp Facebook / Instagram / Zalo), chân thẻ ghi thời gian & địa điểm giải.
+        // Ảnh thẻ khổ 1080×1350 (4:5, hợp Facebook / Instagram / Zalo), ảnh VĐV lớn, có dấu "Xác nhận tham gia" khi đã duyệt.
         const PUBLIC_MLP_URL = 'https://vehicles.github.io/pickleball-tamdiephub-mlp1/';
         const QR_LIB_URL = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';
         let qrLibPromise = null;
@@ -4771,8 +4674,7 @@
 
         // Thẻ đang mở trước khi tải xong thông tin giải: điền lại thời gian & địa điểm
         function refreshOpenAthleteCards() {
-            document.querySelectorAll('[data-card-date]').forEach(el => { el.textContent = MLP_EVENT_DATE || 'BTC sẽ thông báo'; });
-            document.querySelectorAll('[data-card-place]').forEach(el => { el.textContent = MLP_EVENT_PLACE || 'BTC sẽ thông báo'; });
+            paintOpenAthleteCards();
         }
 
         function buildCardActionsHtml(ath) {
@@ -4783,7 +4685,7 @@
                         ⬇️ <span>Tải thẻ về máy</span>
                     </button>
                     <button type="button" onclick="pickCardHdPhoto('${id}')" class="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-sm shadow">
-                        📷 <span>Chọn ảnh nét từ máy để tải thẻ</span>
+                        📷 <span>Đổi ảnh nét hơn</span>
                     </button>
                 </div>
 ${currentRole === 'GUEST' ? `
@@ -4805,6 +4707,7 @@ ${currentRole === 'GUEST' ? `
                 const img = new Image();
                 img.onload = () => {
                     cardHdPhotos[athId] = img;
+                    paintOpenAthleteCards();
                     downloadAthleteCard(athId, null);
                 };
                 img.onerror = () => { URL.revokeObjectURL(url); showToast('⚠️ Không đọc được ảnh này, hãy chọn ảnh JPG/PNG khác.'); };
@@ -4864,194 +4767,260 @@ ${currentRole === 'GUEST' ? `
             ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, w, h);
         }
 
+        // Ảnh thẻ dạng poster để đăng Zalo / Facebook. Góc vuông, không trong suốt (Facebook đổi phần trong suốt thành màu đen).
         async function renderAthleteCardCanvas(ath, withLogo = true) {
-            const W = 1080, H = 1350;
+            const W = 1080, H = 1350, M = 60;
             const FONT = '"Be Vietnam Pro", "Segoe UI", Arial, sans-serif';
-            const MONO = 'ui-monospace, "SFMono-Regular", Consolas, monospace';
+            const POSTER = '"Barlow Condensed", "Be Vietnam Pro", "Arial Narrow", Arial, sans-serif';
+            const GOLD = '#FDE047', DEEP = '0,34,36';
             try {
-                await Promise.all(['400', '500', '700'].map(w => document.fonts.load(`${w} 40px "Be Vietnam Pro"`, 'Tam Điệp ĐƯỢC')));
+                await Promise.all([
+                    ...['600', '700'].map(w => document.fonts.load(`${w} 40px "Be Vietnam Pro"`, 'Tam Điệp ĐƯỢC')),
+                    ...['700', 'italic 800', 'italic 900'].map(w => document.fonts.load(`${w} 40px "Barlow Condensed"`, 'Tam Điệp ĐƯỢC'))
+                ]);
             } catch (_) {}
             const canvas = document.createElement('canvas');
             canvas.width = W; canvas.height = H;
             const ctx = canvas.getContext('2d');
             ctx.imageSmoothingEnabled = true;
             ctx.imageSmoothingQuality = 'high';
-            // Bo góc theo viền vàng: phần ngoài viền trong suốt khi xuất PNG
-            const CARD_R = 64;
-            // Viền vàng = nền vàng bo góc ngoài + phần thân bo góc trong (cùng tâm cung) → góc khớp, không lộ mép tối
-            const BORDER = 12;
-            canvasRoundRect(ctx, 0, 0, W, H, CARD_R); ctx.clip();
-            ctx.fillStyle = '#E5C158'; ctx.fillRect(0, 0, W, H);
-            canvasRoundRect(ctx, BORDER, BORDER, W - BORDER * 2, H - BORDER * 2, CARD_R - BORDER); ctx.clip();
-            const team = (ath.teamId && appState.teams[ath.teamId]) ? appState.teams[ath.teamId].name
-                : (ath.pendingApproval ? 'Chờ BTC duyệt & xếp đội' : 'Chờ BTC phân đội');
+            ctx.textBaseline = 'alphabetic';
             const isApproved = !ath.pendingApproval;
+            const team = (ath.teamId && appState.teams[ath.teamId]) ? String(appState.teams[ath.teamId].name || '') : '';
+            // Cắt bớt chữ quá dài theo phông đang đặt, thêm dấu …
+            const ellipsize = (text, maxW) => {
+                if (ctx.measureText(text).width <= maxW) return text;
+                while (text.length > 1 && ctx.measureText(text + '…').width > maxW) text = text.slice(0, -1).trimEnd();
+                return text + '…';
+            };
+            const twoLines = (text, maxW) => {
+                if (ctx.measureText(text).width <= maxW) return [text];
+                const words = text.split(/\s+/);
+                let first = words.shift() || '';
+                while (words.length && ctx.measureText(`${first} ${words[0]}`).width <= maxW) first += ` ${words.shift()}`;
+                return [ellipsize(first, maxW), ...(words.length ? [ellipsize(words.join(' '), maxW)] : [])];
+            };
+            const slant = (x, y, w, h, k = 0.22) => {
+                ctx.beginPath();
+                ctx.moveTo(x + h * k, y); ctx.lineTo(x + w + h * k, y); ctx.lineTo(x + w, y + h); ctx.lineTo(x, y + h);
+                ctx.closePath();
+            };
 
-            // Nền thẻ
+            // Nền
             const bg = ctx.createLinearGradient(0, 0, W, H);
-            bg.addColorStop(0, '#002C2E'); bg.addColorStop(0.48, '#005A5D'); bg.addColorStop(1, '#008B90');
+            bg.addColorStop(0, '#00484B'); bg.addColorStop(0.5, '#00686B'); bg.addColorStop(1, '#002224');
             ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-            const glow1 = ctx.createRadialGradient(W * 0.92, H * 0.08, 0, W * 0.92, H * 0.08, 560);
-            glow1.addColorStop(0, 'rgba(253,224,71,0.30)'); glow1.addColorStop(1, 'rgba(253,224,71,0)');
-            ctx.fillStyle = glow1; ctx.fillRect(0, 0, W, H);
-            const glow2 = ctx.createRadialGradient(W * 0.06, H * 0.94, 0, W * 0.06, H * 0.94, 600);
-            glow2.addColorStop(0, 'rgba(255,107,53,0.26)'); glow2.addColorStop(1, 'rgba(255,107,53,0)');
-            ctx.fillStyle = glow2; ctx.fillRect(0, 0, W, H);
 
-            // Họa tiết sân pickleball chìm
-            ctx.save();
-            ctx.globalAlpha = 0.07; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 5;
-            canvasRoundRect(ctx, 70, 230, W - 140, 860, 30); ctx.stroke();
-            ctx.beginPath(); ctx.moveTo(70, 660); ctx.lineTo(W - 70, 660); ctx.stroke();
-            ctx.beginPath(); ctx.moveTo(W / 2, 230); ctx.lineTo(W / 2, 450); ctx.moveTo(W / 2, 870); ctx.lineTo(W / 2, 1090); ctx.stroke();
-            ctx.restore();
-
-            // Dải tiêu đề
-            ctx.fillStyle = 'rgba(0,31,33,0.88)'; ctx.fillRect(0, 0, W, 194);
-            ctx.fillStyle = 'rgba(229,193,88,0.55)'; ctx.fillRect(0, 192, W, 3);
-
-            if (withLogo) {
-                const logo = await loadCanvasImage(LOGO_SRC);
-                if (logo) {
-                    // Giống logo trên web: phóng 1.24 lần để phủ kín vòng tròn, không còn khoảng trắng
-                    ctx.save();
-                    ctx.beginPath(); ctx.arc(116, 109, 60, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
-                    const LS = 120 * 1.24;
-                    drawCover(ctx, logo, 116 - LS / 2, 109 - LS / 2, LS, LS);
-                    ctx.restore();
-                    ctx.lineWidth = 5; ctx.strokeStyle = '#FDE047';
-                    ctx.beginPath(); ctx.arc(116, 109, 60, 0, Math.PI * 2); ctx.stroke();
-                }
-            }
-            const titleX = withLogo ? 196 : 64;
-            ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-            ctx.fillStyle = '#FDE047'; ctx.font = `700 44px ${FONT}`;
-            fitCanvasFont(ctx, MLP_EVENT_TITLE.toUpperCase(), W - titleX - 56, 44, 28, 700, FONT);
-            ctx.fillText(MLP_EVENT_TITLE.toUpperCase(), titleX, 104);
-            ctx.fillStyle = '#99F6E4'; ctx.font = `600 25px ${FONT}`;
-            ctx.fillText('TAM ĐIỆP PICKLEBALL CLUB · THẺ VẬN ĐỘNG VIÊN', titleX, 146);
-
-            // Mã VĐV (góc phải)
-            const code = String(ath.code || '');
-            ctx.font = `800 36px ${MONO}`;
-            const codeW = ctx.measureText(code).width + 48;
-            const pillGrad = ctx.createLinearGradient(W - 64 - codeW, 0, W - 64, 0);
-            pillGrad.addColorStop(0, '#FF6B35'); pillGrad.addColorStop(1, '#E85520');
-            ctx.fillStyle = pillGrad;
-            canvasRoundRect(ctx, W - 64 - codeW, 222, codeW, 64, 22); ctx.fill();
-            ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center';
-            ctx.fillText(code, W - 64 - codeW / 2, 266);
-
-            // Ảnh đại diện
-            const AV = 400, avX = (W - AV) / 2, avY = 290;
-            const frame = ctx.createLinearGradient(avX, avY, avX + AV, avY + AV);
-            frame.addColorStop(0, '#FDE047'); frame.addColorStop(0.5, '#F5B316'); frame.addColorStop(1, '#FF6B35');
-            ctx.save();
-            ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 16;
-            ctx.fillStyle = frame; canvasRoundRect(ctx, avX, avY, AV, AV, 52); ctx.fill();
-            ctx.restore();
+            // Ảnh VĐV phủ hết chiều ngang, bắt đầu dưới dải tên giải để không che đầu
+            const PY = 112, PH = 1080;
             const avatarSrc = getAthleteAvatarSrc(ath);
-            const avatarImg = cardHdPhotos[ath.id]
+            const photo = cardHdPhotos[ath.id]
                 || (avatarSrc.startsWith('data:image/') ? await loadCanvasImage(avatarSrc) : null);
-            ctx.save();
-            canvasRoundRect(ctx, avX + 10, avY + 10, AV - 20, AV - 20, 44); ctx.clip();
-            if (avatarImg) {
-                ctx.fillStyle = '#FFFFFF'; ctx.fillRect(avX, avY, AV, AV);
-                drawCover(ctx, avatarImg, avX + 10, avY + 10, AV - 20, AV - 20);
+            if (photo) {
+                // Ảnh dọc: giữ phần trên (khuôn mặt) thay vì cắt giữa
+                const ratio = Math.max(W / photo.width, PH / photo.height);
+                const sw = W / ratio, sh = PH / ratio;
+                ctx.drawImage(photo, (photo.width - sw) / 2, (photo.height - sh) * 0.15, sw, sh, 0, PY, W, PH);
             } else {
-                ctx.fillStyle = '#00686B'; ctx.fillRect(avX, avY, AV, AV);
+                ctx.save();
+                ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.lineWidth = 6;
+                ctx.strokeRect(90, 220, W - 180, 760);
+                ctx.beginPath(); ctx.moveTo(W / 2, 220); ctx.lineTo(W / 2, 980); ctx.moveTo(90, 600); ctx.lineTo(W - 90, 600); ctx.stroke();
+                ctx.restore();
                 const initials = (ath.name || 'TD').trim().split(/\s+/).slice(-2).map(w => w[0]).join('').toUpperCase();
-                ctx.fillStyle = '#FDE047'; ctx.font = `700 170px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                ctx.fillText(initials, W / 2, avY + AV / 2 + 8);
-                ctx.textBaseline = 'alphabetic';
+                ctx.fillStyle = GOLD; ctx.font = `italic 900 460px ${POSTER}`; ctx.textAlign = 'center';
+                ctx.fillText(initials, W / 2 - 10, 620);
             }
-            ctx.restore();
 
-            // STT
-            const stt = `STT #${ath.order || '-'}`;
-            ctx.font = `800 30px ${MONO}`;
-            const sttW = ctx.measureText(stt).width + 44;
-            ctx.fillStyle = '#001F21'; canvasRoundRect(ctx, (W - sttW) / 2, avY + AV - 26, sttW, 56, 28); ctx.fill();
-            ctx.lineWidth = 3; ctx.strokeStyle = '#FDE047'; ctx.stroke();
-            ctx.fillStyle = '#FDE047'; ctx.textAlign = 'center';
-            ctx.fillText(stt, W / 2, avY + AV + 12);
+            // Phủ tối trên và dưới để chữ nổi
+            const top = ctx.createLinearGradient(0, PY, 0, 330);
+            top.addColorStop(0, `rgba(${DEEP},1)`); top.addColorStop(0.3, `rgba(${DEEP},0.75)`); top.addColorStop(1, `rgba(${DEEP},0)`);
+            ctx.fillStyle = `rgb(${DEEP})`; ctx.fillRect(0, 0, W, PY + 1);
+            ctx.fillStyle = top; ctx.fillRect(0, PY, W, 330 - PY);
+            const bottom = ctx.createLinearGradient(0, 600, 0, 1010);
+            bottom.addColorStop(0, `rgba(${DEEP},0)`); bottom.addColorStop(0.55, `rgba(${DEEP},0.78)`); bottom.addColorStop(1, `rgba(${DEEP},1)`);
+            ctx.fillStyle = bottom; ctx.fillRect(0, 600, W, 411);
+            ctx.fillStyle = `rgb(${DEEP})`; ctx.fillRect(0, 1010, W, H - 1010);
 
-            // CLB
-            const club = String(ath.club || 'VĐV Tự do Tam Điệp').toUpperCase();
-            fitCanvasFont(ctx, club, 760, 30, 20, 700, FONT);
-            const clubW = Math.min(ctx.measureText(club).width + 56, 820);
-            ctx.fillStyle = 'rgba(253,224,71,0.16)'; canvasRoundRect(ctx, (W - clubW) / 2, 752, clubW, 58, 18); ctx.fill();
-            ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(253,224,71,0.55)'; ctx.stroke();
-            ctx.fillStyle = '#FDE047'; ctx.fillText(club, W / 2, 792);
-
-            // Tên VĐV (1 dòng, tự thu nhỏ)
-            const name = String(ath.name || '').trim();
-            fitCanvasFont(ctx, name, 940, 86, 44, 700, FONT);
-            ctx.fillStyle = '#FFFFFF';
-            ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 4;
-            ctx.fillText(name, W / 2, 892);
-            ctx.restore();
-            ctx.fillStyle = '#CCFBF1'; ctx.font = `500 30px ${FONT}`;
-            ctx.fillText(`${ath.gender || ''} • Tam Điệp Pickleball Club`, W / 2, 942);
-
-            // Ô thông số
-            const boxY = 978, boxH = 150;
-            const g1 = ctx.createLinearGradient(64, boxY, 384, boxY + boxH);
-            g1.addColorStop(0, 'rgba(253,224,71,0.28)'); g1.addColorStop(1, 'rgba(245,158,11,0.10)');
-            ctx.fillStyle = g1; canvasRoundRect(ctx, 64, boxY, 320, boxH, 28); ctx.fill();
-            ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(253,224,71,0.55)'; ctx.stroke();
-            ctx.fillStyle = '#FDE68A'; ctx.font = `700 24px ${FONT}`; ctx.fillText('ĐIỂM TRÌNH', 224, boxY + 46);
-            ctx.fillStyle = '#FDE047'; ctx.font = `800 70px ${MONO}`; ctx.fillText(formatRating(ath.rating), 224, boxY + 122);
-
-            ctx.fillStyle = 'rgba(0,31,33,0.62)'; canvasRoundRect(ctx, 404, boxY, W - 468, boxH, 28); ctx.fill();
-            ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.stroke();
+            // Tên giải
+            const logo = withLogo ? await loadCanvasImage(LOGO_SRC) : null;
+            let titleX = M;
+            if (logo) {
+                const R = 58, cx = M + R, cy = 104;
+                ctx.save();
+                ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip();
+                drawCover(ctx, logo, cx - R * 1.24, cy - R * 1.24, R * 2.48, R * 2.48);
+                ctx.restore();
+                ctx.lineWidth = 5; ctx.strokeStyle = GOLD;
+                ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+                titleX = M + R * 2 + 28;
+            }
             ctx.textAlign = 'left';
-            ctx.fillStyle = '#99F6E4'; ctx.font = `500 26px ${FONT}`; ctx.fillText('Đội thi đấu', 436, boxY + 48);
-            fitCanvasFont(ctx, team, W - 520, 38, 22, 700, FONT);
-            ctx.fillStyle = '#FFFFFF'; ctx.fillText(team, 436, boxY + 96);
-            ctx.fillStyle = isApproved ? '#6EE7B7' : '#FCD34D'; ctx.font = `700 24px ${FONT}`;
-            ctx.fillText(isApproved ? '● Hồ sơ đã duyệt' : '● Hồ sơ chờ duyệt', 436, boxY + 132);
+            const title = MLP_EVENT_TITLE.toUpperCase();
+            const titleW = W - titleX - M;
+            ctx.fillStyle = GOLD;
+            fitCanvasFont(ctx, title, titleW, 60, 46, '700', POSTER);
+            const titleLines = twoLines(title, titleW);
+            if (titleLines.length === 1) ctx.fillText(titleLines[0], titleX, 124);
+            else titleLines.forEach((t, i) => ctx.fillText(t, titleX, 98 + i * 52));
 
-            // Chân thẻ: thời gian + địa điểm thi đấu
-            ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(64, 1160, W - 128, 2);
-            const VX = 300, maxW = W - VX - 64;
-            const footLabel = (label, y) => {
-                ctx.textAlign = 'left';
-                ctx.fillStyle = '#99F6E4'; ctx.font = `600 26px ${FONT}`;
-                ctx.fillText(label, 64, y);
-            };
-            const ellipsize = (text) => { // vẫn quá dài thì cắt bớt, thêm dấu …
-                while (text.length > 4 && ctx.measureText(text).width > maxW) text = text.slice(0, -2).trimEnd() + '…';
-                return text;
-            };
-            const dateVal = MLP_EVENT_DATE || 'BTC sẽ thông báo';
-            const placeVal = MLP_EVENT_PLACE || 'BTC sẽ thông báo';
-            footLabel('🕖  THỜI GIAN', 1214);
-            fitCanvasFont(ctx, dateVal, maxW, 36, 24, 700, FONT);
-            ctx.fillStyle = '#FFFFFF'; ctx.fillText(ellipsize(dateVal), VX, 1214);
-
-            footLabel('📍  ĐỊA ĐIỂM', 1272);
-            ctx.font = `700 34px ${FONT}`;
-            if (ctx.measureText(placeVal).width <= maxW) {
-                ctx.fillStyle = '#FFFFFF'; ctx.fillText(placeVal, VX, 1272);
-            } else {
-                // Địa điểm dài: xuống 2 dòng
-                ctx.font = `700 28px ${FONT}`;
-                const words = placeVal.split(/\s+/);
-                let line1 = '';
-                while (words.length && ctx.measureText((line1 + ' ' + words[0]).trim()).width <= maxW) line1 = (line1 + ' ' + words.shift()).trim();
-                if (!line1) line1 = words.shift() || '';
-                ctx.fillStyle = '#FFFFFF';
-                ctx.fillText(ellipsize(line1), VX, 1268);
-                if (words.length) ctx.fillText(ellipsize(words.join(' ')), VX, 1308);
+            // Tên VĐV (họ + đệm nhỏ, tên gọi thật lớn) và CLB
+            const club = String(ath.club || 'VĐV Tự do Tam Điệp').toUpperCase();
+            const words = String(ath.name || '').trim().toUpperCase().split(/\s+/);
+            const given = words.pop() || '';
+            const family = words.join(' ');
+            const nameW = 590;
+            // Xếp từ dưới lên theo chiều cao thật của chữ, để dấu (Ẫ, Ử, Ề…) không đè dòng trên
+            fitCanvasFont(ctx, given, nameW, 190, 80, 'italic 900', POSTER);
+            const givenText = ellipsize(given, nameW), GIVEN_Y = 1006;
+            let lineTop = GIVEN_Y - ctx.measureText(givenText).actualBoundingBoxAscent;
+            ctx.save();
+            ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 5;
+            ctx.fillStyle = GOLD; ctx.fillText(givenText, M - 4, GIVEN_Y);
+            if (family) {
+                fitCanvasFont(ctx, family, nameW, 84, 44, 'italic 800', POSTER);
+                const familyText = ellipsize(family, nameW), box = ctx.measureText(familyText);
+                const familyY = lineTop - 14 - box.actualBoundingBoxDescent;
+                ctx.fillStyle = '#FFFFFF'; ctx.fillText(familyText, M, familyY);
+                lineTop = familyY - box.actualBoundingBoxAscent;
             }
+            ctx.restore();
+            const clubY = lineTop - 20 - 58;
+            fitCanvasFont(ctx, club, 540, 40, 26, '700', POSTER);
+            const clubText = ellipsize(club, 540);
+            const clubW = ctx.measureText(clubText).width + 48;
+            const clubFill = ctx.createLinearGradient(M, 0, M + clubW, 0);
+            clubFill.addColorStop(0, '#FF6B35'); clubFill.addColorStop(1, '#E04E1B');
+            ctx.fillStyle = clubFill; slant(M, clubY, clubW, 58); ctx.fill();
+            ctx.fillStyle = '#FFFFFF'; ctx.fillText(clubText, M + 30, clubY + 43);
+
+            // Thông số: điểm trình · mã VĐV · đội (khi BTC đã xếp đội)
+            const stats = [['ĐIỂM TRÌNH', formatRating(ath.rating), 250], ['MÃ VĐV', String(ath.code || ''), 270]];
+            if (team) stats.push(['ĐỘI THI ĐẤU', team, 380]);
+            let sx = M;
+            stats.forEach(([label, value, width], i) => {
+                if (i) { ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(sx - 30, 1062, 2, 84); }
+                ctx.fillStyle = '#99F6E4'; ctx.font = `600 22px ${FONT}`; ctx.fillText(label, sx, 1080);
+                ctx.fillStyle = i ? '#FFFFFF' : GOLD;
+                fitCanvasFont(ctx, value, width, i ? 56 : 76, 34, '700', POSTER);
+                ctx.fillText(ellipsize(value, width), sx, 1144);
+                sx += width + 30;
+            });
+            if (!isApproved) {
+                ctx.textAlign = 'right'; ctx.fillStyle = '#FCD34D'; ctx.font = `700 30px ${FONT}`;
+                ctx.fillText('Chờ BTC duyệt', W - M, 1000);
+                ctx.textAlign = 'left';
+            }
+
+            // Thời gian + địa điểm
+            const footer = ctx.createLinearGradient(0, 0, W, 0);
+            footer.addColorStop(0, '#FDE047'); footer.addColorStop(1, '#F5B316');
+            ctx.fillStyle = footer; ctx.fillRect(0, 1186, W, H - 1186);
+            const PX = 480;
+            const footCell = (label, value, x, maxW) => {
+                ctx.fillStyle = '#7A3E00'; ctx.font = `700 22px ${FONT}`; ctx.fillText(label, x, 1232);
+                ctx.fillStyle = '#00282A';
+                const size = fitCanvasFont(ctx, value, maxW, 52, 42, '700', POSTER);
+                if (ctx.measureText(value).width <= maxW) { ctx.fillText(value, x, 1232 + Math.round(size * 1.12)); return; }
+                // Dài thì xuống 2 dòng, thu nhỏ tới khi đủ chữ
+                let lines, s = 42;
+                do { ctx.font = `700 ${s}px ${POSTER}`; lines = twoLines(value, maxW); s -= 2; } while (s >= 28 && lines.join(' ') !== value.trim().replace(/\s+/g, ' '));
+                lines.forEach((t, i) => ctx.fillText(t, x, 1272 + i * 42));
+            };
+            footCell('THỜI GIAN', MLP_EVENT_DATE || 'BTC sẽ thông báo', M, PX - M - 50);
+            ctx.fillStyle = 'rgba(0,40,42,0.25)'; ctx.fillRect(PX - 26, 1212, 2, 104);
+            footCell('ĐỊA ĐIỂM', MLP_EVENT_PLACE || 'BTC sẽ thông báo', PX, W - PX - M);
+
+            if (isApproved) drawConfirmStamp(ctx, 866, 856, 164, POSTER);
             return canvas;
+        }
+
+        // Con dấu "Xác nhận tham gia": chỉ đóng khi BTC đã duyệt hồ sơ
+        function drawConfirmStamp(ctx, cx, cy, r, family) {
+            const INK = '#C9281C', PAPER = '#FFF8E7';
+            const arcText = (text, radius, center, inward) => {
+                const chars = [...text];
+                const widths = chars.map(c => ctx.measureText(c).width + 2);
+                const total = widths.reduce((a, b) => a + b, 0) / radius;
+                let a = center + (inward ? total / 2 : -total / 2);
+                chars.forEach((c, i) => {
+                    const half = widths[i] / radius / 2;
+                    a += inward ? -half : half;
+                    ctx.save();
+                    ctx.rotate(a); ctx.translate(0, -radius);
+                    if (inward) ctx.rotate(Math.PI);
+                    ctx.fillText(c, 0, 0);
+                    ctx.restore();
+                    a += inward ? -half : half;
+                });
+            };
+            ctx.save();
+            ctx.translate(cx, cy); ctx.rotate(-0.2);
+            ctx.save();
+            ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 10;
+            ctx.fillStyle = PAPER; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+            ctx.strokeStyle = INK;
+            ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(0, 0, r - 10, 0, Math.PI * 2); ctx.stroke();
+            ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, 0, r - 50, 0, Math.PI * 2); ctx.stroke();
+            ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.font = `700 27px ${family}`;
+            arcText('TAM ĐIỆP PICKLEBALL CLUB', r - 31, 0, false);
+            arcText('VẬN ĐỘNG VIÊN', r - 31, Math.PI, true);
+            // Dấu tích
+            const tick = (y, s) => { ctx.beginPath(); ctx.moveTo(-s, y); ctx.lineTo(-s * 0.25, y + s * 0.7); ctx.lineTo(s, y - s * 0.75); ctx.stroke(); };
+            ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 11;
+            tick(-76, 22);
+            // Dải chữ chính vượt ra ngoài vòng tròn
+            canvasRoundRect(ctx, -r - 14, -44, r * 2 + 28, 104, 12);
+            ctx.fillStyle = INK; ctx.fill();
+            ctx.lineWidth = 4; ctx.strokeStyle = PAPER; ctx.stroke();
+            ctx.fillStyle = '#FFFFFF'; ctx.textBaseline = 'alphabetic';
+            ctx.font = `700 34px ${family}`; ctx.fillText('XÁC NHẬN', 0, -6);
+            ctx.font = `700 58px ${family}`; ctx.fillText('THAM GIA', 0, 46);
+            ctx.restore();
+        }
+
+        // Tạo file ảnh thẻ; logo không đọc được (VD: mở file trực tiếp trên máy) thì vẽ lại không logo
+        async function createAthleteCardBlob(ath) {
+            try { return await canvasToBlob(await renderAthleteCardCanvas(ath, true)); }
+            catch (_) { return canvasToBlob(await renderAthleteCardCanvas(ath, false)); }
+        }
+
+        // Thẻ trên web chính là ảnh sẽ tải về. Vẽ lại khi ảnh đại diện / thông tin giải tải xong sau.
+        const cardPosterUrls = new WeakMap();
+        async function paintOpenAthleteCards() {
+            await Promise.all([...document.querySelectorAll('img[data-card-poster]')].map(async (img) => {
+                const ath = appState.athletes.find(a => a.id === img.dataset.cardPoster);
+                if (!ath) return;
+                const turn = img.dataset.turn = String(Number(img.dataset.turn || 0) + 1);
+                try {
+                    const blob = await createAthleteCardBlob(ath);
+                    if (img.dataset.turn !== turn || !img.isConnected) return;
+                    const old = cardPosterUrls.get(img);
+                    const url = URL.createObjectURL(blob);
+                    cardPosterUrls.set(img, url);
+                    img.src = url;
+                    img.classList.remove('opacity-0');
+                    if (old) URL.revokeObjectURL(old);
+                } catch (err) { console.error('Card render error:', err); }
+            }));
         }
 
         function canvasToBlob(canvas) {
             return new Promise((resolve, reject) => {
                 try { canvas.toBlob(b => (b ? resolve(b) : reject(new Error('blob'))), 'image/png'); }
                 catch (e) { reject(e); }
+            });
+        }
+
+        // Trình duyệt trong Zalo / Facebook chỉ cho nhấn giữ lưu ảnh dạng data URL
+        function blobToDataUrl(blob) {
+            return new Promise((resolve, reject) => {
+                const r = new FileReader();
+                r.onload = () => resolve(r.result);
+                r.onerror = () => reject(r.error);
+                r.readAsDataURL(blob);
             });
         }
 
@@ -5068,13 +5037,7 @@ ${currentRole === 'GUEST' ? `
             if (btn) btn.disabled = true;
             if (label) label.textContent = 'Đang tạo ảnh…';
             try {
-                let canvas = await renderAthleteCardCanvas(ath, true);
-                let blob;
-                try { blob = await canvasToBlob(canvas); }
-                catch (_) { // logo không đọc được (VD: mở file trực tiếp trên máy) -> vẽ lại không logo
-                    canvas = await renderAthleteCardCanvas(ath, false);
-                    blob = await canvasToBlob(canvas);
-                }
+                const blob = await createAthleteCardBlob(ath);
                 const fileName = `The-VDV-${slugAscii(ath.code)}-${slugAscii(ath.name)}.png`;
                 if (cardExportUrl) URL.revokeObjectURL(cardExportUrl);
                 cardExportUrl = URL.createObjectURL(blob);
@@ -5090,7 +5053,7 @@ ${currentRole === 'GUEST' ? `
                     return;
                 }
                 // Điện thoại: hiện ảnh + nút Chia sẻ/Lưu vào Ảnh (nếu máy hỗ trợ) + Tải về; luôn nhấn giữ ảnh để lưu được
-                document.getElementById('card-export-img').src = canvas.toDataURL('image/png');
+                document.getElementById('card-export-img').src = await blobToDataUrl(blob);
                 const dl = document.getElementById('card-export-download');
                 dl.href = cardExportUrl; dl.download = fileName;
                 const canShareFile = Boolean(navigator.canShare && navigator.canShare({ files: [cardExportFile] }));
