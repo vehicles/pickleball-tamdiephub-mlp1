@@ -31,7 +31,7 @@
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Barlow+Condensed:ital,wght@0,700;1,800;1,900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Barlow+Condensed:wght@700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -4767,28 +4767,29 @@ ${currentRole === 'GUEST' ? `
             ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, w, h);
         }
 
-        // Ảnh thẻ dạng poster để đăng Zalo / Facebook. Viền vàng bo góc, phần ngoài 4 góc trong suốt (người dùng chọn kiểu này).
+        // Ảnh thẻ để đăng Zalo / Facebook: khung và màu thẻ gốc, ảnh VĐV lớn phủ ngang, dấu xác nhận.
+        // Viền vàng bo góc, phần ngoài 4 góc trong suốt (người dùng chọn kiểu này).
         async function renderAthleteCardCanvas(ath, withLogo = true) {
-            const OUT_W = 1080, OUT_H = 1350, FRAME = 12, RADIUS = 64;
-            // Thẻ vẽ theo hệ toạ độ rộng 1080 rồi co đều vào trong khung
-            const W = 1080, M = 60, SCALE = (OUT_W - FRAME * 2) / W, H = (OUT_H - FRAME * 2) / SCALE;
+            const W = 1080, H = 1350, M = 64, BORDER = 12, RADIUS = 64;
             const FONT = '"Be Vietnam Pro", "Segoe UI", Arial, sans-serif';
-            const POSTER = '"Barlow Condensed", "Be Vietnam Pro", "Arial Narrow", Arial, sans-serif';
-            const GOLD = '#FFE53B', TEAL = '0,112,116';
+            const MONO = 'ui-monospace, "SFMono-Regular", Consolas, monospace';
+            const STAMP = '"Barlow Condensed", "Be Vietnam Pro", "Arial Narrow", Arial, sans-serif';
+            const GOLD = '#FDE047', MINT = '#99F6E4';
             try {
                 await Promise.all([
-                    ...['600', '700'].map(w => document.fonts.load(`${w} 40px "Be Vietnam Pro"`, 'Tam Điệp ĐƯỢC')),
-                    ...['700', 'italic 800', 'italic 900'].map(w => document.fonts.load(`${w} 40px "Barlow Condensed"`, 'Tam Điệp ĐƯỢC'))
+                    ...['500', '600', '700'].map(w => document.fonts.load(`${w} 40px "Be Vietnam Pro"`, 'Tam Điệp ĐƯỢC')),
+                    document.fonts.load('700 40px "Barlow Condensed"', 'Tam Điệp ĐƯỢC')
                 ]);
             } catch (_) {}
             const canvas = document.createElement('canvas');
-            canvas.width = OUT_W; canvas.height = OUT_H;
+            canvas.width = W; canvas.height = H;
             const ctx = canvas.getContext('2d');
             ctx.imageSmoothingEnabled = true;
             ctx.imageSmoothingQuality = 'high';
             ctx.textBaseline = 'alphabetic';
             const isApproved = !ath.pendingApproval;
-            const team = (ath.teamId && appState.teams[ath.teamId]) ? String(appState.teams[ath.teamId].name || '') : '';
+            const team = (ath.teamId && appState.teams[ath.teamId]) ? String(appState.teams[ath.teamId].name || '')
+                : (isApproved ? 'Chờ BTC phân đội' : 'Chờ BTC duyệt');
             // Cắt bớt chữ quá dài theo phông đang đặt, thêm dấu …
             const ellipsize = (text, maxW) => {
                 if (ctx.measureText(text).width <= maxW) return text;
@@ -4796,157 +4797,169 @@ ${currentRole === 'GUEST' ? `
                 return text + '…';
             };
             const twoLines = (text, maxW) => {
-                if (ctx.measureText(text).width <= maxW) return [text];
-                const words = text.split(/\s+/);
+                const words = text.trim().split(/\s+/);
                 let first = words.shift() || '';
                 while (words.length && ctx.measureText(`${first} ${words[0]}`).width <= maxW) first += ` ${words.shift()}`;
                 return [ellipsize(first, maxW), ...(words.length ? [ellipsize(words.join(' '), maxW)] : [])];
             };
-            const slant = (x, y, w, h, k = 0.22) => {
-                ctx.beginPath();
-                ctx.moveTo(x + h * k, y); ctx.lineTo(x + w + h * k, y); ctx.lineTo(x + w, y + h); ctx.lineTo(x, y + h);
-                ctx.closePath();
+            // 2 dòng, thu nhỏ dần tới khi đủ chữ
+            const fitTwoLines = (text, maxW, size, minSize) => {
+                let lines;
+                do { ctx.font = `700 ${size}px ${FONT}`; lines = twoLines(text, maxW); size -= 2; }
+                while (size >= minSize && lines.join(' ') !== text.trim().replace(/\s+/g, ' '));
+                return lines;
             };
 
             // Viền vàng = nền vàng bo góc ngoài + thân thẻ bo góc trong (cùng tâm cung) nên góc khớp
-            canvasRoundRect(ctx, 0, 0, OUT_W, OUT_H, RADIUS);
+            canvasRoundRect(ctx, 0, 0, W, H, RADIUS);
             ctx.fillStyle = '#E5C158'; ctx.fill();
-            canvasRoundRect(ctx, FRAME, FRAME, OUT_W - FRAME * 2, OUT_H - FRAME * 2, RADIUS - FRAME); ctx.clip();
-            ctx.translate(FRAME, FRAME); ctx.scale(SCALE, SCALE);
+            canvasRoundRect(ctx, BORDER, BORDER, W - BORDER * 2, H - BORDER * 2, RADIUS - BORDER); ctx.clip();
 
-            // Nền
+            // Nền thẻ
             const bg = ctx.createLinearGradient(0, 0, W, H);
-            bg.addColorStop(0, '#00979C'); bg.addColorStop(0.5, '#00B0B5'); bg.addColorStop(1, '#00757A');
+            bg.addColorStop(0, '#002C2E'); bg.addColorStop(0.48, '#005A5D'); bg.addColorStop(1, '#008B90');
             ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+            const glow = (x, y, r, rgb, a) => {
+                const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+                g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`);
+                ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+            };
+            glow(W * 0.92, H * 0.08, 560, '253,224,71', 0.30);
+            glow(W * 0.06, H * 0.94, 600, '255,107,53', 0.26);
 
-            // Ảnh VĐV phủ hết chiều ngang, bắt đầu dưới dải tên giải để không che đầu
-            const PY = 112, PH = 1080;
+            // Ảnh VĐV phủ ngang dưới dải tiêu đề, mờ dần xuống nền thẻ
+            const PY = 194, PH = 720;
             const avatarSrc = getAthleteAvatarSrc(ath);
             const photo = cardHdPhotos[ath.id]
                 || (avatarSrc.startsWith('data:image/') ? await loadCanvasImage(avatarSrc) : null);
             if (photo) {
-                // Ảnh dọc: giữ phần trên (khuôn mặt) thay vì cắt giữa
+                const layer = document.createElement('canvas');
+                layer.width = W; layer.height = PH;
+                const lc = layer.getContext('2d');
+                lc.imageSmoothingQuality = 'high';
+                // Ưu tiên giữ phần trên (khuôn mặt) khi phải cắt
                 const ratio = Math.max(W / photo.width, PH / photo.height);
                 const sw = W / ratio, sh = PH / ratio;
-                ctx.drawImage(photo, (photo.width - sw) / 2, (photo.height - sh) * 0.15, sw, sh, 0, PY, W, PH);
+                lc.drawImage(photo, (photo.width - sw) / 2, (photo.height - sh) * 0.1, sw, sh, 0, 0, W, PH);
                 // Làm ảnh sáng hơn chút (dùng chế độ hoà trộn vì Safari không có ctx.filter)
-                ctx.save();
-                ctx.globalCompositeOperation = 'soft-light';
-                ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.fillRect(0, PY, W, PH);
-                ctx.restore();
+                lc.globalCompositeOperation = 'soft-light';
+                lc.fillStyle = 'rgba(255,255,255,0.4)'; lc.fillRect(0, 0, W, PH);
+                lc.globalCompositeOperation = 'destination-out';
+                const fade = lc.createLinearGradient(0, 450, 0, PH);
+                fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(0.55, 'rgba(0,0,0,0.8)'); fade.addColorStop(1, 'rgba(0,0,0,1)');
+                lc.fillStyle = fade; lc.fillRect(0, 450, W, PH - 450);
+                ctx.drawImage(layer, 0, PY);
             } else {
                 ctx.save();
-                ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.lineWidth = 6;
-                ctx.strokeRect(90, 220, W - 180, 760);
-                ctx.beginPath(); ctx.moveTo(W / 2, 220); ctx.lineTo(W / 2, 980); ctx.moveTo(90, 600); ctx.lineTo(W - 90, 600); ctx.stroke();
+                ctx.globalAlpha = 0.09; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 5;
+                canvasRoundRect(ctx, 70, 230, W - 140, 700, 30); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(70, 580); ctx.lineTo(W - 70, 580); ctx.moveTo(W / 2, 230); ctx.lineTo(W / 2, 930); ctx.stroke();
                 ctx.restore();
                 const initials = (ath.name || 'TD').trim().split(/\s+/).slice(-2).map(w => w[0]).join('').toUpperCase();
-                ctx.fillStyle = GOLD; ctx.font = `italic 900 460px ${POSTER}`; ctx.textAlign = 'center';
-                ctx.fillText(initials, W / 2 - 10, 620);
+                ctx.fillStyle = GOLD; ctx.font = `700 300px ${FONT}`; ctx.textAlign = 'center';
+                ctx.fillText(initials, W / 2, 610);
             }
 
-            // Phủ tối trên và dưới để chữ nổi
-            const top = ctx.createLinearGradient(0, PY, 0, 205);
-            top.addColorStop(0, `rgba(${TEAL},1)`); top.addColorStop(0.3, `rgba(${TEAL},0.75)`); top.addColorStop(1, `rgba(${TEAL},0)`);
-            ctx.fillStyle = `rgb(${TEAL})`; ctx.fillRect(0, 0, W, PY + 1);
-            ctx.fillStyle = top; ctx.fillRect(0, PY, W, 205 - PY);
-            const bottom = ctx.createLinearGradient(0, 640, 0, 1010);
-            bottom.addColorStop(0, `rgba(${TEAL},0)`); bottom.addColorStop(0.55, `rgba(${TEAL},0.72)`); bottom.addColorStop(1, `rgba(${TEAL},1)`);
-            ctx.fillStyle = bottom; ctx.fillRect(0, 640, W, 371);
-            const base = ctx.createLinearGradient(0, 1010, 0, 1186);
-            base.addColorStop(0, `rgb(${TEAL})`); base.addColorStop(1, '#00585B');
-            ctx.fillStyle = base; ctx.fillRect(0, 1010, W, H - 1010);
-
-            // Tên giải
+            // Dải tiêu đề
+            ctx.fillStyle = 'rgb(3,33,35)'; ctx.fillRect(0, 0, W, 194);
+            ctx.fillStyle = '#E5C158'; ctx.fillRect(0, 192, W, 3);
             const logo = withLogo ? await loadCanvasImage(LOGO_SRC) : null;
-            let titleX = M;
             if (logo) {
-                const R = 58, cx = M + R, cy = 104;
+                const R = 60, cx = 116, cy = 109;
                 ctx.save();
                 ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip();
                 drawCover(ctx, logo, cx - R * 1.24, cy - R * 1.24, R * 2.48, R * 2.48);
                 ctx.restore();
                 ctx.lineWidth = 5; ctx.strokeStyle = GOLD;
                 ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
-                titleX = M + R * 2 + 28;
             }
+            const titleX = logo ? 196 : M, titleW = W - titleX - 56;
             ctx.textAlign = 'left';
-            const title = MLP_EVENT_TITLE.toUpperCase();
-            const titleW = W - titleX - M;
             ctx.fillStyle = GOLD;
-            fitCanvasFont(ctx, title, titleW, 60, 46, '700', POSTER);
-            const titleLines = twoLines(title, titleW);
-            if (titleLines.length === 1) ctx.fillText(titleLines[0], titleX, 124);
-            else titleLines.forEach((t, i) => ctx.fillText(t, titleX, 98 + i * 52));
+            fitCanvasFont(ctx, MLP_EVENT_TITLE.toUpperCase(), titleW, 44, 26, 700, FONT);
+            ctx.fillText(ellipsize(MLP_EVENT_TITLE.toUpperCase(), titleW), titleX, 104);
+            ctx.fillStyle = MINT; ctx.font = `600 25px ${FONT}`;
+            ctx.fillText('TAM ĐIỆP PICKLEBALL CLUB · THẺ VẬN ĐỘNG VIÊN', titleX, 146);
 
-            // Tên VĐV (họ + đệm nhỏ, tên gọi thật lớn) và CLB
+            // STT (trái) và mã VĐV (phải)
+            ctx.textAlign = 'center';
+            const stt = `STT #${ath.order || '-'}`;
+            ctx.font = `800 30px ${MONO}`;
+            const sttW = ctx.measureText(stt).width + 44;
+            canvasRoundRect(ctx, M, 226, sttW, 56, 28);
+            ctx.fillStyle = '#001F21'; ctx.fill();
+            ctx.lineWidth = 3; ctx.strokeStyle = GOLD; ctx.stroke();
+            ctx.fillStyle = GOLD; ctx.fillText(stt, M + sttW / 2, 264);
+            const code = String(ath.code || '');
+            ctx.font = `800 36px ${MONO}`;
+            const codeW = ctx.measureText(code).width + 48, codeX = W - M - codeW;
+            const codeFill = ctx.createLinearGradient(codeX, 0, W - M, 0);
+            codeFill.addColorStop(0, '#FF6B35'); codeFill.addColorStop(1, '#E85520');
+            ctx.fillStyle = codeFill; canvasRoundRect(ctx, codeX, 222, codeW, 64, 22); ctx.fill();
+            ctx.fillStyle = '#FFFFFF'; ctx.fillText(code, codeX + codeW / 2, 266);
+
+            // CLB
             const club = String(ath.club || 'VĐV Tự do Tam Điệp').toUpperCase();
-            const words = String(ath.name || '').trim().toUpperCase().split(/\s+/);
-            const given = words.pop() || '';
-            const family = words.join(' ');
-            const nameW = 590;
-            // Xếp từ dưới lên theo chiều cao thật của chữ, để dấu (Ẫ, Ử, Ề…) không đè dòng trên
-            fitCanvasFont(ctx, given, nameW, 190, 80, 'italic 900', POSTER);
-            const givenText = ellipsize(given, nameW), GIVEN_Y = 1006;
-            let lineTop = GIVEN_Y - ctx.measureText(givenText).actualBoundingBoxAscent;
+            fitCanvasFont(ctx, club, 760, 30, 20, 700, FONT);
+            const clubText = ellipsize(club, 760), clubW = ctx.measureText(clubText).width + 56;
+            canvasRoundRect(ctx, (W - clubW) / 2, 738, clubW, 58, 18);
+            ctx.fillStyle = 'rgba(0,44,46,0.78)'; ctx.fill();
+            ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(253,224,71,0.75)'; ctx.stroke();
+            ctx.fillStyle = GOLD; ctx.fillText(clubText, W / 2, 778);
+
+            // Tên VĐV (1 dòng, tự thu nhỏ)
+            const name = String(ath.name || '').trim();
+            fitCanvasFont(ctx, name, 940, 86, 44, 700, FONT);
             ctx.save();
-            ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 5;
-            ctx.fillStyle = GOLD; ctx.fillText(givenText, M - 4, GIVEN_Y);
-            if (family) {
-                fitCanvasFont(ctx, family, nameW, 84, 44, 'italic 800', POSTER);
-                const familyText = ellipsize(family, nameW), box = ctx.measureText(familyText);
-                const familyY = lineTop - 14 - box.actualBoundingBoxDescent;
-                ctx.fillStyle = '#FFFFFF'; ctx.fillText(familyText, M, familyY);
-                lineTop = familyY - box.actualBoundingBoxAscent;
-            }
+            ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 4;
+            ctx.fillStyle = '#FFFFFF'; ctx.fillText(ellipsize(name, 940), W / 2, 890);
             ctx.restore();
-            const clubY = lineTop - 20 - 58;
-            fitCanvasFont(ctx, club, 540, 40, 26, '700', POSTER);
-            const clubText = ellipsize(club, 540);
-            const clubW = ctx.measureText(clubText).width + 48;
-            const clubFill = ctx.createLinearGradient(M, 0, M + clubW, 0);
-            clubFill.addColorStop(0, '#FF6B35'); clubFill.addColorStop(1, '#E04E1B');
-            ctx.fillStyle = clubFill; slant(M, clubY, clubW, 58); ctx.fill();
-            ctx.fillStyle = '#FFFFFF'; ctx.fillText(clubText, M + 30, clubY + 43);
+            ctx.fillStyle = '#CCFBF1'; ctx.font = `500 30px ${FONT}`;
+            ctx.fillText([ath.gender, 'Tam Điệp Pickleball Club'].filter(Boolean).join(' • '), W / 2, 942);
 
-            // Thông số: điểm trình · mã VĐV · đội thi đấu (cỡ lớn, hiện khi BTC đã xếp đội)
-            const stats = [['ĐIỂM TRÌNH', formatRating(ath.rating), 190], ['MÃ VĐV', String(ath.code || ''), 210]];
-            if (team) stats.push(['ĐỘI THI ĐẤU', team, 500]);
-            let sx = M;
-            stats.forEach(([label, value, width], i) => {
-                if (i) { ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(sx - 30, 1062, 2, 84); }
-                ctx.fillStyle = '#C9FFF8'; ctx.font = `600 22px ${FONT}`; ctx.fillText(label, sx, 1080);
-                ctx.fillStyle = i === 1 ? '#FFFFFF' : GOLD;
-                fitCanvasFont(ctx, value, width, [76, 54, 66][i], 34, '700', POSTER);
-                ctx.fillText(ellipsize(value, width), sx, 1144);
-                sx += width + 30;
-            });
-            if (!isApproved) {
-                ctx.textAlign = 'right'; ctx.fillStyle = '#FCD34D'; ctx.font = `700 30px ${FONT}`;
-                ctx.fillText('Chờ BTC duyệt', W - M, 1000);
-                ctx.textAlign = 'left';
+            // Ô điểm trình
+            const boxY = 990, boxH = 150;
+            const ratingFill = ctx.createLinearGradient(M, boxY, 384, boxY + boxH);
+            ratingFill.addColorStop(0, 'rgba(253,224,71,0.28)'); ratingFill.addColorStop(1, 'rgba(245,158,11,0.10)');
+            canvasRoundRect(ctx, M, boxY, 320, boxH, 28);
+            ctx.fillStyle = ratingFill; ctx.fill();
+            ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(253,224,71,0.55)'; ctx.stroke();
+            ctx.fillStyle = '#FDE68A'; ctx.font = `700 24px ${FONT}`; ctx.fillText('ĐIỂM TRÌNH', 224, boxY + 46);
+            ctx.fillStyle = GOLD; ctx.font = `800 70px ${MONO}`; ctx.fillText(formatRating(ath.rating), 224, boxY + 122);
+
+            // Ô đội thi đấu (chừa bên phải cho con dấu)
+            canvasRoundRect(ctx, 404, boxY, W - 468, boxH, 28);
+            ctx.fillStyle = 'rgba(0,31,33,0.62)'; ctx.fill();
+            ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.stroke();
+            ctx.textAlign = 'left';
+            const teamW = isApproved ? 350 : W - 532;
+            ctx.fillStyle = MINT; ctx.font = `500 26px ${FONT}`; ctx.fillText('Đội thi đấu', 436, boxY + 46);
+            ctx.fillStyle = '#FFFFFF';
+            fitCanvasFont(ctx, team, teamW, 38, 30, 700, FONT);
+            if (ctx.measureText(team).width <= teamW) {
+                ctx.fillText(team, 436, boxY + 94);
+                ctx.fillStyle = isApproved ? '#6EE7B7' : '#FCD34D'; ctx.font = `700 24px ${FONT}`;
+                ctx.fillText(isApproved ? '● Hồ sơ đã duyệt' : '● Hồ sơ chờ duyệt', 436, boxY + 130);
+            } else {
+                fitTwoLines(team, teamW, 32, 24).forEach((t, i) => ctx.fillText(t, 436, boxY + 88 + i * 38));
             }
 
-            // Thời gian + địa điểm
-            const footer = ctx.createLinearGradient(0, 0, W, 0);
-            footer.addColorStop(0, '#FFE53B'); footer.addColorStop(1, '#FFC21A');
-            ctx.fillStyle = footer; ctx.fillRect(0, 1186, W, H - 1186);
-            const PX = 480;
+            // Thời gian + địa điểm: 2 cột ở chân thẻ
+            ctx.fillStyle = 'rgba(0,31,33,0.72)'; ctx.fillRect(0, 1178, W, H - 1178);
+            ctx.fillStyle = '#E5C158'; ctx.fillRect(0, 1176, W, 3);
+            const PX = 470;
             const footCell = (label, value, x, maxW) => {
-                ctx.fillStyle = '#7A3E00'; ctx.font = `700 22px ${FONT}`; ctx.fillText(label, x, 1232);
-                ctx.fillStyle = '#00282A';
-                const size = fitCanvasFont(ctx, value, maxW, 52, 42, '700', POSTER);
-                if (ctx.measureText(value).width <= maxW) { ctx.fillText(value, x, 1232 + Math.round(size * 1.12)); return; }
-                // Dài thì xuống 2 dòng, thu nhỏ tới khi đủ chữ
-                let lines, s = 42;
-                do { ctx.font = `700 ${s}px ${POSTER}`; lines = twoLines(value, maxW); s -= 2; } while (s >= 28 && lines.join(' ') !== value.trim().replace(/\s+/g, ' '));
-                lines.forEach((t, i) => ctx.fillText(t, x, 1272 + i * 42));
+                ctx.fillStyle = MINT; ctx.font = `600 23px ${FONT}`; ctx.fillText(label, x, 1224);
+                ctx.fillStyle = '#FFFFFF';
+                fitCanvasFont(ctx, value, maxW, 40, 32, 700, FONT);
+                if (ctx.measureText(value).width <= maxW) ctx.fillText(value, x, 1278);
+                else fitTwoLines(value, maxW, 32, 22).forEach((t, i) => ctx.fillText(t, x, 1264 + i * 40));
             };
             footCell('THỜI GIAN', MLP_EVENT_DATE || 'BTC sẽ thông báo', M, PX - M - 50);
-            ctx.fillStyle = 'rgba(0,40,42,0.25)'; ctx.fillRect(PX - 26, 1212, 2, 104);
-            footCell('ĐỊA ĐIỂM', MLP_EVENT_PLACE || 'BTC sẽ thông báo', PX, W - PX - M);
+            ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(PX - 26, 1204, 2, 106);
+            footCell('ĐỊA ĐIỂM', MLP_EVENT_PLACE || 'BTC sẽ thông báo', PX, W - PX - 48);
 
-            if (isApproved) drawConfirmStamp(ctx, 898, 922, 122, POSTER);
+            if (isApproved) drawConfirmStamp(ctx, 908, 1040, 108, STAMP);
             return canvas;
         }
 
