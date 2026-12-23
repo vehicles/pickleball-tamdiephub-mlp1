@@ -1276,7 +1276,7 @@
                 <h3 id="card-export-title" class="font-extrabold text-lg text-slate-900">Ảnh thẻ VĐV</h3>
                 <button type="button" onclick="closeCardExportModal()" aria-label="Đóng" class="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">✕</button>
             </div>
-            <img id="card-export-img" src="" alt="Ảnh thẻ VĐV để lưu về máy" class="w-full rounded-2xl border border-slate-200 shadow">
+            <img id="card-export-img" src="" alt="Ảnh thẻ VĐV để lưu về máy" class="w-full">
             <p class="text-sm text-slate-700 bg-amber-50 border border-amber-200 rounded-2xl p-3 leading-relaxed">
                 📱 <strong>Nhấn giữ vào ảnh</strong> → chọn <strong>Lưu ảnh</strong> (hoặc <strong>Thêm vào Ảnh</strong>), rồi đăng lên Facebook, Zalo…
             </p>
@@ -4030,7 +4030,7 @@
             const team = (ath.teamId && appState.teams[ath.teamId]) ? `, đội ${appState.teams[ath.teamId].name}` : '';
             const alt = `Thẻ VĐV ${ath.name}, mã ${ath.code}, ${ath.club || 'VĐV Tự do Tam Điệp'}, điểm trình ${formatRating(ath.rating)}${team}, ${ath.pendingApproval ? 'chờ BTC duyệt' : 'đã xác nhận tham gia'}`;
             return `
-                <div class="mx-auto w-full max-w-[400px] rounded-[26px] overflow-hidden bg-[#007074] shadow-[0_28px_70px_rgba(0,30,32,0.55)]" style="aspect-ratio: 4 / 5;">
+                <div class="mx-auto w-full max-w-[400px] overflow-hidden shadow-[0_28px_70px_rgba(0,30,32,0.55)]" style="aspect-ratio: 4 / 5; border-radius: 5.93% / 4.74%;">
                     <img data-card-poster="${escapeHTML(ath.id)}" alt="${escapeHTML(alt)}" class="block w-full h-full opacity-0 transition-opacity duration-300">
                 </div>
             `;
@@ -4767,9 +4767,9 @@ ${currentRole === 'GUEST' ? `
             ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, w, h);
         }
 
-        // Ảnh thẻ dạng poster để đăng Zalo / Facebook. Thẻ bo góc nằm trong khung màu phủ kín ảnh: không có góc trong suốt (dễ bị đổi thành đen) hay góc trắng.
+        // Ảnh thẻ dạng poster để đăng Zalo / Facebook. Viền vàng bo góc, phần ngoài 4 góc trong suốt (người dùng chọn kiểu này).
         async function renderAthleteCardCanvas(ath, withLogo = true) {
-            const OUT_W = 1080, OUT_H = 1350, FRAME = 28;
+            const OUT_W = 1080, OUT_H = 1350, FRAME = 12, RADIUS = 64;
             // Thẻ vẽ theo hệ toạ độ rộng 1080 rồi co đều vào trong khung
             const W = 1080, M = 60, SCALE = (OUT_W - FRAME * 2) / W, H = (OUT_H - FRAME * 2) / SCALE;
             const FONT = '"Be Vietnam Pro", "Segoe UI", Arial, sans-serif';
@@ -4808,13 +4808,10 @@ ${currentRole === 'GUEST' ? `
                 ctx.closePath();
             };
 
-            // Khung màu + viền trắng mảnh, thẻ bo góc bên trong
-            const frame = ctx.createLinearGradient(0, 0, OUT_W, OUT_H);
-            frame.addColorStop(0, '#FFE53B'); frame.addColorStop(0.5, '#FFB300'); frame.addColorStop(1, '#FF6B35');
-            ctx.fillStyle = frame; ctx.fillRect(0, 0, OUT_W, OUT_H);
-            canvasRoundRect(ctx, FRAME - 6, FRAME - 6, OUT_W - FRAME * 2 + 12, OUT_H - FRAME * 2 + 12, 62);
-            ctx.fillStyle = '#FFFFFF'; ctx.fill();
-            canvasRoundRect(ctx, FRAME, FRAME, OUT_W - FRAME * 2, OUT_H - FRAME * 2, 56); ctx.clip();
+            // Viền vàng = nền vàng bo góc ngoài + thân thẻ bo góc trong (cùng tâm cung) nên góc khớp
+            canvasRoundRect(ctx, 0, 0, OUT_W, OUT_H, RADIUS);
+            ctx.fillStyle = '#E5C158'; ctx.fill();
+            canvasRoundRect(ctx, FRAME, FRAME, OUT_W - FRAME * 2, OUT_H - FRAME * 2, RADIUS - FRAME); ctx.clip();
             ctx.translate(FRAME, FRAME); ctx.scale(SCALE, SCALE);
 
             // Nền
