@@ -4030,7 +4030,7 @@
             const team = (ath.teamId && appState.teams[ath.teamId]) ? `, đội ${appState.teams[ath.teamId].name}` : '';
             const alt = `Thẻ VĐV ${ath.name}, mã ${ath.code}, ${ath.club || 'VĐV Tự do Tam Điệp'}, điểm trình ${formatRating(ath.rating)}${team}, ${ath.pendingApproval ? 'chờ BTC duyệt' : 'đã xác nhận tham gia'}`;
             return `
-                <div class="mx-auto w-full max-w-[400px] rounded-[26px] overflow-hidden bg-[#002224] shadow-[0_28px_70px_rgba(0,30,32,0.55)]" style="aspect-ratio: 4 / 5;">
+                <div class="mx-auto w-full max-w-[400px] rounded-[26px] overflow-hidden bg-[#007074] shadow-[0_28px_70px_rgba(0,30,32,0.55)]" style="aspect-ratio: 4 / 5;">
                     <img data-card-poster="${escapeHTML(ath.id)}" alt="${escapeHTML(alt)}" class="block w-full h-full opacity-0 transition-opacity duration-300">
                 </div>
             `;
@@ -4767,12 +4767,14 @@ ${currentRole === 'GUEST' ? `
             ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, w, h);
         }
 
-        // Ảnh thẻ dạng poster để đăng Zalo / Facebook. Bo góc trên nền trắng, không để trong suốt vì mạng xã hội có thể đổi phần trong suốt thành màu đen.
+        // Ảnh thẻ dạng poster để đăng Zalo / Facebook. Thẻ bo góc nằm trong khung màu phủ kín ảnh: không có góc trong suốt (dễ bị đổi thành đen) hay góc trắng.
         async function renderAthleteCardCanvas(ath, withLogo = true) {
-            const W = 1080, H = 1350, M = 60;
+            const OUT_W = 1080, OUT_H = 1350, FRAME = 28;
+            // Thẻ vẽ theo hệ toạ độ rộng 1080 rồi co đều vào trong khung
+            const W = 1080, M = 60, SCALE = (OUT_W - FRAME * 2) / W, H = (OUT_H - FRAME * 2) / SCALE;
             const FONT = '"Be Vietnam Pro", "Segoe UI", Arial, sans-serif';
             const POSTER = '"Barlow Condensed", "Be Vietnam Pro", "Arial Narrow", Arial, sans-serif';
-            const GOLD = '#FDE047', DEEP = '0,34,36';
+            const GOLD = '#FFE53B', TEAL = '0,112,116';
             try {
                 await Promise.all([
                     ...['600', '700'].map(w => document.fonts.load(`${w} 40px "Be Vietnam Pro"`, 'Tam Điệp ĐƯỢC')),
@@ -4780,7 +4782,7 @@ ${currentRole === 'GUEST' ? `
                 ]);
             } catch (_) {}
             const canvas = document.createElement('canvas');
-            canvas.width = W; canvas.height = H;
+            canvas.width = OUT_W; canvas.height = OUT_H;
             const ctx = canvas.getContext('2d');
             ctx.imageSmoothingEnabled = true;
             ctx.imageSmoothingQuality = 'high';
@@ -4806,13 +4808,18 @@ ${currentRole === 'GUEST' ? `
                 ctx.closePath();
             };
 
-            // Bo góc: 4 góc ngoài màu trắng
-            ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);
-            canvasRoundRect(ctx, 0, 0, W, H, 64); ctx.clip();
+            // Khung màu + viền trắng mảnh, thẻ bo góc bên trong
+            const frame = ctx.createLinearGradient(0, 0, OUT_W, OUT_H);
+            frame.addColorStop(0, '#FFE53B'); frame.addColorStop(0.5, '#FFB300'); frame.addColorStop(1, '#FF6B35');
+            ctx.fillStyle = frame; ctx.fillRect(0, 0, OUT_W, OUT_H);
+            canvasRoundRect(ctx, FRAME - 6, FRAME - 6, OUT_W - FRAME * 2 + 12, OUT_H - FRAME * 2 + 12, 62);
+            ctx.fillStyle = '#FFFFFF'; ctx.fill();
+            canvasRoundRect(ctx, FRAME, FRAME, OUT_W - FRAME * 2, OUT_H - FRAME * 2, 56); ctx.clip();
+            ctx.translate(FRAME, FRAME); ctx.scale(SCALE, SCALE);
 
             // Nền
             const bg = ctx.createLinearGradient(0, 0, W, H);
-            bg.addColorStop(0, '#00484B'); bg.addColorStop(0.5, '#00686B'); bg.addColorStop(1, '#002224');
+            bg.addColorStop(0, '#00979C'); bg.addColorStop(0.5, '#00B0B5'); bg.addColorStop(1, '#00757A');
             ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
 
             // Ảnh VĐV phủ hết chiều ngang, bắt đầu dưới dải tên giải để không che đầu
@@ -4825,6 +4832,11 @@ ${currentRole === 'GUEST' ? `
                 const ratio = Math.max(W / photo.width, PH / photo.height);
                 const sw = W / ratio, sh = PH / ratio;
                 ctx.drawImage(photo, (photo.width - sw) / 2, (photo.height - sh) * 0.15, sw, sh, 0, PY, W, PH);
+                // Làm ảnh sáng hơn chút (dùng chế độ hoà trộn vì Safari không có ctx.filter)
+                ctx.save();
+                ctx.globalCompositeOperation = 'soft-light';
+                ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.fillRect(0, PY, W, PH);
+                ctx.restore();
             } else {
                 ctx.save();
                 ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.lineWidth = 6;
@@ -4837,14 +4849,16 @@ ${currentRole === 'GUEST' ? `
             }
 
             // Phủ tối trên và dưới để chữ nổi
-            const top = ctx.createLinearGradient(0, PY, 0, 330);
-            top.addColorStop(0, `rgba(${DEEP},1)`); top.addColorStop(0.3, `rgba(${DEEP},0.75)`); top.addColorStop(1, `rgba(${DEEP},0)`);
-            ctx.fillStyle = `rgb(${DEEP})`; ctx.fillRect(0, 0, W, PY + 1);
-            ctx.fillStyle = top; ctx.fillRect(0, PY, W, 330 - PY);
-            const bottom = ctx.createLinearGradient(0, 600, 0, 1010);
-            bottom.addColorStop(0, `rgba(${DEEP},0)`); bottom.addColorStop(0.55, `rgba(${DEEP},0.78)`); bottom.addColorStop(1, `rgba(${DEEP},1)`);
-            ctx.fillStyle = bottom; ctx.fillRect(0, 600, W, 411);
-            ctx.fillStyle = `rgb(${DEEP})`; ctx.fillRect(0, 1010, W, H - 1010);
+            const top = ctx.createLinearGradient(0, PY, 0, 205);
+            top.addColorStop(0, `rgba(${TEAL},1)`); top.addColorStop(0.3, `rgba(${TEAL},0.75)`); top.addColorStop(1, `rgba(${TEAL},0)`);
+            ctx.fillStyle = `rgb(${TEAL})`; ctx.fillRect(0, 0, W, PY + 1);
+            ctx.fillStyle = top; ctx.fillRect(0, PY, W, 205 - PY);
+            const bottom = ctx.createLinearGradient(0, 640, 0, 1010);
+            bottom.addColorStop(0, `rgba(${TEAL},0)`); bottom.addColorStop(0.55, `rgba(${TEAL},0.72)`); bottom.addColorStop(1, `rgba(${TEAL},1)`);
+            ctx.fillStyle = bottom; ctx.fillRect(0, 640, W, 371);
+            const base = ctx.createLinearGradient(0, 1010, 0, 1186);
+            base.addColorStop(0, `rgb(${TEAL})`); base.addColorStop(1, '#00585B');
+            ctx.fillStyle = base; ctx.fillRect(0, 1010, W, H - 1010);
 
             // Tên giải
             const logo = withLogo ? await loadCanvasImage(LOGO_SRC) : null;
@@ -4904,7 +4918,7 @@ ${currentRole === 'GUEST' ? `
             let sx = M;
             stats.forEach(([label, value, width], i) => {
                 if (i) { ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(sx - 30, 1062, 2, 84); }
-                ctx.fillStyle = '#99F6E4'; ctx.font = `600 22px ${FONT}`; ctx.fillText(label, sx, 1080);
+                ctx.fillStyle = '#C9FFF8'; ctx.font = `600 22px ${FONT}`; ctx.fillText(label, sx, 1080);
                 ctx.fillStyle = i === 1 ? '#FFFFFF' : GOLD;
                 fitCanvasFont(ctx, value, width, [76, 54, 66][i], 34, '700', POSTER);
                 ctx.fillText(ellipsize(value, width), sx, 1144);
@@ -4918,7 +4932,7 @@ ${currentRole === 'GUEST' ? `
 
             // Thời gian + địa điểm
             const footer = ctx.createLinearGradient(0, 0, W, 0);
-            footer.addColorStop(0, '#FDE047'); footer.addColorStop(1, '#F5B316');
+            footer.addColorStop(0, '#FFE53B'); footer.addColorStop(1, '#FFC21A');
             ctx.fillStyle = footer; ctx.fillRect(0, 1186, W, H - 1186);
             const PX = 480;
             const footCell = (label, value, x, maxW) => {
