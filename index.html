@@ -4833,10 +4833,10 @@ ${currentRole === 'GUEST' ? `
             }
 
             // Phủ tối trên và dưới để chữ nổi
-            const top = ctx.createLinearGradient(0, PY, 0, 330);
-            top.addColorStop(0, `rgba(${TEAL},1)`); top.addColorStop(0.3, `rgba(${TEAL},0.75)`); top.addColorStop(1, `rgba(${TEAL},0)`);
+            const top = ctx.createLinearGradient(0, PY, 0, 215);
+            top.addColorStop(0, `rgba(${TEAL},1)`); top.addColorStop(0.3, `rgba(${TEAL},0.6)`); top.addColorStop(1, `rgba(${TEAL},0)`);
             ctx.fillStyle = `rgb(${TEAL})`; ctx.fillRect(0, 0, W, PY + 1);
-            ctx.fillStyle = top; ctx.fillRect(0, PY, W, 330 - PY);
+            ctx.fillStyle = top; ctx.fillRect(0, PY, W, 215 - PY);
             const bottom = ctx.createLinearGradient(0, 600, 0, 1010);
             bottom.addColorStop(0, `rgba(${TEAL},0)`); bottom.addColorStop(0.55, `rgba(${TEAL},0.78)`); bottom.addColorStop(1, `rgba(${TEAL},1)`);
             ctx.fillStyle = bottom; ctx.fillRect(0, 600, W, 411);
