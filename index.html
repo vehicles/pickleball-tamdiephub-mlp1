@@ -4030,7 +4030,7 @@
             const team = (ath.teamId && appState.teams[ath.teamId]) ? `, đội ${appState.teams[ath.teamId].name}` : '';
             const alt = `Thẻ VĐV ${ath.name}, mã ${ath.code}, ${ath.club || 'VĐV Tự do Tam Điệp'}, điểm trình ${formatRating(ath.rating)}${team}, ${ath.pendingApproval ? 'chờ BTC duyệt' : 'đã xác nhận tham gia'}`;
             return `
-                <div class="mx-auto w-full max-w-[400px] rounded-2xl overflow-hidden bg-[#002224] shadow-[0_28px_70px_rgba(0,30,32,0.55)]" style="aspect-ratio: 4 / 5;">
+                <div class="mx-auto w-full max-w-[400px] rounded-2xl overflow-hidden bg-[#00686B] shadow-[0_28px_70px_rgba(0,30,32,0.55)]" style="aspect-ratio: 4 / 5;">
                     <img data-card-poster="${escapeHTML(ath.id)}" alt="${escapeHTML(alt)}" class="block w-full h-full opacity-0 transition-opacity duration-300">
                 </div>
             `;
@@ -4772,7 +4772,7 @@ ${currentRole === 'GUEST' ? `
             const W = 1080, H = 1350, M = 60;
             const FONT = '"Be Vietnam Pro", "Segoe UI", Arial, sans-serif';
             const POSTER = '"Barlow Condensed", "Be Vietnam Pro", "Arial Narrow", Arial, sans-serif';
-            const GOLD = '#FDE047', DEEP = '0,34,36';
+            const GOLD = '#FDE047', TEAL = '0,96,99';
             try {
                 await Promise.all([
                     ...['600', '700'].map(w => document.fonts.load(`${w} 40px "Be Vietnam Pro"`, 'Tam Điệp ĐƯỢC')),
@@ -4808,7 +4808,7 @@ ${currentRole === 'GUEST' ? `
 
             // Nền
             const bg = ctx.createLinearGradient(0, 0, W, H);
-            bg.addColorStop(0, '#00484B'); bg.addColorStop(0.5, '#00686B'); bg.addColorStop(1, '#002224');
+            bg.addColorStop(0, '#00686B'); bg.addColorStop(0.5, '#00979C'); bg.addColorStop(1, '#00686B');
             ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
 
             // Ảnh VĐV phủ hết chiều ngang, bắt đầu dưới dải tên giải để không che đầu
@@ -4833,14 +4833,22 @@ ${currentRole === 'GUEST' ? `
             }
 
             // Phủ tối trên và dưới để chữ nổi
-            const top = ctx.createLinearGradient(0, PY, 0, 330);
-            top.addColorStop(0, `rgba(${DEEP},1)`); top.addColorStop(0.3, `rgba(${DEEP},0.75)`); top.addColorStop(1, `rgba(${DEEP},0)`);
-            ctx.fillStyle = `rgb(${DEEP})`; ctx.fillRect(0, 0, W, PY + 1);
-            ctx.fillStyle = top; ctx.fillRect(0, PY, W, 330 - PY);
+            const top = ctx.createLinearGradient(0, PY, 0, 215);
+            top.addColorStop(0, `rgba(${TEAL},1)`); top.addColorStop(0.3, `rgba(${TEAL},0.6)`); top.addColorStop(1, `rgba(${TEAL},0)`);
+            ctx.fillStyle = `rgb(${TEAL})`; ctx.fillRect(0, 0, W, PY + 1);
+            ctx.fillStyle = top; ctx.fillRect(0, PY, W, 215 - PY);
             const bottom = ctx.createLinearGradient(0, 600, 0, 1010);
-            bottom.addColorStop(0, `rgba(${DEEP},0)`); bottom.addColorStop(0.55, `rgba(${DEEP},0.78)`); bottom.addColorStop(1, `rgba(${DEEP},1)`);
+            bottom.addColorStop(0, `rgba(${TEAL},0)`); bottom.addColorStop(0.55, `rgba(${TEAL},0.78)`); bottom.addColorStop(1, `rgba(${TEAL},1)`);
             ctx.fillStyle = bottom; ctx.fillRect(0, 600, W, 411);
-            ctx.fillStyle = `rgb(${DEEP})`; ctx.fillRect(0, 1010, W, H - 1010);
+            ctx.fillStyle = `rgb(${TEAL})`; ctx.fillRect(0, 1010, W, H - 1010);
+            // Vệt chéo xanh sáng như trên hub
+            ctx.save();
+            ctx.beginPath(); ctx.rect(0, 1010, W, 176); ctx.clip();
+            const streak = ctx.createLinearGradient(0, 1010, 0, 1186);
+            streak.addColorStop(0, 'rgba(0,151,156,0)'); streak.addColorStop(1, 'rgba(0,163,168,0.7)');
+            ctx.fillStyle = streak; slant(700, 1010, 170, 176, 0.5); ctx.fill();
+            slant(910, 1010, 70, 176, 0.5); ctx.fill();
+            ctx.restore();
 
             // Tên giải
             const logo = withLogo ? await loadCanvasImage(LOGO_SRC) : null;
@@ -4914,12 +4922,13 @@ ${currentRole === 'GUEST' ? `
 
             // Thời gian + địa điểm
             const footer = ctx.createLinearGradient(0, 0, W, 0);
-            footer.addColorStop(0, '#FDE047'); footer.addColorStop(1, '#F5B316');
+            footer.addColorStop(0, '#00858A'); footer.addColorStop(1, '#00A3A8');
             ctx.fillStyle = footer; ctx.fillRect(0, 1186, W, H - 1186);
+            ctx.fillStyle = GOLD; ctx.fillRect(0, 1182, W, 6);
             const PX = 480;
             const footCell = (label, value, x, maxW) => {
-                ctx.fillStyle = '#7A3E00'; ctx.font = `700 22px ${FONT}`; ctx.fillText(label, x, 1232);
-                ctx.fillStyle = '#00282A';
+                ctx.fillStyle = GOLD; ctx.font = `700 22px ${FONT}`; ctx.fillText(label, x, 1232);
+                ctx.fillStyle = '#FFFFFF';
                 const size = fitCanvasFont(ctx, value, maxW, 52, 42, '700', POSTER);
                 if (ctx.measureText(value).width <= maxW) { ctx.fillText(value, x, 1232 + Math.round(size * 1.12)); return; }
                 // Dài thì xuống 2 dòng, thu nhỏ tới khi đủ chữ
@@ -4928,15 +4937,16 @@ ${currentRole === 'GUEST' ? `
                 lines.forEach((t, i) => ctx.fillText(t, x, 1272 + i * 42));
             };
             footCell('THỜI GIAN', MLP_EVENT_DATE || 'BTC sẽ thông báo', M, PX - M - 50);
-            ctx.fillStyle = 'rgba(0,40,42,0.25)'; ctx.fillRect(PX - 26, 1212, 2, 104);
+            ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(PX - 26, 1212, 2, 104);
             footCell('ĐỊA ĐIỂM', MLP_EVENT_PLACE || 'BTC sẽ thông báo', PX, W - PX - M);
 
-            if (isApproved) drawConfirmStamp(ctx, 866, 856, 164, POSTER);
+            if (isApproved) drawConfirmStamp(ctx, 898, 922, 122, POSTER);
             return canvas;
         }
 
         // Con dấu "Xác nhận tham gia": chỉ đóng khi BTC đã duyệt hồ sơ
-        function drawConfirmStamp(ctx, cx, cy, r, family) {
+        function drawConfirmStamp(ctx, cx, cy, size, family) {
+            const r = 164; // vẽ theo cỡ chuẩn rồi co về bán kính size
             const INK = '#C9281C', PAPER = '#FFF8E7';
             const arcText = (text, radius, center, inward) => {
                 const chars = [...text];
@@ -4955,7 +4965,7 @@ ${currentRole === 'GUEST' ? `
                 });
             };
             ctx.save();
-            ctx.translate(cx, cy); ctx.rotate(-0.2);
+            ctx.translate(cx, cy); ctx.rotate(-0.2); ctx.scale(size / r, size / r);
             ctx.save();
             ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 10;
             ctx.fillStyle = PAPER; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
