@@ -989,6 +989,7 @@
         saveFmt({ cfg, pinned: true });
         if (has) {
             appState.matches = waveGroupSchedule(teamIds) || (typeof generateRoundRobinMatches === 'function' ? generateRoundRobinMatches(teamIds) : []);
+            if (typeof scheduleRewritePending !== 'undefined') scheduleRewritePending = true; // xóa cả tỷ số cũ trên Firebase
         }
         opsTab = null;
         afterChange(appState.matches || [], true);

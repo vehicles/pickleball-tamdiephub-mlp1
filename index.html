@@ -923,7 +923,8 @@
                             <button type="button" id="btn-precreate-teams-ops" onclick="openTeamSetupModal()" class="px-4 py-2.5 rounded-2xl bg-white hover:bg-teal-50 border border-td-primary/40 text-td-dark text-xs font-extrabold">
                                 🧩 Tạo sẵn đội
                             </button>
-                            <span class="flex-1 min-w-[200px] text-xs text-td-textMuted">Tạo và đặt tên đội trước, xếp VĐV vào sau. Khi bấm Xếp đội & Tạo lịch, tên đội được giữ nguyên.</span>
+                            <button type="button" data-team-schedule onclick="createScheduleFromTeams()" class="hidden px-4 py-2.5 rounded-2xl btn-td-orange text-xs font-extrabold"></button>
+                            <span class="flex-1 min-w-[200px] text-xs text-td-textMuted">Khai báo đội rồi tạo lịch ngay, không cần có VĐV trước. Xếp VĐV vào sau thì tên đội và lịch giữ nguyên.</span>
                         </div>
                     </div>
                 </div>
@@ -1673,22 +1674,30 @@
                 }));
             }
 
+            // Xoay vòng để các đội nghỉ đều; mỗi lượt 2 sân, không đội nào đánh 2 sân cùng lúc
+            const COURTS = 2;
+            let ring = teamIds.length % 2 ? [...teamIds, null] : [...teamIds];
+            const queue = [];
+            for (let r = 0; r < ring.length - 1; r++) {
+                for (let i = 0; i < ring.length / 2; i++) {
+                    const a = ring[i], b = ring[ring.length - 1 - i];
+                    if (a && b) queue.push(r % 2 ? [b, a] : [a, b]);
+                }
+                ring = [ring[0], ring[ring.length - 1], ...ring.slice(1, -1)];
+            }
             const matches = [];
-            let matchIndex = 1;
-            for (let i = 0; i < teamIds.length; i++) {
-                for (let j = i + 1; j < teamIds.length; j++) {
-                    const courtNum = ((matchIndex - 1) % 2) + 1;
-                    const slotIdx = Math.floor((matchIndex - 1) / 2);
+            for (let slot = 1; queue.length; slot++) {
+                const busy = new Set();
+                for (let court = 1; court <= COURTS; court++) {
+                    const k = queue.findIndex(([a, b]) => !busy.has(a) && !busy.has(b));
+                    if (k < 0) break;
+                    const [teamA, teamB] = queue.splice(k, 1)[0];
+                    busy.add(teamA); busy.add(teamB);
                     matches.push({
-                        id: `M${matchIndex}`,
-                        round: `Lượt ${slotIdx + 1} · Sân ${courtNum}`,
-                        teamA: teamIds[i],
-                        teamB: teamIds[j],
-                        scoreA: 0,
-                        scoreB: 0,
-                        isLive: false
+                        id: `M${matches.length + 1}`,
+                        round: `Lượt ${slot} · Sân ${court}`,
+                        teamA, teamB, scoreA: 0, scoreB: 0, isLive: false
                     });
-                    matchIndex++;
                 }
             }
             return matches;
@@ -2326,6 +2335,8 @@
             const hit = remoteMatchEntries(lastRemoteMain).find(([, m]) => m && m.id === matchId);
             return hit ? hit[0] : null;
         }
+        // Lịch vừa tạo lại dùng cùng mã trận M1, M2...: phải ghi đè cả tỷ số cũ trên Firebase
+        let scheduleRewritePending = false;
         function buildMainStateUpdates(payload) {
             const P = FB_NODE_PATH;
             const updates = {};
@@ -2335,7 +2346,7 @@
             });
             const local = Array.isArray(payload.matches) ? payload.matches : [];
             const remote = remoteMatchEntries(lastRemoteMain);
-            const sameSchedule = lastRemoteMain && remote.length === local.length
+            const sameSchedule = !scheduleRewritePending && lastRemoteMain && remote.length === local.length
                 && remote.every(([k, m], i) => k === String(i) && m.id === local[i]?.id);
             if (!sameSchedule) {
                 // Lịch thi đấu mới / xóa lịch: ghi lại toàn bộ danh sách trận
@@ -2458,6 +2469,7 @@
                     if (a && remoteAthleteEdits[a.id]) updates[`${SELF_EDITS_PATH}/${a.id}`] = null;
                 });
                 await fbRest('PATCH', '', updates);
+                scheduleRewritePending = false;
                 rememberRosterMarks(rosterMarks);
                 (appState.athletes || []).forEach(a => { if (a) delete remoteAthleteEdits[a.id]; });
                 const keepLive = lastRemoteMain && lastRemoteMain.live;
@@ -2549,6 +2561,7 @@
 
             if (currentSerialized !== incomingSerialized) {
                 appState = normalizedIncoming;
+                scheduleRewritePending = false;
                 saveLocalOnly();
                 populateTeamSelects();
                 syncDynamicSummaries();
@@ -3066,7 +3079,139 @@
         // ==================== BTC TẠO SẴN ĐỘI: ĐẶT TÊN TRƯỚC, XẾP VĐV SAU ====================
         let teamSetupDraft = []; // [{ id, name }]
         const isMlpTeamFormat = () => !window.TDF || ['mlp_wave', 'mlp_standard'].includes(TDF.getFormat());
-        const teamSetupLocked = () => appState.matches.length > 0; // đã có lịch: chỉ đổi tên, không thêm bớt đội
+        const hasPlayedMatches = () => appState.matches.some(m => m.scoreA > 0 || m.scoreB > 0 || m.isLive || m.done || m.stage === 'ko'
+            || Object.keys(m).some(k => /^(g\d|db)[ab]$/.test(k) && Number(m[k]) > 0));
+
+        // Tạo lịch vòng tròn (hoặc vòng bảng) đúng theo các đội đang có trong appState.teams
+        function buildScheduleForTeams(teamIds) {
+            // MLP cuộn sóng chia bảng (formats.js): lịch vòng tròn trong từng bảng
+            appState.matches = (window.TDF && TDF.waveGroupSchedule && TDF.waveGroupSchedule(teamIds)) || generateRoundRobinMatches(teamIds);
+            if (window.TDF && TDF.getFormat() === 'mlp_standard') {
+                appState.matches = TDF.toTies(appState.matches);
+                appState.fmt = { ...TDF.getFmt(), type: 'mlp_standard', koBuilt: false };
+            }
+            scheduleRewritePending = true;
+        }
+
+        // Lịch vòng tròn hiện tại có đúng các đội này không
+        function scheduleMatchesTeams(teamIds) {
+            const inSchedule = new Set(appState.matches.filter(m => m.stage !== 'ko').flatMap(m => [m.teamA, m.teamB]));
+            return inSchedule.size === teamIds.length && teamIds.every(id => inSchedule.has(id));
+        }
+
+        // Thiếu đội để chia bảng như đang cài: trả về lời nhắc, không thì trả về ''
+        function groupShortage(count) {
+            const groups = window.TDF && TDF.getFormat() === 'mlp_wave' ? Number(TDF.getFmt().cfg.groups) || 0 : 0;
+            return groups >= 2 && count < groups * 2 ? `Giải đang cài chia ${groups} bảng nên cần ít nhất ${groups * 2} đội (hiện có ${count} đội).` : '';
+        }
+
+        function refreshAfterTeamChange() {
+            saveState();
+            populateTeamSelects();
+            syncDynamicSummaries();
+            syncRoleUI();
+        }
+
+        async function createScheduleFromTeams() {
+            if (!isBtcMode()) {
+                showToast('Chỉ chế độ BTC mới được tạo lịch thi đấu.');
+                openRoleAuthModal('BTC');
+                return;
+            }
+            if (!isMlpTeamFormat()) { showToast('Thể thức này không chia đội MLP.'); return; }
+            if (mlpTeamIds().length < 2) { openTeamSetupModal(); return; }
+            if (appState.matches.length && !(await uiConfirm({
+                title: 'Tạo lại lịch thi đấu?',
+                message: `Lịch mới cho ${mlpTeamIds().length} đội sẽ thay lịch hiện tại.${hasPlayedMatches() ? ' Tỷ số đã chấm sẽ bị xóa.' : ''} Đội và VĐV giữ nguyên.`,
+                confirmText: 'Tạo lại lịch',
+                danger: hasPlayedMatches()
+            }))) return;
+            const teamIds = mlpTeamIds();
+            const shortage = groupShortage(teamIds.length);
+            if (shortage) { showToast(`⚠️ ${shortage}`); return; }
+            appState.teams = Object.fromEntries(teamIds.map(id => [id, appState.teams[id]]));
+            appState.teamsArranged = true;
+            buildScheduleForTeams(teamIds);
+            refreshAfterTeamChange();
+            showToast(`📅 Đã tạo ${appState.matches.length} trận cho ${teamIds.length} đội.`);
+        }
+
+        // Lưu danh sách đội mới ([{ id, name }]). Đã có lịch mà thêm / bớt đội thì hỏi lại rồi tạo lại lịch.
+        // Trả về true khi đã lưu, false khi BTC hủy, hoặc chuỗi báo lỗi.
+        async function commitTeamList(draft, { title = '', confirmText = 'Đồng ý' } = {}) {
+            const names = draft.map(t => t.name.toLocaleLowerCase('vi'));
+            const blank = names.findIndex(n => !n);
+            if (blank >= 0) return `Đội ${blank + 1} chưa có tên.`;
+            const dup = names.findIndex((n, i) => names.indexOf(n) !== i);
+            if (dup >= 0) return `Có 2 đội cùng tên "${draft[dup].name}". Hãy đổi tên một đội.`;
+
+            const kept = new Set(draft.map(t => t.id));
+            const lostMembers = () => appState.athletes.filter(a => /^TEAM_/.test(a.teamId || '') && !kept.has(a.teamId)).length;
+            const needsSchedule = () => {
+                const current = mlpTeamIds();
+                return appState.matches.length > 0 && (current.length !== draft.length || current.some(id => !kept.has(id)));
+            };
+            const shortage = needsSchedule() ? groupShortage(draft.length) : '';
+            if (shortage) return shortage;
+            const asked = { schedule: needsSchedule(), played: hasPlayedMatches() };
+            const notes = [];
+            if (lostMembers()) notes.push(`${lostMembers()} VĐV của đội bị xóa sẽ về danh sách chưa phân đội.`);
+            if (asked.schedule) notes.push(`Lịch thi đấu sẽ được tạo lại cho ${draft.length} đội.${asked.played ? ' Tỷ số đã chấm sẽ bị xóa.' : ''}`);
+            if ((title || notes.length) && !(await uiConfirm({
+                title: title || 'Lưu danh sách đội?',
+                message: notes.join('\n') || 'Các đội khác giữ nguyên.',
+                confirmText,
+                danger: true
+            }))) return false;
+            // Máy khác có thể vừa tạo lịch hoặc chấm điểm trong lúc hỏi
+            if (needsSchedule() && (!asked.schedule || (hasPlayedMatches() && !asked.played))) return 'Lịch hoặc tỷ số vừa thay đổi. Hãy bấm lại.';
+
+            const rebuild = needsSchedule();
+            const teams = {};
+            draft.forEach((t, i) => {
+                teams[t.id] = { ...(appState.teams[t.id] || {}), id: t.id, name: t.name, badge: `ĐỘI THI ĐẤU ${String(i + 1).padStart(2, '0')}` };
+            });
+            appState.teams = teams;
+            appState.athletes.forEach(a => { if (a.teamId && !teams[a.teamId]) a.teamId = ''; });
+            appState.teamsArranged = true;
+            if (rebuild) buildScheduleForTeams(mlpTeamIds());
+            refreshAfterTeamChange();
+            return true;
+        }
+
+        const currentTeamDraft = () => mlpTeamIds().map(id => ({ id, name: appState.teams[id].name }));
+        function nextTeam(list) {
+            let n = 1;
+            while (list.some(t => t.id === `TEAM_${n}`)) n++;
+            return { id: `TEAM_${n}`, name: (appState.teams[`TEAM_${n}`] || presetTeam(n)).name };
+        }
+
+        async function addTeam() {
+            if (!isBtcMode()) { showToast('🔒 Chỉ chế độ BTC mới được thêm đội.'); return; }
+            if (mlpTeamIds().length < 2) { openTeamSetupModal(); return; }
+            if (mlpTeamIds().length >= MAX_MLP_TEAMS) { showToast(`Tối đa ${MAX_MLP_TEAMS} đội.`); return; }
+            const name = await uiPrompt({
+                title: 'Thêm đội',
+                confirmText: 'Thêm đội',
+                input: { label: 'Tên đội', value: nextTeam(currentTeamDraft()).name, placeholder: 'VD: CLB Hoài Anh' }
+            });
+            if (name === null) return;
+            const draft = currentTeamDraft();
+            draft.push({ id: nextTeam(draft).id, name: name.trim().slice(0, 60) });
+            const result = await commitTeamList(draft, { confirmText: 'Thêm đội & tạo lại lịch' });
+            if (result === true) showToast(`✅ Đã thêm đội ${name.trim()}.`);
+            else if (result) showToast(`⚠️ ${result}`);
+        }
+
+        async function deleteTeam(teamId) {
+            if (!isBtcMode()) { showToast('🔒 Chỉ chế độ BTC mới được xóa đội.'); return; }
+            const team = appState.teams[teamId];
+            if (!team) return;
+            if (mlpTeamIds().length <= 2) { showToast('Giải cần ít nhất 2 đội nên không xóa được nữa.'); return; }
+            const result = await commitTeamList(currentTeamDraft().filter(t => t.id !== teamId), { title: `Xóa đội ${team.name}?`, confirmText: 'Xóa đội' });
+            if (result === true) showToast(`🗑️ Đã xóa đội ${team.name}.`);
+            else if (result) showToast(`⚠️ ${result}`);
+        }
 
         function syncTeamSetupButtons() {
             const label = mlpTeamIds().length >= 2 ? '🧩 Sửa danh sách đội' : '🧩 Tạo sẵn đội';
@@ -3075,6 +3220,11 @@
                 if (btn) btn.textContent = label;
             });
             document.getElementById('btn-precreate-teams')?.classList.toggle('hidden', !isBtcMode() || !isMlpTeamFormat());
+            const count = mlpTeamIds().length;
+            document.querySelectorAll('[data-team-schedule]').forEach(btn => {
+                btn.classList.toggle('hidden', count < 2);
+                btn.textContent = `📅 ${appState.matches.length ? 'Tạo lại' : 'Tạo'} lịch cho ${count} đội`;
+            });
         }
 
         function openTeamSetupModal() {
@@ -3085,15 +3235,13 @@
             }
             if (!isMlpTeamFormat()) { showToast('Thể thức này không chia đội MLP.'); return; }
             const existing = mlpTeamIds();
-            if (teamSetupLocked() && existing.length < 2) { showToast('Giải đang có lịch thi đấu của thể thức khác.'); return; }
             const isNew = existing.length < 2;
             const draft = buildTeamList(isNew ? 8 : existing.length);
             teamSetupDraft = draft.map(t => ({ id: t.id, name: t.name }));
             document.getElementById('team-setup-title').textContent = isNew ? 'Tạo sẵn đội thi đấu' : 'Sửa danh sách đội';
-            document.getElementById('team-setup-note').textContent = teamSetupLocked()
-                ? 'Giải đã có lịch thi đấu nên ở đây chỉ đổi được tên đội.'
+            document.getElementById('team-setup-note').textContent = appState.matches.length
+                ? 'Đổi tên thì lịch giữ nguyên. Thêm hoặc xóa đội thì lịch được tạo lại.'
                 : 'Chọn số đội và đặt tên. VĐV xếp vào sau, lúc nào cũng được.';
-            document.getElementById('team-setup-count-row').classList.toggle('hidden', teamSetupLocked());
             setTeamSetupError('');
             renderTeamSetupRows();
             document.getElementById('team-setup-modal').classList.remove('hidden');
@@ -3110,7 +3258,6 @@
         }
 
         function renderTeamSetupRows() {
-            const locked = teamSetupLocked();
             const count = teamSetupDraft.length;
             document.getElementById('team-setup-count').textContent = String(count);
             document.getElementById('team-setup-minus').disabled = count <= 2;
@@ -3123,7 +3270,7 @@
                         <input type="text" maxlength="60" value="${escapeHTML(t.name)}" aria-label="Tên đội ${i + 1}" placeholder="Tên đội" oninput="teamSetupDraft[${i}].name = this.value"
                             class="flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-slate-300 focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20 outline-none text-base font-semibold text-slate-900">
                         ${members ? `<span class="shrink-0 text-xs font-bold text-slate-500">${members} VĐV</span>` : ''}
-                        ${locked ? '' : `<button type="button" onclick="removeTeamSetupRow(${i})" ${count <= 2 ? 'disabled' : ''} aria-label="Bỏ đội ${i + 1}" class="w-10 h-10 shrink-0 rounded-xl text-rose-600 hover:bg-rose-50 disabled:opacity-30 font-bold">✕</button>`}
+                        <button type="button" onclick="removeTeamSetupRow(${i})" ${count <= 2 ? 'disabled' : ''} aria-label="Bỏ đội ${i + 1}" class="w-10 h-10 shrink-0 rounded-xl text-rose-600 hover:bg-rose-50 disabled:opacity-30 font-bold">✕</button>
                     </div>`;
             }).join('');
         }
@@ -3131,10 +3278,7 @@
         function changeTeamSetupCount(step) {
             if (step < 0 && teamSetupDraft.length > 2) teamSetupDraft.pop();
             if (step > 0 && teamSetupDraft.length < MAX_MLP_TEAMS) {
-                let n = 1;
-                while (teamSetupDraft.some(t => t.id === `TEAM_${n}`)) n++;
-                const t = appState.teams[`TEAM_${n}`] || presetTeam(n);
-                teamSetupDraft.push({ id: `TEAM_${n}`, name: t.name });
+                teamSetupDraft.push(nextTeam(teamSetupDraft));
             }
             renderTeamSetupRows();
             if (step > 0) document.getElementById('team-setup-rows').lastElementChild?.scrollIntoView({ block: 'nearest' });
@@ -3150,39 +3294,10 @@
             event.preventDefault();
             if (!isBtcMode()) { closeTeamSetupModal(); showToast('Chỉ chế độ BTC mới được tạo đội.'); return; }
             const draft = teamSetupDraft.map(t => ({ id: t.id, name: t.name.trim() }));
-            const blank = draft.findIndex(t => !t.name);
-            if (blank >= 0) { setTeamSetupError(`Đội ${blank + 1} chưa có tên.`); return; }
-            const names = draft.map(t => t.name.toLocaleLowerCase('vi'));
-            const dup = names.findIndex((n, i) => names.indexOf(n) !== i);
-            if (dup >= 0) { setTeamSetupError(`Có 2 đội cùng tên "${draft[dup].name}". Hãy đổi tên một đội.`); return; }
-
-            const kept = new Set(draft.map(t => t.id));
-            const lostMembers = () => appState.athletes.filter(a => /^TEAM_/.test(a.teamId || '') && !kept.has(a.teamId));
-            if (!teamSetupLocked() && lostMembers().length && !(await uiConfirm({
-                title: 'Bỏ đội đang có VĐV?',
-                message: `${lostMembers().length} VĐV của đội bị bỏ sẽ về danh sách chưa phân đội.`,
-                confirmText: 'Bỏ đội',
-                danger: true
-            }))) return;
-
-            // Đọc lại trạng thái lúc lưu: máy khác có thể vừa tạo lịch
-            const current = mlpTeamIds();
-            if (teamSetupLocked() && (current.length !== draft.length || current.some(id => !kept.has(id)))) {
-                setTeamSetupError('Giải vừa có lịch thi đấu nên không thêm bớt đội được nữa. Hãy đóng và mở lại.');
-                return;
-            }
-            const teams = {};
-            draft.forEach((t, i) => {
-                teams[t.id] = { ...(appState.teams[t.id] || {}), id: t.id, name: t.name, badge: `ĐỘI THI ĐẤU ${String(i + 1).padStart(2, '0')}` };
-            });
-            appState.teams = teams;
-            appState.athletes.forEach(a => { if (a.teamId && !teams[a.teamId]) a.teamId = ''; });
-            appState.teamsArranged = true;
-            saveState();
+            const result = await commitTeamList(draft, { confirmText: 'Lưu đội' });
+            if (result === false) return;
+            if (result !== true) { setTeamSetupError(result); return; }
             closeTeamSetupModal();
-            populateTeamSelects();
-            syncDynamicSummaries();
-            syncRoleUI();
             showToast(`✅ Đã lưu ${draft.length} đội.`);
         }
 
@@ -3517,16 +3632,21 @@
             const teamList = buildTeamList(teamCount);
             const droppedTeams = mlpTeamIds().length - teamCount;
             const hasMembers = approvedAthletes.some(a => a.teamId && appState.teams[a.teamId]);
-            // Đội tạo sẵn còn trống, chưa có lịch: không có gì để mất nên không cần hỏi lại
-            const willReplace = appState.matches.length > 0 || droppedTeams > 0 || (hasMembers && !keepMembers);
+            // Lịch tạo sẵn đúng các đội này, chưa chấm điểm: chỉ xếp người, giữ nguyên lịch
+            const keepSchedule = () => appState.matches.length > 0 && !hasPlayedMatches() && scheduleMatchesTeams(teamList.map(t => t.id));
+            const scheduleSafe = keepSchedule();
+            // Đội còn trống và không phải thay lịch: không có gì để mất nên không cần hỏi lại
+            const willReplace = (appState.matches.length > 0 && !scheduleSafe) || droppedTeams > 0 || (hasMembers && !keepMembers);
             if (appState.teamsArranged && willReplace && !(await uiConfirm({
                 title: 'Xếp lại đội & lịch thi đấu?',
-                message: `${keepMembers ? `Giữ VĐV đã ở trong đội, xếp VĐV còn lại vào ${teamCount} đội` : `Xếp lại ${approvedAthletes.length} VĐV đã duyệt vào ${teamCount} đội`} và tạo lại lịch vòng tròn.\n${keepMembers ? 'Lịch và tỷ số' : 'Đội hình, lịch và tỷ số'} hiện tại sẽ được thay mới. Tên đội giữ nguyên.${droppedTeams > 0 ? `\nBỏ ${droppedTeams} đội cuối danh sách vì chỉ chọn ${teamCount} đội.` : ''}`,
+                message: `${keepMembers ? `Giữ VĐV đã ở trong đội, xếp VĐV còn lại vào ${teamCount} đội` : `Xếp lại ${approvedAthletes.length} VĐV đã duyệt vào ${teamCount} đội`}${scheduleSafe ? '' : ' và tạo lại lịch vòng tròn'}.\n${scheduleSafe ? 'Đội hình hiện tại sẽ được thay mới. Tên đội và lịch giữ nguyên.' : `${keepMembers ? 'Lịch và tỷ số' : 'Đội hình, lịch và tỷ số'} hiện tại sẽ được thay mới. Tên đội giữ nguyên.`}${droppedTeams > 0 ? `\nBỏ ${droppedTeams} đội cuối danh sách vì chỉ chọn ${teamCount} đội.` : ''}`,
                 confirmText: 'Xếp lại',
                 danger: true
             }))) {
                 return;
             }
+            // Trong lúc hỏi, trận vừa được chấm điểm: không tự ý xóa
+            if (scheduleSafe && !keepSchedule()) { showToast('⚠️ Lịch hoặc tỷ số vừa thay đổi. Hãy bấm lại.'); return; }
 
             const newTeams = {};
             const teamIds = [];
@@ -3611,18 +3731,14 @@
 
             appState.teams = newTeams;
             appState.teamsArranged = true;
-            // MLP cuộn sóng chia bảng (formats.js): lịch vòng tròn trong từng bảng
-            appState.matches = (window.TDF && TDF.waveGroupSchedule && TDF.waveGroupSchedule(teamIds)) || generateRoundRobinMatches(teamIds);
-            if (window.TDF && TDF.getFormat() === 'mlp_standard') {
-                appState.matches = TDF.toTies(appState.matches);
-                appState.fmt = { ...TDF.getFmt(), type: 'mlp_standard' };
-            }
+            const reusedSchedule = scheduleSafe;
+            if (!reusedSchedule) buildScheduleForTeams(teamIds);
 
             saveState();
             populateTeamSelects();
             syncDynamicSummaries();
             syncRoleUI();
-            showToast(`⚡ Đã xếp ${assignedIds.size} VĐV vào ${teamCount} đội & tạo ${appState.matches.length} trận vòng tròn!${reserveCount > 0 ? ` (${reserveCount} VĐV dự bị chưa vào đội)` : ''}`);
+            showToast(`⚡ Đã xếp ${assignedIds.size} VĐV vào ${teamCount} đội${reusedSchedule ? `, giữ lịch ${appState.matches.length} trận đã tạo` : ` & tạo ${appState.matches.length} trận vòng tròn`}!${reserveCount > 0 ? ` (${reserveCount} VĐV dự bị chưa vào đội)` : ''}`);
         }
 
         function ensureTeamCountOption(select, count) {
@@ -3774,9 +3890,9 @@
                 ensureTeamCountOption(countSel, mlpCount);
                 countSel.value = String(mlpCount);
             }
-            // BTC đã tự đưa người vào đội mà chưa có lịch: mặc định giữ nguyên người đã xếp
+            // BTC đã tự đưa người vào đội mà chưa chấm trận nào: mặc định giữ nguyên người đã xếp
             const modeSel = document.getElementById('btc-assign-mode-select');
-            if (modeSel && !modeSel.dataset.touched && !mCount && appState.athletes.some(a => /^TEAM_/.test(a.teamId || '') && appState.teams[a.teamId])) {
+            if (modeSel && !modeSel.dataset.touched && !hasPlayedMatches() && appState.athletes.some(a => /^TEAM_/.test(a.teamId || '') && appState.teams[a.teamId])) {
                 modeSel.value = 'KEEP';
             }
             syncTeamSetupButtons();
@@ -5690,7 +5806,15 @@ ${currentRole === 'GUEST' ? `
             ` : '';
 
             // 3. Khối CÁC ĐỘI THI ĐẤU (khi BTC đã duyệt & chuyển VĐV về đội hoặc xếp đội tự động)
+            const canEditTeams = btcEditable && isMlpTeamFormat() && mlpTeamIds().length >= 2;
+            const teamsBarHtml = canEditTeams ? `
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <button type="button" onclick="addTeam()" class="px-4 py-2.5 rounded-2xl bg-white hover:bg-teal-50 border border-td-primary/40 text-td-dark text-sm font-extrabold">➕ Thêm đội</button>
+                    <button type="button" onclick="createScheduleFromTeams()" class="px-4 py-2.5 rounded-2xl btn-td-orange text-sm font-extrabold">📅 ${appState.matches.length ? 'Tạo lại' : 'Tạo'} lịch cho ${mlpTeamIds().length} đội</button>
+                    <span class="text-sm text-td-textMuted">${appState.matches.length ? `Đang có lịch ${appState.matches.length} trận, xem ở tab Điều hành giải.` : 'Chưa có lịch thi đấu.'}</span>
+                </div>` : '';
             const teamsCardsHtml = (appState.teamsArranged && teamKeys.length >= 2) ? `
+                ${teamsBarHtml}
                 <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
                     ${teamKeys.map(teamId => {
                         const team = appState.teams[teamId];
@@ -5704,7 +5828,8 @@ ${currentRole === 'GUEST' ? `
                         const statusBadge = `<span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold">${members.length} VĐV (${maleCount} Nam · ${femaleCount} Nữ)</span>`;
 
                         const renameBtn = btcEditable
-                            ? `<button type="button" onclick="renameTeam('${teamId}')" title="Đổi tên đội" class="text-xs text-slate-400 hover:text-td-primary">✏️</button>`
+                            ? `<button type="button" onclick="renameTeam('${teamId}')" title="Đổi tên đội" class="p-2 text-sm text-slate-400 hover:text-td-primary">✏️</button>
+                               ${canEditTeams ? `<button type="button" onclick="deleteTeam('${teamId}')" title="Xóa đội" aria-label="Xóa đội ${escapeHTML(team.name)}" class="p-2 text-sm opacity-70 hover:opacity-100">🗑️</button>` : ''}`
                             : '';
 
                         const rowsHtml = members.map((m, idx) => renderAthleteRowCard(m, idx, members.length, btcEditable)).join('');
@@ -6859,7 +6984,7 @@ ${currentRole === 'GUEST' ? `
         });
     </script>
     <!-- Đổi số v= mỗi lần sửa formats.js để trình duyệt / Zalo tải bản mới ngay -->
-    <script src="formats.js?v=20261221-5"></script>
+    <script src="formats.js?v=20261224-1"></script>
     <script src="referee.js?v=20261213-2"></script>
     <script src="posters.js?v=20261224-4"></script>
 </body>
