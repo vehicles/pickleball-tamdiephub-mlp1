@@ -800,6 +800,10 @@
                             📥 Xuất danh sách (CSV)
                         </button>
 
+                        <button type="button" id="btn-export-team-posters" onclick="TeamPosters.open()" class="hidden px-4 py-2.5 rounded-2xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold shadow-xs">
+                            🖼️ Xuất ảnh đội
+                        </button>
+
                         <a href="#dang-ky" onclick="switchPageView('register'); return false;" id="btn-teams-add-athlete" class="px-5 py-2.5 rounded-2xl btn-td-orange text-xs sm:text-sm font-bold shadow-md">
                             + Thêm VĐV mới
                         </a>
@@ -5418,6 +5422,7 @@ ${currentRole === 'GUEST' ? `
             const btcEditable = isBtcMode();
             athleteDupMap = btcEditable ? buildAthleteDupMap() : new Map();
             const teamKeys = Object.keys(appState.teams);
+            document.getElementById('btn-export-team-posters')?.classList.toggle('hidden', !(btcEditable && window.TeamPosters && TeamPosters.hasTeams()));
 
             const pendingList = appState.athletes
                 .filter(a => a.pendingApproval)
@@ -5502,6 +5507,7 @@ ${currentRole === 'GUEST' ? `
                                         <span class="px-2.5 py-0.5 rounded-full bg-teal-50 text-td-dark border border-td-primary/30 text-xs font-mono font-extrabold">
                                             Tổng trình: ${rStats.total} (TB: ${rStats.avg})
                                         </span>
+                                        ${btcEditable && window.TeamPosters && members.length ? `<button type="button" onclick="TeamPosters.open('${escapeHTML(teamId)}')" class="px-3 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold">🖼️ Ảnh đội</button>` : ''}
                                     </div>
                                 </div>
                                 <div class="space-y-2.5">
@@ -6638,5 +6644,6 @@ ${currentRole === 'GUEST' ? `
     <!-- Đổi số v= mỗi lần sửa formats.js để trình duyệt / Zalo tải bản mới ngay -->
     <script src="formats.js?v=20261221-5"></script>
     <script src="referee.js?v=20261213-2"></script>
+    <script src="posters.js?v=20261224-3"></script>
 </body>
 </html>
