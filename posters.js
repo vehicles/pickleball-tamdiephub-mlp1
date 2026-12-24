@@ -613,6 +613,7 @@
     }
 
     function open(teamId) {
+        if (!isBtcMode()) { showToast('🔒 Chỉ BTC mới xuất được ảnh đội.'); return; }
         if (!hasTeams()) { showToast('Chưa có danh sách đội. BTC xếp đội xong mới xuất được ảnh.'); return; }
         const box = modal(), ids = teamIds();
         current = ids.includes(teamId) ? teamId : ids[0];
