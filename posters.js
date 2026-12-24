@@ -8,9 +8,11 @@
     const GENERAL = '__giai__';
     const POSTER = '"Barlow Condensed", "Be Vietnam Pro", "Arial Narrow", Arial, sans-serif';
     const TEXT = '"Be Vietnam Pro", "Segoe UI", Arial, sans-serif';
+    // Màu chủ đạo của giải, lấy từ backdrop: xanh ngọc đậm, xanh ngọc sáng, xanh navy
+    const MAIN = '20,96,126', LIGHT = '23,131,153', NAVY = '17,61,99';
     const LOGO = 'td_hub-removebg-preview.png';
-    const CO_DONG_BG = 'poster-co-dong.jpg?v=2';
-    const TEAM_BG = 'poster-ra-mat.jpg?v=1';
+    const CO_DONG_BG = 'poster-co-dong.jpg?v=3';
+    const TEAM_BG = 'poster-ra-mat.jpg?v=2';
     // Hình người màu đen (cao 1,3 m tính từ đùi lên đỉnh đầu): nam 0 và 2, nữ 1 và 3
     const FIGURES = [0, 1, 2, 3].map(i => `poster-nguoi-${i}.webp?v=1`);
     const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0';
@@ -116,13 +118,13 @@
     async function renderCoDong(teamId) {
         const [bg, logo] = await Promise.all([loadCanvasImage(CO_DONG_BG), loadCanvasImage(LOGO), loadFonts()]);
         const [canvas, ctx] = newCanvas();
-        ctx.fillStyle = '#0A3A66'; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = `rgb(${MAIN})`; ctx.fillRect(0, 0, W, H);
         if (bg) drawCover(ctx, bg, 0, 0, W, H);
 
         // Dải giữa làm nền cho chữ, vẫn thấy cảnh phía sau
         const PX = 236, PW = W - PX * 2, CX = W / 2, TW = PW - 44;
         const panel = ctx.createLinearGradient(0, 0, 0, H);
-        panel.addColorStop(0, 'rgba(10,38,88,.84)'); panel.addColorStop(0.45, 'rgba(8,72,120,.56)'); panel.addColorStop(1, 'rgba(8,36,86,.90)');
+        panel.addColorStop(0, `rgba(${MAIN},.90)`); panel.addColorStop(0.45, `rgba(${MAIN},.66)`); panel.addColorStop(1, `rgba(${MAIN},.94)`);
         ctx.fillStyle = panel; ctx.fillRect(PX, 0, PW, H);
         drawQuestion(ctx, 104, 446, 190);
         drawQuestion(ctx, 984, 392, 190);
@@ -283,12 +285,12 @@
             for (let x = -20; x <= W + 20; x += 20) ctx[x < 0 ? 'moveTo' : 'lineTo'](x, edge(x, off));
         };
         const mist = ctx.createLinearGradient(0, y0 - 190, 0, y0 + 10);
-        mist.addColorStop(0, 'rgba(8,44,98,0)'); mist.addColorStop(1, 'rgba(8,44,98,.95)');
+        mist.addColorStop(0, `rgba(${MAIN},0)`); mist.addColorStop(1, `rgba(${MAIN},.95)`);
         ctx.fillStyle = mist; ctx.fillRect(0, y0 - 190, W, 210);
 
         curve(0); ctx.lineTo(W + 20, H); ctx.lineTo(-20, H); ctx.closePath();
         const g = ctx.createLinearGradient(0, y0 - 200, 0, H);
-        g.addColorStop(0, '#0C6F92'); g.addColorStop(0.42, '#0B3F7A'); g.addColorStop(1, '#0A2657');
+        g.addColorStop(0, `rgb(${LIGHT})`); g.addColorStop(0.45, `rgb(${MAIN})`); g.addColorStop(1, '#124F6F');
         ctx.fillStyle = g; ctx.fill();
 
         ctx.save(); ctx.clip();
@@ -303,15 +305,15 @@
             }
             ctx.lineTo(W + 60, H); ctx.closePath(); ctx.fillStyle = color; ctx.fill();
         };
-        ridge(1235, 3, 170, 190, 'rgba(32,140,168,.26)');
-        ridge(1275, 8, 120, 150, 'rgba(6,30,72,.55)');
+        ridge(1235, 3, 170, 190, `rgba(${LIGHT},.38)`);
+        ridge(1275, 8, 120, 150, `rgba(${NAVY},.42)`);
         ctx.restore();
 
         // Dải lụa: nhiều nét mảnh sát nhau, đậm ở hai mép, mờ dần vào giữa
         const N = 54;
         for (let i = 0; i < N; i++) {
             const t = i / (N - 1);
-            const color = t < 0.24 ? '200,222,58' : t < 0.36 ? '255,152,52' : t < 0.75 ? '32,160,186' : '22,96,150';
+            const color = t < 0.24 ? '200,222,58' : t < 0.36 ? '255,152,52' : t < 0.75 ? LIGHT : MAIN;
             const a = t < 0.36 ? 1 : 0.95 * (1 - t) + 0.2;
             const s = ctx.createLinearGradient(0, 0, W, 0);
             s.addColorStop(0, `rgba(${color},${a})`); s.addColorStop(0.30, `rgba(${color},${a * 0.5})`); s.addColorStop(0.5, `rgba(${color},${t < 0.24 ? 0.7 : 0})`);
@@ -339,7 +341,7 @@
         ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fillStyle = goldFill(ctx, cy - r, cy + r); ctx.fill();
         ctx.shadowColor = 'transparent';
         ctx.beginPath(); ctx.arc(cx, cy, r - Math.max(4, r * 0.05), 0, 7); ctx.clip();
-        ctx.fillStyle = '#0A3B78'; ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+        ctx.fillStyle = `rgb(${NAVY})`; ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
         if (photo) drawCover(ctx, photo, cx - r, cy - r, r * 2, r * 2);
         ctx.restore();
         if (!photo) drawQuestion(ctx, cx, cy, r * 1.3);
@@ -441,7 +443,7 @@
 
         const [canvas, ctx] = newCanvas();
         const BASE = 862; // chân nhóm ảnh, dưới đó là phần chữ
-        ctx.fillStyle = '#0B5F93'; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = `rgb(${MAIN})`; ctx.fillRect(0, 0, W, H);
         if (bg) drawCover(ctx, bg, 0, 0, W, H);
         const framed = real && (!cut || cutFailed);
         if (!real) drawFigureGroup(ctx, figures, people, BASE);
@@ -470,7 +472,7 @@
             ctx.beginPath();
             ctx.moveTo(bx, by); ctx.lineTo(bx + bw, by); ctx.lineTo(bx + bw - 24, by + bh / 2); ctx.lineTo(bx + bw, by + bh);
             ctx.lineTo(bx, by + bh); ctx.lineTo(bx + 24, by + bh / 2); ctx.closePath(); ctx.fill();
-            centerText(ctx, label, CX, by + 42, { size: 38, maxW: bw - 80, fill: '#0A3B78', shadow: false });
+            centerText(ctx, label, CX, by + 42, { size: 38, maxW: bw - 80, fill: `rgb(${NAVY})`, shadow: false });
         }
 
         // Thời gian, địa điểm (trái) và mã QR trang giải (phải)
@@ -489,7 +491,7 @@
         if (window.qrcode) {
             const { n, isDark } = buildQrMatrix(eventUrl());
             canvasRoundRect(ctx, qx - 232, qy + 16, 250, QS - 32, 16);
-            ctx.fillStyle = '#0D8C9C'; ctx.fill();
+            ctx.fillStyle = `rgb(${NAVY})`; ctx.fill();
             centerText(ctx, 'QUÉT MÃ QR', qx - 118, qy + 56, { size: 36, maxW: 200, shadow: false });
             centerText(ctx, 'Xem đội, lịch đấu, tỷ số', qx - 118, qy + 82, { size: 18, maxW: 206, font: TEXT, weight: 600, shadow: false });
             canvasRoundRect(ctx, qx, qy, QS, QS, 12);
