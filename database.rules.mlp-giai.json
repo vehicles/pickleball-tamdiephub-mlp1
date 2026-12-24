@@ -32,8 +32,8 @@
           ".read": true,
           ".write": "auth != null && (root.child('tam_diep_admins').child(auth.uid).val() === true || root.child('mlp_referees').child(auth.uid).val() === true)",
           "$athId": {
-            ".write": "!data.exists() && newData.exists() && root.child('mlp_giai').child($eid).child('cup').child('rosterLocked').val() !== true",
-            ".validate": "newData.hasChildren(['id', 'name']) && newData.child('id').val() === $athId",
+            ".write": "!data.exists() && newData.exists() && root.child('mlp_giai').child($eid).child('cup').child('rosterLocked').val() !== true && !root.child('mlp_giai').child($eid).child('private').child('roster_ids').child($athId).exists()",
+            ".validate": "$athId.matches(/^[A-Za-z0-9_-]{1,120}$/) && newData.hasChildren(['id', 'name']) && newData.child('id').val() === $athId",
             "name": {
               ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 100"
             },
@@ -41,7 +41,7 @@
               ".validate": false
             },
             "avatar": {
-              ".validate": "newData.isString() && newData.val().length <= 150000"
+              ".validate": "newData.isString() && newData.val().length <= 150000 && newData.val().matches(/^(data:image\\/(png|jpg|jpeg|webp|gif);base64,[A-Za-z0-9+\\/=]+)?$/)"
             },
             "rating": {
               ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10"
@@ -73,7 +73,7 @@
               ".validate": "newData.isNumber() && newData.val() >= 1.5 && newData.val() <= 6"
             },
             "avatar": {
-              ".validate": "newData.isString() && newData.val().length <= 150000"
+              ".validate": "newData.isString() && newData.val().length <= 150000 && newData.val().matches(/^(data:image\\/(png|jpg|jpeg|webp|gif);base64,[A-Za-z0-9+\\/=]+)?$/)"
             },
             "updatedAt": {
               ".validate": "newData.isNumber()"
@@ -113,7 +113,7 @@
           ".write": "auth != null && root.child('tam_diep_admins').child(auth.uid).val() === true",
           "athlete_phones": {
             "$athId": {
-              ".write": "!data.exists() && newData.exists()",
+              ".write": "!data.exists() && newData.exists() && !root.child('mlp_giai').child($eid).child('private').child('roster_ids').child($athId).exists() && !root.child('mlp_giai').child($eid).child('registrations').child($athId).exists() && newData.parent().parent().parent().child('registrations').child($athId).exists()",
               ".validate": "newData.isString() && newData.val().length <= 20"
             }
           }

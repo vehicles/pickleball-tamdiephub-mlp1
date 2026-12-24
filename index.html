@@ -1693,6 +1693,11 @@
             };
         }
 
+        // Mã VĐV được ghép vào nút bấm và đường dẫn dữ liệu: bỏ hồ sơ có mã chứa ký tự lạ (chèn mã độc)
+        function hasSafeId(rec) {
+            return Boolean(rec) && /^[A-Za-z0-9_-]{1,120}$/.test(String(rec.id || ''));
+        }
+
         function loadState() {
             try {
                 const raw = localStorage.getItem(STORAGE_KEY);
@@ -1705,6 +1710,7 @@
                         parsed.matches = Array.isArray(parsed.matches) ? parsed.matches : [];
                         parsed.waveInterval = Math.max(1, Math.min(30, Number(parsed.waveInterval) || 5));
                         parsed.targetScore = Math.max(11, Math.min(150, Number(parsed.targetScore) || 45));
+                        parsed.athletes = parsed.athletes.filter(hasSafeId);
                         parsed.athletes.forEach((a, idx) => {
                             if (typeof a.rating !== 'number' || isNaN(a.rating)) {
                                 a.rating = parseFloat(a.rating) || 3.00;
@@ -1750,6 +1756,8 @@
         // Giải theo sự kiện: toàn bộ dữ liệu nằm dưới mlp_giai/<mã sự kiện>/... (xem database.rules.mlp-giai.json)
         const FB_NODE_PATH = MLP_EVENT_ROOT ? `${MLP_EVENT_ROOT}/cup` : 'mlp_tam_diep_cup_v5';
         const REG_NODE_PATH = MLP_EVENT_ROOT ? `${MLP_EVENT_ROOT}/registrations` : 'mlp_registrations_v5';            // đăng ký của khách (chỉ được tạo mới)
+        // Mã các VĐV đã vào danh sách giải: Rules dựa vào đây để không cho khách gắn SĐT vào hồ sơ có sẵn (chỉ BTC đọc / ghi)
+        const ROSTER_IDS_PATH = MLP_EVENT_ROOT ? `${MLP_EVENT_ROOT}/private/roster_ids` : 'mlp_private/roster_ids';
         const PRIVATE_PHONES_PATH = MLP_EVENT_ROOT ? `${MLP_EVENT_ROOT}/private/athlete_phones` : 'mlp_private/athlete_phones';  // SĐT, chỉ BTC đọc được
         // Chỉ mục SĐT đã dùng trong giải: <SĐT> = true. Không liệt kê được; ai biết đúng số mới tra được số đó đã đăng ký chưa.
         const PHONE_INDEX_PATH = MLP_EVENT_ROOT ? `${MLP_EVENT_ROOT}/phone_index` : 'mlp_phone_index';
@@ -2175,11 +2183,46 @@
             return keep;
         }
 
+        // Các mã trong danh sách giải chưa được đánh dấu ở nhánh roster_ids
+        const markedRosterIds = new Set();
+        function rosterMarkUpdates(athletes) {
+            const updates = {};
+            if (!isBtcMode()) return updates;
+            (athletes || []).forEach(a => {
+                if (hasSafeId(a) && !markedRosterIds.has(a.id)) updates[`${ROSTER_IDS_PATH}/${a.id}`] = true;
+            });
+            return updates;
+        }
+        function rememberRosterMarks(updates) {
+            Object.keys(updates).forEach(k => {
+                if (k.startsWith(`${ROSTER_IDS_PATH}/`)) markedRosterIds.add(k.slice(ROSTER_IDS_PATH.length + 1));
+            });
+        }
+
+        // BTC đăng nhập: đánh dấu các VĐV đã có trong danh sách chính từ trước (hoặc do Trọng tài đồng bộ lên)
+        async function syncRosterMarks() {
+            try {
+                const [marks, saved] = await Promise.all([
+                    fbRest('GET', ROSTER_IDS_PATH),
+                    fbRest('GET', `${FB_NODE_PATH}/athletes`)
+                ]);
+                markedRosterIds.clear();
+                Object.keys(marks || {}).forEach(id => markedRosterIds.add(id));
+                const updates = rosterMarkUpdates(Object.values(saved || {}));
+                if (!Object.keys(updates).length) return;
+                await fbRest('PATCH', '', updates);
+                rememberRosterMarks(updates);
+            } catch (err) {
+                console.error('Roster marks error:', err);
+            }
+        }
+
         async function loadPrivatePhones() {
             if (!isBtcMode()) {
                 privateAthletePhones = {};
                 return;
             }
+            syncRosterMarks();
             let indexBefore = null;
             if (!phoneIndexReconciled) {
                 try {
@@ -2363,13 +2406,15 @@
                     athletes: (appState.athletes || []).map(stripPhoneV3),
                     updatedAt: new Date().toISOString()
                 };
-                const updates = buildMainStateUpdates(payload);
+                const rosterMarks = rosterMarkUpdates(payload.athletes);
+                const updates = { ...buildMainStateUpdates(payload), ...rosterMarks };
                 // Đăng ký đã nằm trong danh sách chính thì dọn khỏi nhánh chờ
                 (appState.athletes || []).forEach(a => {
                     if (a && remoteRegistrations[a.id]) updates[`${REG_NODE_PATH}/${a.id}`] = null;
                     if (a && remoteAthleteEdits[a.id]) updates[`${SELF_EDITS_PATH}/${a.id}`] = null;
                 });
                 await fbRest('PATCH', '', updates);
+                rememberRosterMarks(rosterMarks);
                 (appState.athletes || []).forEach(a => { if (a) delete remoteAthleteEdits[a.id]; });
                 const keepLive = lastRemoteMain && lastRemoteMain.live;
                 lastRemoteMain = JSON.parse(JSON.stringify(payload)); // bản sao riêng, không dùng chung đối tượng với appState
@@ -2412,11 +2457,11 @@
             const baseAthletes = Array.isArray(remoteData.athletes)
                 ? remoteData.athletes
                 : (remoteData.athletes ? Object.values(remoteData.athletes) : []);
-            const athletes = baseAthletes.filter(Boolean).map(stripPhoneV3);
+            const athletes = baseAthletes.filter(hasSafeId).map(stripPhoneV3);
             const known = new Set(athletes.map(a => a.id));
             const idTs = (r) => Number(String(r.id || '').replace(/\D/g, '')) || 0;
             Object.values(remoteRegistrations || {})
-                .filter(r => r && r.id && !known.has(r.id))
+                .filter(r => hasSafeId(r) && !known.has(r.id))
                 .sort((a, b) => idTs(a) - idTs(b))
                 .forEach(r => {
                     athletes.push({
@@ -3158,7 +3203,7 @@
             }
             const list = Object.entries(players || {})
                 .map(([key, p]) => (p && typeof p === 'object') ? { ...p, id: String(p.id || key) } : null)
-                .filter(p => p && p.status === 'approved' && String(p.name || '').trim());
+                .filter(p => hasSafeId(p) && p.status === 'approved' && String(p.name || '').trim());
             // VĐV đã tự đăng ký (điền tay) trùng cả SĐT lẫn tên với hồ sơ Hub: gắn vào hồ sơ Hub, không thêm người mới
             let linked = 0;
             try {
@@ -3966,7 +4011,7 @@
         }
 
         function getAthleteAvatarSrc(ath) {
-            if (ath && ath.avatar && ath.avatar.startsWith('data:image/')) return ath.avatar;
+            if (ath && typeof ath.avatar === 'string' && SAFE_IMAGE_DATA_URL.test(ath.avatar)) return ath.avatar;
             const hubId = safeHubId(ath);
             if (hubId) {
                 const cached = hubAvatarCache.get(hubId);
@@ -4279,7 +4324,7 @@
             const data = await fbRest('GET', 'tam_diep_players');
             hubPlayersForReg = Object.entries(data || {})
                 .map(([key, p]) => (p && typeof p === 'object') ? { ...p, id: String(p.id || key) } : null)
-                .filter(p => p && p.status === 'approved' && String(p.name || '').trim())
+                .filter(p => hasSafeId(p) && p.status === 'approved' && String(p.name || '').trim())
                 .map(p => {
                     const r = Number(p.tdScore ?? p.score ?? p.refScore);
                     return {
