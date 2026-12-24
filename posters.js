@@ -1,7 +1,7 @@
 // ==================== ẢNH ĐỘI ĐỂ ĐĂNG ZALO / FACEBOOK ====================
 // Sau khi có danh sách đội: mỗi đội xuất được 2 ảnh 1080×1350.
 //   1. Ảnh cổ động "Mang màu áo ... đến giải"
-//   2. Ảnh ra mắt đội: ảnh các VĐV tách nền, ghép thành một nhóm
+//   2. Ảnh ra mắt đội: mỗi VĐV là một hình người màu đen có dấu ?, hoặc ảnh thật đã tách nền nếu người dùng bật
 // Mọi chữ lấy từ giải đang mở. Ảnh VĐV được tách nền ngay trên máy người dùng, không gửi đi đâu.
 (function () {
     const W = 1080, H = 1350;
@@ -9,7 +9,10 @@
     const POSTER = '"Barlow Condensed", "Be Vietnam Pro", "Arial Narrow", Arial, sans-serif';
     const TEXT = '"Be Vietnam Pro", "Segoe UI", Arial, sans-serif';
     const LOGO = 'td_hub-removebg-preview.png';
-    const CO_DONG_BG = 'poster-co-dong.jpg?v=1';
+    const CO_DONG_BG = 'poster-co-dong.jpg?v=2';
+    const TEAM_BG = 'poster-ra-mat.jpg?v=1';
+    // Hình người màu đen (cao 1,3 m tính từ đùi lên đỉnh đầu): nam 0 và 2, nữ 1 và 3
+    const FIGURES = [0, 1, 2, 3].map(i => `poster-nguoi-${i}.webp?v=1`);
     const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0';
     const MP_MODELS = 'https://storage.googleapis.com/mediapipe-models';
     const MP_TIMEOUT = 40000;
@@ -98,6 +101,17 @@
         ctx.drawImage(logo, cx - logo.width * r / 2, cy - logo.height * r / 2, logo.width * r, logo.height * r);
     }
 
+    function drawQuestion(ctx, cx, cy, size) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.font = `700 ${Math.round(size)}px ${POSTER}`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+        ctx.shadowColor = 'rgba(255,214,90,.55)'; ctx.shadowBlur = size * 0.16;
+        ctx.fillStyle = goldFill(ctx, -size * 0.36, size * 0.36);
+        ctx.fillText('?', 0, size * 0.35);
+        ctx.restore();
+    }
+
     // ---------- Ảnh 1: cổ động ----------
     async function renderCoDong(teamId) {
         const [bg, logo] = await Promise.all([loadCanvasImage(CO_DONG_BG), loadCanvasImage(LOGO), loadFonts()]);
@@ -108,8 +122,10 @@
         // Dải giữa làm nền cho chữ, vẫn thấy cảnh phía sau
         const PX = 236, PW = W - PX * 2, CX = W / 2, TW = PW - 44;
         const panel = ctx.createLinearGradient(0, 0, 0, H);
-        panel.addColorStop(0, 'rgba(8,38,92,.86)'); panel.addColorStop(0.45, 'rgba(6,66,120,.52)'); panel.addColorStop(1, 'rgba(7,34,84,.90)');
+        panel.addColorStop(0, 'rgba(10,38,88,.84)'); panel.addColorStop(0.45, 'rgba(8,72,120,.56)'); panel.addColorStop(1, 'rgba(8,36,86,.90)');
         ctx.fillStyle = panel; ctx.fillRect(PX, 0, PW, H);
+        drawQuestion(ctx, 104, 446, 190);
+        drawQuestion(ctx, 984, 392, 190);
 
         drawLogo(ctx, logo, CX, 104, 150);
         const general = teamId === GENERAL || !appState.teams[teamId];
@@ -242,38 +258,22 @@
     }
 
     // ---------- Ảnh 2: ra mắt đội ----------
-    function drawTeamBackground(ctx) {
-        const g = ctx.createLinearGradient(0, 0, W, H * 0.8);
-        g.addColorStop(0, '#0D8C9C'); g.addColorStop(0.45, '#0B5F93'); g.addColorStop(1, '#0A2F6B');
-        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-        const glow = (x, y, r, color) => {
-            const rg = ctx.createRadialGradient(x, y, 0, x, y, r);
-            rg.addColorStop(0, color); rg.addColorStop(1, 'rgba(0,0,0,0)');
-            ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
-        };
-        glow(W / 2, 520, 620, 'rgba(150,240,235,.62)');
-        glow(120, 760, 420, 'rgba(255,205,90,.34)');
-        glow(980, 240, 420, 'rgba(60,190,215,.40)');
-        // Tia sáng
-        ctx.save();
-        ctx.translate(W / 2, 560);
-        for (let i = 0; i < 26; i++) {
-            ctx.rotate(Math.PI * 2 / 26);
-            const rg = ctx.createLinearGradient(0, 0, 0, -900);
-            rg.addColorStop(0, 'rgba(255,255,255,0)'); rg.addColorStop(0.45, `rgba(255,255,255,${i % 3 ? 0.05 : 0.11})`); rg.addColorStop(1, 'rgba(255,255,255,0)');
-            ctx.fillStyle = rg;
-            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-46, -900); ctx.lineTo(46, -900); ctx.closePath(); ctx.fill();
-        }
-        ctx.restore();
-        // Lưới chấm hai góc
-        ctx.fillStyle = 'rgba(190,245,245,.55)';
-        for (let i = 0; i < 16; i++) for (let j = 0; j < 16; j++) {
-            const r = 3.4 - (i + j) * 0.2;
-            if (r <= 0.3) continue;
-            ctx.beginPath(); ctx.arc(W - 14 - i * 17, 14 + j * 17, r, 0, 7); ctx.fill();
-            ctx.beginPath(); ctx.arc(14 + i * 17, 14 + j * 17, r, 0, 7); ctx.fill();
+    // Hình người màu đen; M là số điểm ảnh ứng với 1 m, top là đỉnh đầu
+    function drawFigure(ctx, figures, x, top, M, ath, i, front = false) {
+        const female = ath.gender === 'Nữ';
+        // Người hàng trước không giơ vợt cao để khỏi che dấu ? của hàng sau
+        const img = figures[front ? (female ? 1 : 2) : (female ? 1 : 0) + ((i >> 1) & 1) * 2];
+        const h = M * 1.3, w = h * 5 / 6, y = top - M * 0.165;
+        if (img) {
+            ctx.save();
+            ctx.translate(x, 0);
+            if ((i + (i >> 2)) & 1) ctx.scale(-1, 1);
+            ctx.shadowColor = 'rgba(130,235,235,.45)'; ctx.shadowBlur = 16;
+            ctx.drawImage(img, -w / 2, y, w, h);
+            ctx.restore();
         }
     }
+    const figureQuestion = (ctx, x, top, M) => drawQuestion(ctx, x, top + M * 0.405, M * 0.30);
 
     // Phần dưới: nền xanh navy, dải lụa hai bên, núi đá vôi Tam Điệp
     function drawTeamForeground(ctx, y0) {
@@ -288,7 +288,7 @@
 
         curve(0); ctx.lineTo(W + 20, H); ctx.lineTo(-20, H); ctx.closePath();
         const g = ctx.createLinearGradient(0, y0 - 200, 0, H);
-        g.addColorStop(0, '#0B6C93'); g.addColorStop(0.42, '#0A3B78'); g.addColorStop(1, '#071F4E');
+        g.addColorStop(0, '#0C6F92'); g.addColorStop(0.42, '#0B3F7A'); g.addColorStop(1, '#0A2657');
         ctx.fillStyle = g; ctx.fill();
 
         ctx.save(); ctx.clip();
@@ -311,10 +311,10 @@
         const N = 54;
         for (let i = 0; i < N; i++) {
             const t = i / (N - 1);
-            const color = t < 0.16 ? '255,226,122' : t < 0.24 ? '201,221,58' : t < 0.7 ? '64,214,214' : '38,140,196';
-            const a = t < 0.24 ? 0.95 : 0.75 * (1 - t) + 0.12;
+            const color = t < 0.24 ? '200,222,58' : t < 0.36 ? '255,152,52' : t < 0.75 ? '32,160,186' : '22,96,150';
+            const a = t < 0.36 ? 1 : 0.95 * (1 - t) + 0.2;
             const s = ctx.createLinearGradient(0, 0, W, 0);
-            s.addColorStop(0, `rgba(${color},${a})`); s.addColorStop(0.30, `rgba(${color},${a * 0.5})`); s.addColorStop(0.5, `rgba(${color},${t < 0.16 ? 0.55 : 0})`);
+            s.addColorStop(0, `rgba(${color},${a})`); s.addColorStop(0.30, `rgba(${color},${a * 0.5})`); s.addColorStop(0.5, `rgba(${color},${t < 0.24 ? 0.7 : 0})`);
             s.addColorStop(0.70, `rgba(${color},${a * 0.5})`); s.addColorStop(1, `rgba(${color},${a})`);
             ctx.beginPath();
             for (let x = -20; x <= W + 20; x += 20) {
@@ -333,36 +333,7 @@
         return [back, mid, n - back - mid];
     }
 
-    function initialsOf(name) {
-        const p = String(name || '').trim().split(/\s+/);
-        return upper((p.length > 1 ? p[p.length - 2][0] : '') + (p[p.length - 1] || '?')[0]);
-    }
-
-    // VĐV chưa có ảnh: hình bán thân kèm chữ cái đầu của tên
-    function drawBust(ctx, cx, cy, F, ath) {
-        const g = ctx.createLinearGradient(0, cy - F, 0, cy + F * 2);
-        g.addColorStop(0, '#13A3AE'); g.addColorStop(1, '#0A3B78');
-        ctx.save();
-        ctx.fillStyle = g; ctx.strokeStyle = '#F3CE62'; ctx.lineWidth = Math.max(3, F * 0.03);
-        // Một đường liền: vai, cổ, đầu
-        const X = (k) => cx + F * k, Y = (k) => cy + F * k;
-        ctx.shadowColor = 'rgba(3,28,66,.55)'; ctx.shadowBlur = 20;
-        ctx.beginPath();
-        ctx.moveTo(X(-1.1), Y(2.2));
-        ctx.bezierCurveTo(X(-1.1), Y(1.05), X(-0.85), Y(0.98), X(-0.24), Y(0.82));
-        ctx.lineTo(X(-0.24), Y(0.5));
-        ctx.bezierCurveTo(X(-0.72), Y(0.2), X(-0.62), Y(-0.7), X(0), Y(-0.7));
-        ctx.bezierCurveTo(X(0.62), Y(-0.7), X(0.72), Y(0.2), X(0.24), Y(0.5));
-        ctx.lineTo(X(0.24), Y(0.82));
-        ctx.bezierCurveTo(X(0.85), Y(0.98), X(1.1), Y(1.05), X(1.1), Y(2.2));
-        ctx.fill(); ctx.shadowColor = 'transparent'; ctx.stroke();
-        ctx.fillStyle = '#FFE27A'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.font = `700 ${Math.round(F * 0.5)}px ${POSTER}`;
-        ctx.fillText(initialsOf(ath.name), cx, cy - F * 0.06);
-        ctx.restore();
-    }
-
-    function drawCirclePhoto(ctx, photo, cx, cy, r, ath) {
+    function drawCirclePhoto(ctx, photo, cx, cy, r) {
         ctx.save();
         ctx.shadowColor = 'rgba(2,20,45,.5)'; ctx.shadowBlur = 22; ctx.shadowOffsetY = 8;
         ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fillStyle = goldFill(ctx, cy - r, cy + r); ctx.fill();
@@ -370,15 +341,30 @@
         ctx.beginPath(); ctx.arc(cx, cy, r - Math.max(4, r * 0.05), 0, 7); ctx.clip();
         ctx.fillStyle = '#0A3B78'; ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
         if (photo) drawCover(ctx, photo, cx - r, cy - r, r * 2, r * 2);
-        else {
-            ctx.fillStyle = '#FFE27A'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            ctx.font = `700 ${Math.round(r * 0.9)}px ${POSTER}`;
-            ctx.fillText(initialsOf(ath.name), cx, cy + r * 0.05);
-        }
         ctx.restore();
+        if (!photo) drawQuestion(ctx, cx, cy, r * 1.3);
     }
 
-    function drawGroup(ctx, people, bottom) {
+    // Nhóm hình người màu đen: hàng sau cao hơn, đứng so le để thấy đủ dấu ?
+    function drawFigureGroup(ctx, figures, people, bottom) {
+        const rows = groupRows(people.length);
+        const M = Math.min({ 1: 600, 2: 420, 3: 316 }[rows.length], 1000 / Math.max(...rows) / 0.44);
+        let idx = 0;
+        rows.forEach((count, r) => {
+            const gap = Math.min(M * 0.74, 980 / count);
+            const top = bottom - M * 0.98 - (rows.length - 1 - r) * M * 0.58;
+            const line = people.slice(idx, idx + count).map((p, i) => {
+                const off = i - (count - 1) / 2;
+                return { p, off: Math.abs(off), x: W / 2 + off * gap, top: top + (count > 1 ? M * 0.10 * Math.pow(Math.abs(off) / ((count - 1) / 2), 2) : 0) };
+            });
+            idx += count;
+            line.sort((a, b) => b.off - a.off).forEach(({ p, x, top: y }) => drawFigure(ctx, figures, x, y, M, p.ath, p.i, r > 0));
+            // Dấu ? vẽ sau cả hàng để vợt người bên cạnh không che mất
+            line.forEach(({ x, top: y }) => figureQuestion(ctx, x, y, M));
+        });
+    }
+
+    function drawGroup(ctx, figures, people, bottom) {
         const rows = groupRows(people.length);
         const caps = { 1: 235, 2: 172, 3: 126 };
         const F = Math.min(caps[rows.length], 1000 / Math.max(...rows) / 1.2);
@@ -396,8 +382,11 @@
             // Vẽ từ ngoài vào giữa để người đứng giữa ở trên cùng
             line.sort((a, b) => b.off - a.off).forEach(({ p, x, y: cy }) => {
                 if (!p.cut) {
-                    if (p.photo) drawCirclePhoto(ctx, p.photo, x, cy + F * 0.1, F * 0.82, p.ath);
-                    else drawBust(ctx, x, cy, F * 0.95, p.ath);
+                    if (p.photo) drawCirclePhoto(ctx, p.photo, x, cy + F * 0.1, F * 0.82);
+                    else {
+                        drawFigure(ctx, figures, x, cy - F * 0.7, F * 4.4, p.ath, p.i);
+                        figureQuestion(ctx, x, cy - F * 0.7, F * 4.4);
+                    }
                     return;
                 }
                 const { img, face } = p.cut;
@@ -422,23 +411,26 @@
             for (let i = 0; i < count; i++) {
                 const p = people[idx++];
                 const x = W / 2 + (i - (count - 1) / 2) * gap, y = y0 + row * dy;
-                drawCirclePhoto(ctx, p.photo, x, y, r, p.ath);
+                drawCirclePhoto(ctx, p.photo, x, y, r);
                 centerText(ctx, upper(p.ath.name), x, y + r + 34, { size: 30, maxW: gap - 12, fill: '#fff' });
             }
         });
     }
 
-    async function renderRaMat(teamId, { cut = true } = {}) {
+    // real: dùng ảnh thật của VĐV. cut: tách nền ảnh thật (tắt thì ảnh nằm trong khung tròn)
+    async function renderRaMat(teamId, { real = false, cut = true } = {}) {
         const members = membersOf(teamId);
-        const [logo, photos] = await Promise.all([
+        const [logo, bg, figures, photos] = await Promise.all([
             loadCanvasImage(LOGO),
-            Promise.all(members.map(athletePhoto)),
+            loadCanvasImage(TEAM_BG),
+            Promise.all(FIGURES.map(loadCanvasImage)),
+            Promise.all(members.map(ath => (real ? athletePhoto(ath) : null))),
             loadFonts(),
             ensureQrLib().catch(() => null)
         ]);
-        const people = members.map((ath, i) => ({ ath, photo: photos[i], cut: null }));
+        const people = members.map((ath, i) => ({ ath, i, photo: photos[i], cut: null }));
         let cutFailed = false;
-        if (cut && people.some(p => p.photo)) {
+        if (real && cut && people.some(p => p.photo)) {
             try {
                 for (const p of people) if (p.photo) p.cut = await cutout(p.photo);
             } catch (err) {
@@ -449,9 +441,11 @@
 
         const [canvas, ctx] = newCanvas();
         const BASE = 862; // chân nhóm ảnh, dưới đó là phần chữ
-        drawTeamBackground(ctx);
-        const framed = !cut || cutFailed;
-        if (!framed) drawGroup(ctx, people, BASE);
+        ctx.fillStyle = '#0B5F93'; ctx.fillRect(0, 0, W, H);
+        if (bg) drawCover(ctx, bg, 0, 0, W, H);
+        const framed = real && (!cut || cutFailed);
+        if (!real) drawFigureGroup(ctx, figures, people, BASE);
+        else if (!framed) drawGroup(ctx, figures, people, BASE);
         drawTeamForeground(ctx, framed ? BASE + 8 : BASE);
         if (framed) drawFramedGrid(ctx, people, BASE - 40);
         drawLogo(ctx, logo, W / 2, 92, 140);
@@ -463,8 +457,8 @@
         stripe.addColorStop(0, 'rgba(255,255,255,0)'); stripe.addColorStop(0.5, 'rgba(255,255,255,.20)'); stripe.addColorStop(1, 'rgba(255,255,255,0)');
         ctx.fillStyle = stripe; ctx.fillRect(0, 932, W, 92);
         centerText(ctx, name, CX, 1010, { size: 92, maxW: 960, fill: 'gold', spacing: 2 });
-        centerText(ctx, 'CHÍNH THỨC THAM GIA', CX, 1070, { size: 44, maxW: 900, spacing: 2 });
-        centerText(ctx, upper(MLP_EVENT_TITLE), CX, 1128, { size: 58, maxW: 960, fill: '#7FF0EC' });
+        centerText(ctx, 'CHÍNH THỨC THAM GIA', CX, 1070, { size: 44, maxW: 900, spacing: 2, fill: '#D3E34A' });
+        centerText(ctx, upper(MLP_EVENT_TITLE), CX, 1128, { size: 58, maxW: 960 });
 
         // Băng thể thức
         const fmt = formatName();
@@ -540,7 +534,7 @@
                 </div>
                 <div class="flex flex-col sm:flex-row sm:items-center gap-3">
                     <select data-team aria-label="Chọn đội" class="w-full sm:flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-900"></select>
-                    <label class="inline-flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" data-cut checked class="w-5 h-5 accent-teal-700"> Tách nền ảnh VĐV</label>
+                    <label class="inline-flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" data-real class="w-5 h-5 accent-teal-700"> Dùng ảnh thật của VĐV</label>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                     ${panel('coDong', 'Ảnh cổ động')}
@@ -551,7 +545,7 @@
         document.body.appendChild(box);
         box.addEventListener('click', (e) => { if (e.target === box || e.target.closest('[data-close]')) close(); });
         box.querySelector('[data-team]').addEventListener('change', (e) => { current = e.target.value; paint(); });
-        box.querySelector('[data-cut]').addEventListener('change', () => paint(['raMat']));
+        box.querySelector('[data-real]').addEventListener('change', () => paint(['raMat']));
         box.querySelectorAll('[data-poster]').forEach(el => {
             el.querySelector('[data-share]').addEventListener('click', () => share(el.dataset.poster));
         });
@@ -604,9 +598,9 @@
         if (myTurn !== turn || !keys.includes('raMat')) return;
         if (general) { setStatus('raMat', 'Chọn một đội ở trên để tạo ảnh ra mắt đội.'); return; }
         if (!membersOf(teamId).length) { setStatus('raMat', 'Đội này chưa có VĐV.'); return; }
-        const cut = box.querySelector('[data-cut]').checked;
-        if (cut) setStatus('raMat', 'Đang tách nền ảnh VĐV… Lần đầu có thể mất khoảng nửa phút.');
-        await renderRaMat(teamId, { cut }).then(async ({ canvas, cutFailed }) => {
+        const real = box.querySelector('[data-real]').checked;
+        if (real) setStatus('raMat', 'Đang tách nền ảnh VĐV… Lần đầu có thể mất khoảng nửa phút.');
+        await renderRaMat(teamId, { real }).then(async ({ canvas, cutFailed }) => {
             await show('raMat', canvas, `Ra-mat-${slug}.jpg`, myTurn);
             if (cutFailed && myTurn === turn) showToast('Máy này chưa tách được nền ảnh, đã dùng ảnh khung tròn.');
         }).catch(fail('raMat'));
