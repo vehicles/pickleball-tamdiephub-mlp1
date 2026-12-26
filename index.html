@@ -5079,7 +5079,7 @@ ${currentRole === 'GUEST' ? `
 
         // Ảnh gốc độ phân giải cao chọn từ máy, chỉ giữ trong trình duyệt để vẽ thẻ (không lưu lên Firebase)
         const cardHdPhotos = {};
-        function pickCardHdPhoto(athId) {
+        function pickCardHdPhoto(athId, onReady) {
             const input = document.createElement('input');
             input.type = 'file';
             input.accept = 'image/*';
@@ -5091,6 +5091,7 @@ ${currentRole === 'GUEST' ? `
                 img.onload = () => {
                     cardHdPhotos[athId] = img;
                     paintOpenAthleteCards();
+                    if (onReady) { onReady(); return; }
                     downloadAthleteCard(athId, null);
                 };
                 img.onerror = () => { URL.revokeObjectURL(url); showToast('⚠️ Không đọc được ảnh này, hãy chọn ảnh JPG/PNG khác.'); };
@@ -5150,52 +5151,158 @@ ${currentRole === 'GUEST' ? `
             ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, w, h);
         }
 
-        // Ảnh thẻ dạng poster để đăng Zalo / Facebook. Viền vàng bo góc, phần ngoài 4 góc trong suốt (người dùng chọn kiểu này).
-        async function renderAthleteCardCanvas(ath, withLogo = true) {
-            const OUT_W = 1080, OUT_H = 1350, FRAME = 12, RADIUS = 64;
-            // Thẻ vẽ theo hệ toạ độ rộng 1080 rồi co đều vào trong khung
-            const W = 1080, M = 60, SCALE = (OUT_W - FRAME * 2) / W, H = (OUT_H - FRAME * 2) / SCALE;
-            const FONT = '"Be Vietnam Pro", "Segoe UI", Arial, sans-serif';
-            const POSTER = '"Barlow Condensed", "Be Vietnam Pro", "Arial Narrow", Arial, sans-serif';
-            const GOLD = '#FFE53B', TEAL = '0,112,116';
+        // ---------- Khuôn chung của thẻ VĐV và ảnh đội: viền vàng bo góc, đầu ảnh, nhãn cam, chân ảnh ----------
+        const POSTER_KIT = {
+            W: 1080, M: 60, FRAME: 12, RADIUS: 64, FOOT_Y: 1186,
+            H: (1350 - 24) / ((1080 - 24) / 1080), // chiều cao vùng vẽ bên trong viền
+            FONT: '"Be Vietnam Pro", "Segoe UI", Arial, sans-serif',
+            POSTER: '"Barlow Condensed", "Be Vietnam Pro", "Arial Narrow", Arial, sans-serif',
+            GOLD: '#FFE53B', TEAL: '0,112,116'
+        };
+        async function loadPosterFonts() {
             try {
                 await Promise.all([
                     ...['600', '700'].map(w => document.fonts.load(`${w} 40px "Be Vietnam Pro"`, 'Tam Điệp ĐƯỢC')),
                     ...['700', 'italic 800', 'italic 900'].map(w => document.fonts.load(`${w} 40px "Barlow Condensed"`, 'Tam Điệp ĐƯỢC'))
                 ]);
             } catch (_) {}
+        }
+        // Cắt bớt chữ quá dài theo phông đang đặt, thêm dấu …
+        function ellipsizeCanvas(ctx, text, maxW) {
+            if (ctx.measureText(text).width <= maxW) return text;
+            while (text.length > 1 && ctx.measureText(text + '…').width > maxW) text = text.slice(0, -1).trimEnd();
+            return text + '…';
+        }
+        function twoCanvasLines(ctx, text, maxW) {
+            if (ctx.measureText(text).width <= maxW) return [text];
+            const words = text.split(/\s+/);
+            let first = words.shift() || '';
+            while (words.length && ctx.measureText(`${first} ${words[0]}`).width <= maxW) first += ` ${words.shift()}`;
+            return [ellipsizeCanvas(ctx, first, maxW), ...(words.length ? [ellipsizeCanvas(ctx, words.join(' '), maxW)] : [])];
+        }
+        // Khung 1080×1350 (nhân zoom). Viền vàng bo góc, 4 góc ngoài trong suốt; trả về ctx đã đưa về toạ độ W × H bên trong viền
+        function posterFrame(zoom = 1) {
+            const { W, FRAME, RADIUS } = POSTER_KIT;
             const canvas = document.createElement('canvas');
-            canvas.width = OUT_W; canvas.height = OUT_H;
+            canvas.width = 1080 * zoom; canvas.height = 1350 * zoom;
             const ctx = canvas.getContext('2d');
             ctx.imageSmoothingEnabled = true;
             ctx.imageSmoothingQuality = 'high';
             ctx.textBaseline = 'alphabetic';
+            ctx.scale(zoom, zoom);
+            // Nền vàng bo góc ngoài + thân thẻ bo góc trong (cùng tâm cung) nên góc khớp
+            canvasRoundRect(ctx, 0, 0, 1080, 1350, RADIUS);
+            ctx.fillStyle = '#E5C158'; ctx.fill();
+            canvasRoundRect(ctx, FRAME, FRAME, 1080 - FRAME * 2, 1350 - FRAME * 2, RADIUS - FRAME); ctx.clip();
+            ctx.translate(FRAME, FRAME); ctx.scale((1080 - FRAME * 2) / W, (1080 - FRAME * 2) / W);
+            return [canvas, ctx];
+        }
+        // Đầu ảnh: logo tròn bên trái, tên giải màu vàng
+        function drawPosterHeader(ctx, logo) {
+            const { W, M, GOLD, POSTER } = POSTER_KIT;
+            let titleX = M;
+            if (logo) {
+                const R = 58, cx = M + R, cy = 104;
+                ctx.save();
+                ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip();
+                drawCover(ctx, logo, cx - R * 1.24, cy - R * 1.24, R * 2.48, R * 2.48);
+                ctx.restore();
+                ctx.lineWidth = 5; ctx.strokeStyle = GOLD;
+                ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+                titleX = M + R * 2 + 28;
+            }
+            ctx.textAlign = 'left';
+            const title = MLP_EVENT_TITLE.toUpperCase(), titleW = W - titleX - M;
+            ctx.fillStyle = GOLD;
+            fitCanvasFont(ctx, title, titleW, 60, 46, '700', POSTER);
+            const lines = twoCanvasLines(ctx, title, titleW);
+            if (lines.length === 1) ctx.fillText(lines[0], titleX, 124);
+            else lines.forEach((t, i) => ctx.fillText(t, titleX, 98 + i * 52));
+        }
+        // Tên: dòng nhỏ màu trắng, dòng lớn màu vàng, nhãn cam ở trên cùng
+        function drawPosterName(ctx, { tag, small, big, maxW = 590 }) {
+            const { M, GOLD, POSTER } = POSTER_KIT;
+            // Xếp từ dưới lên theo chiều cao thật của chữ, để dấu (Ẫ, Ử, Ề…) không đè dòng trên
+            fitCanvasFont(ctx, big, maxW, 190, 80, 'italic 900', POSTER);
+            const bigText = ellipsizeCanvas(ctx, big, maxW), BIG_Y = 1006;
+            let lineTop = BIG_Y - ctx.measureText(bigText).actualBoundingBoxAscent;
+            ctx.save();
+            ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 5;
+            ctx.fillStyle = GOLD; ctx.fillText(bigText, M - 4, BIG_Y);
+            if (small) {
+                fitCanvasFont(ctx, small, maxW, 84, 44, 'italic 800', POSTER);
+                const smallText = ellipsizeCanvas(ctx, small, maxW), box = ctx.measureText(smallText);
+                const smallY = lineTop - 14 - box.actualBoundingBoxDescent;
+                ctx.fillStyle = '#FFFFFF'; ctx.fillText(smallText, M, smallY);
+                lineTop = smallY - box.actualBoundingBoxAscent;
+            }
+            ctx.restore();
+            if (!tag) return;
+            const y = lineTop - 20 - 58, h = 58, k = h * 0.22;
+            fitCanvasFont(ctx, tag, 540, 40, 26, '700', POSTER);
+            const text = ellipsizeCanvas(ctx, tag, 540), w = ctx.measureText(text).width + 48;
+            const fill = ctx.createLinearGradient(M, 0, M + w, 0);
+            fill.addColorStop(0, '#FF6B35'); fill.addColorStop(1, '#E04E1B');
+            ctx.beginPath();
+            ctx.moveTo(M + k, y); ctx.lineTo(M + w + k, y); ctx.lineTo(M + w, y + h); ctx.lineTo(M, y + h);
+            ctx.closePath();
+            ctx.fillStyle = fill; ctx.fill();
+            ctx.fillStyle = '#FFFFFF'; ctx.fillText(text, M + 30, y + 43);
+        }
+        // Hàng thông số: [nhãn, giá trị, bề rộng, cỡ chữ, màu]
+        function drawPosterStats(ctx, stats) {
+            const { M, FONT, POSTER } = POSTER_KIT;
+            let x = M;
+            stats.forEach(([label, value, width, size, color], i) => {
+                if (i) { ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(x - 30, 1062, 2, 84); }
+                ctx.fillStyle = '#C9FFF8'; ctx.font = `600 22px ${FONT}`; ctx.fillText(label, x, 1080);
+                ctx.fillStyle = color;
+                fitCanvasFont(ctx, value, width, size, 34, '700', POSTER);
+                ctx.fillText(ellipsizeCanvas(ctx, value, width), x, 1144);
+                x += width + 30;
+            });
+        }
+        // Chân ảnh: thời gian | địa điểm, chữ vàng trên nền teal; có qr (địa chỉ web) thì vẽ mã ở góc phải
+        function drawPosterFooter(ctx, qr = '') {
+            const { W, H, M, GOLD, FONT, POSTER, FOOT_Y } = POSTER_KIT;
+            const bg = ctx.createLinearGradient(0, FOOT_Y, W, H);
+            bg.addColorStop(0, '#00585B'); bg.addColorStop(1, '#007A7E');
+            ctx.fillStyle = bg; ctx.fillRect(0, FOOT_Y, W, H - FOOT_Y);
+            ctx.fillStyle = GOLD; ctx.fillRect(0, FOOT_Y, W, 4);
+            ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+            const QS = qr ? 124 : 0, PX = 480 - (qr ? 40 : 0);
+            const cell = (label, value, x, maxW) => {
+                ctx.fillStyle = GOLD; ctx.font = `700 22px ${FONT}`; ctx.fillText(label, x, 1232);
+                const size = fitCanvasFont(ctx, value, maxW, 52, 42, '700', POSTER);
+                if (ctx.measureText(value).width <= maxW) { ctx.fillText(value, x, 1232 + Math.round(size * 1.12)); return; }
+                // Dài thì xuống 2 dòng, thu nhỏ tới khi đủ chữ
+                let lines, s = 42;
+                do { ctx.font = `700 ${s}px ${POSTER}`; lines = twoCanvasLines(ctx, value, maxW); s -= 2; } while (s >= 28 && lines.join(' ') !== value.trim().replace(/\s+/g, ' '));
+                lines.forEach((t, i) => ctx.fillText(t, x, 1272 + i * 42));
+            };
+            cell('THỜI GIAN', MLP_EVENT_DATE || 'BTC sẽ thông báo', M, PX - M - 50);
+            ctx.fillStyle = 'rgba(255,229,59,0.45)'; ctx.fillRect(PX - 26, 1212, 2, 104);
+            cell('ĐỊA ĐIỂM', MLP_EVENT_PLACE || 'BTC sẽ thông báo', PX, W - PX - M - (qr ? QS + 24 : 0));
+            if (!qr) return;
+            // Vẽ theo điểm ảnh thật để ô mã đều nhau, nét và dễ quét
+            const { n, isDark } = buildQrMatrix(qr), t = ctx.getTransform();
+            const size = Math.round(QS * t.a), px = Math.round((W - M - QS) * t.a + t.e), py = Math.round((FOOT_Y + 4 + (H - FOOT_Y - 4 - QS) / 2) * t.d + t.f);
+            const dot = Math.floor(size * 0.88 / n), o = Math.floor((size - dot * n) / 2);
+            ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+            canvasRoundRect(ctx, px, py, size, size, size * 0.1);
+            ctx.fillStyle = '#fff'; ctx.fill();
+            ctx.fillStyle = '#000';
+            for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (isDark(r, c)) ctx.fillRect(px + o + c * dot, py + o + r * dot, dot, dot);
+            ctx.restore();
+        }
+
+        // Ảnh thẻ dạng poster để đăng Zalo / Facebook. Viền vàng bo góc, phần ngoài 4 góc trong suốt (người dùng chọn kiểu này).
+        async function renderAthleteCardCanvas(ath, withLogo = true) {
+            const { W, H, M, FONT, POSTER, GOLD, TEAL } = POSTER_KIT;
+            await loadPosterFonts();
+            const [canvas, ctx] = posterFrame();
             const isApproved = !ath.pendingApproval;
             const team = (ath.teamId && appState.teams[ath.teamId]) ? String(appState.teams[ath.teamId].name || '') : '';
-            // Cắt bớt chữ quá dài theo phông đang đặt, thêm dấu …
-            const ellipsize = (text, maxW) => {
-                if (ctx.measureText(text).width <= maxW) return text;
-                while (text.length > 1 && ctx.measureText(text + '…').width > maxW) text = text.slice(0, -1).trimEnd();
-                return text + '…';
-            };
-            const twoLines = (text, maxW) => {
-                if (ctx.measureText(text).width <= maxW) return [text];
-                const words = text.split(/\s+/);
-                let first = words.shift() || '';
-                while (words.length && ctx.measureText(`${first} ${words[0]}`).width <= maxW) first += ` ${words.shift()}`;
-                return [ellipsize(first, maxW), ...(words.length ? [ellipsize(words.join(' '), maxW)] : [])];
-            };
-            const slant = (x, y, w, h, k = 0.22) => {
-                ctx.beginPath();
-                ctx.moveTo(x + h * k, y); ctx.lineTo(x + w + h * k, y); ctx.lineTo(x + w, y + h); ctx.lineTo(x, y + h);
-                ctx.closePath();
-            };
-
-            // Viền vàng = nền vàng bo góc ngoài + thân thẻ bo góc trong (cùng tâm cung) nên góc khớp
-            canvasRoundRect(ctx, 0, 0, OUT_W, OUT_H, RADIUS);
-            ctx.fillStyle = '#E5C158'; ctx.fill();
-            canvasRoundRect(ctx, FRAME, FRAME, OUT_W - FRAME * 2, OUT_H - FRAME * 2, RADIUS - FRAME); ctx.clip();
-            ctx.translate(FRAME, FRAME); ctx.scale(SCALE, SCALE);
 
             // Nền
             const bg = ctx.createLinearGradient(0, 0, W, H);
@@ -5240,101 +5347,31 @@ ${currentRole === 'GUEST' ? `
             base.addColorStop(0, `rgb(${TEAL})`); base.addColorStop(1, '#00585B');
             ctx.fillStyle = base; ctx.fillRect(0, 1010, W, H - 1010);
 
-            // Tên giải
-            const logo = withLogo ? await loadCanvasImage(LOGO_SRC) : null;
-            let titleX = M;
-            if (logo) {
-                const R = 58, cx = M + R, cy = 104;
-                ctx.save();
-                ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip();
-                drawCover(ctx, logo, cx - R * 1.24, cy - R * 1.24, R * 2.48, R * 2.48);
-                ctx.restore();
-                ctx.lineWidth = 5; ctx.strokeStyle = GOLD;
-                ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
-                titleX = M + R * 2 + 28;
-            }
-            ctx.textAlign = 'left';
-            const title = MLP_EVENT_TITLE.toUpperCase();
-            const titleW = W - titleX - M;
-            ctx.fillStyle = GOLD;
-            fitCanvasFont(ctx, title, titleW, 60, 46, '700', POSTER);
-            const titleLines = twoLines(title, titleW);
-            if (titleLines.length === 1) ctx.fillText(titleLines[0], titleX, 124);
-            else titleLines.forEach((t, i) => ctx.fillText(t, titleX, 98 + i * 52));
+            drawPosterHeader(ctx, withLogo ? await loadCanvasImage(LOGO_SRC) : null);
 
             // Tên VĐV (họ + đệm nhỏ, tên gọi thật lớn) và CLB
-            const club = String(ath.club || 'VĐV Tự do Tam Điệp').toUpperCase();
             const words = String(ath.name || '').trim().toUpperCase().split(/\s+/);
             const given = words.pop() || '';
-            const family = words.join(' ');
-            const nameW = 590;
-            // Xếp từ dưới lên theo chiều cao thật của chữ, để dấu (Ẫ, Ử, Ề…) không đè dòng trên
-            fitCanvasFont(ctx, given, nameW, 190, 80, 'italic 900', POSTER);
-            const givenText = ellipsize(given, nameW), GIVEN_Y = 1006;
-            let lineTop = GIVEN_Y - ctx.measureText(givenText).actualBoundingBoxAscent;
-            ctx.save();
-            ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 5;
-            ctx.fillStyle = GOLD; ctx.fillText(givenText, M - 4, GIVEN_Y);
-            if (family) {
-                fitCanvasFont(ctx, family, nameW, 84, 44, 'italic 800', POSTER);
-                const familyText = ellipsize(family, nameW), box = ctx.measureText(familyText);
-                const familyY = lineTop - 14 - box.actualBoundingBoxDescent;
-                ctx.fillStyle = '#FFFFFF'; ctx.fillText(familyText, M, familyY);
-                lineTop = familyY - box.actualBoundingBoxAscent;
-            }
-            ctx.restore();
-            const clubY = lineTop - 20 - 58;
-            fitCanvasFont(ctx, club, 540, 40, 26, '700', POSTER);
-            const clubText = ellipsize(club, 540);
-            const clubW = ctx.measureText(clubText).width + 48;
-            const clubFill = ctx.createLinearGradient(M, 0, M + clubW, 0);
-            clubFill.addColorStop(0, '#FF6B35'); clubFill.addColorStop(1, '#E04E1B');
-            ctx.fillStyle = clubFill; slant(M, clubY, clubW, 58); ctx.fill();
-            ctx.fillStyle = '#FFFFFF'; ctx.fillText(clubText, M + 30, clubY + 43);
+            drawPosterName(ctx, { tag: String(ath.club || 'VĐV Tự do Tam Điệp').toUpperCase(), small: words.join(' '), big: given });
 
             // Thông số: điểm trình · mã VĐV · đội thi đấu (cỡ lớn, hiện khi BTC đã xếp đội)
-            const stats = [['ĐIỂM TRÌNH', formatRating(ath.rating), 190], ['MÃ VĐV', String(ath.code || ''), 210]];
-            if (team) stats.push(['ĐỘI THI ĐẤU', team, 500]);
-            let sx = M;
-            stats.forEach(([label, value, width], i) => {
-                if (i) { ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(sx - 30, 1062, 2, 84); }
-                ctx.fillStyle = '#C9FFF8'; ctx.font = `600 22px ${FONT}`; ctx.fillText(label, sx, 1080);
-                ctx.fillStyle = i === 1 ? '#FFFFFF' : GOLD;
-                fitCanvasFont(ctx, value, width, [76, 54, 66][i], 34, '700', POSTER);
-                ctx.fillText(ellipsize(value, width), sx, 1144);
-                sx += width + 30;
-            });
+            const stats = [['ĐIỂM TRÌNH', formatRating(ath.rating), 190, 76, GOLD], ['MÃ VĐV', String(ath.code || ''), 210, 54, '#FFFFFF']];
+            if (team) stats.push(['ĐỘI THI ĐẤU', team, 500, 66, GOLD]);
+            drawPosterStats(ctx, stats);
             if (!isApproved) {
                 ctx.textAlign = 'right'; ctx.fillStyle = '#FCD34D'; ctx.font = `700 30px ${FONT}`;
                 ctx.fillText('Chờ BTC duyệt', W - M, 1000);
                 ctx.textAlign = 'left';
             }
 
-            // Thời gian + địa điểm
-            const footer = ctx.createLinearGradient(0, 0, W, 0);
-            footer.addColorStop(0, '#FFE53B'); footer.addColorStop(1, '#FFC21A');
-            ctx.fillStyle = footer; ctx.fillRect(0, 1186, W, H - 1186);
-            const PX = 480;
-            const footCell = (label, value, x, maxW) => {
-                ctx.fillStyle = '#7A3E00'; ctx.font = `700 22px ${FONT}`; ctx.fillText(label, x, 1232);
-                ctx.fillStyle = '#00282A';
-                const size = fitCanvasFont(ctx, value, maxW, 52, 42, '700', POSTER);
-                if (ctx.measureText(value).width <= maxW) { ctx.fillText(value, x, 1232 + Math.round(size * 1.12)); return; }
-                // Dài thì xuống 2 dòng, thu nhỏ tới khi đủ chữ
-                let lines, s = 42;
-                do { ctx.font = `700 ${s}px ${POSTER}`; lines = twoLines(value, maxW); s -= 2; } while (s >= 28 && lines.join(' ') !== value.trim().replace(/\s+/g, ' '));
-                lines.forEach((t, i) => ctx.fillText(t, x, 1272 + i * 42));
-            };
-            footCell('THỜI GIAN', MLP_EVENT_DATE || 'BTC sẽ thông báo', M, PX - M - 50);
-            ctx.fillStyle = 'rgba(0,40,42,0.25)'; ctx.fillRect(PX - 26, 1212, 2, 104);
-            footCell('ĐỊA ĐIỂM', MLP_EVENT_PLACE || 'BTC sẽ thông báo', PX, W - PX - M);
+            drawPosterFooter(ctx);
 
             if (isApproved) drawConfirmStamp(ctx, 898, 922, 122, POSTER);
             return canvas;
         }
 
         // Con dấu "Xác nhận tham gia": chỉ đóng khi BTC đã duyệt hồ sơ
-        function drawConfirmStamp(ctx, cx, cy, size, family) {
+        function drawConfirmStamp(ctx, cx, cy, size, family, who = 'VẬN ĐỘNG VIÊN') {
             const r = 164; // vẽ theo cỡ chuẩn rồi co về bán kính size
             const INK = '#C9281C', PAPER = '#FFF8E7';
             const arcText = (text, radius, center, inward) => {
@@ -5365,7 +5402,7 @@ ${currentRole === 'GUEST' ? `
             ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
             ctx.font = `700 27px ${family}`;
             arcText('TAM ĐIỆP PICKLEBALL CLUB', r - 31, 0, false);
-            arcText('VẬN ĐỘNG VIÊN', r - 31, Math.PI, true);
+            arcText(who, r - 31, Math.PI, true);
             // Dấu tích
             const tick = (y, s) => { ctx.beginPath(); ctx.moveTo(-s, y); ctx.lineTo(-s * 0.25, y + s * 0.7); ctx.lineTo(s, y - s * 0.75); ctx.stroke(); };
             ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 11;
@@ -6986,6 +7023,6 @@ ${currentRole === 'GUEST' ? `
     <!-- Đổi số v= mỗi lần sửa formats.js để trình duyệt / Zalo tải bản mới ngay -->
     <script src="formats.js?v=20261224-1"></script>
     <script src="referee.js?v=20261213-2"></script>
-    <script src="posters.js?v=20261224-4"></script>
+    <script src="posters.js?v=20261226-6"></script>
 </body>
 </html>
