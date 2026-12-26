@@ -5079,7 +5079,7 @@ ${currentRole === 'GUEST' ? `
 
         // Ảnh gốc độ phân giải cao chọn từ máy, chỉ giữ trong trình duyệt để vẽ thẻ (không lưu lên Firebase)
         const cardHdPhotos = {};
-        function pickCardHdPhoto(athId) {
+        function pickCardHdPhoto(athId, onReady) {
             const input = document.createElement('input');
             input.type = 'file';
             input.accept = 'image/*';
@@ -5091,6 +5091,7 @@ ${currentRole === 'GUEST' ? `
                 img.onload = () => {
                     cardHdPhotos[athId] = img;
                     paintOpenAthleteCards();
+                    if (onReady) { onReady(); return; }
                     downloadAthleteCard(athId, null);
                 };
                 img.onerror = () => { URL.revokeObjectURL(url); showToast('⚠️ Không đọc được ảnh này, hãy chọn ảnh JPG/PNG khác.'); };
@@ -6986,6 +6987,6 @@ ${currentRole === 'GUEST' ? `
     <!-- Đổi số v= mỗi lần sửa formats.js để trình duyệt / Zalo tải bản mới ngay -->
     <script src="formats.js?v=20261224-1"></script>
     <script src="referee.js?v=20261213-2"></script>
-    <script src="posters.js?v=20261224-4"></script>
+    <script src="posters.js?v=20261226-1"></script>
 </body>
 </html>
