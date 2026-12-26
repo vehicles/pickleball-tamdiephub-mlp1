@@ -583,30 +583,36 @@
             centerText(ctx, label, CX, by + 42, { size: 38, maxW: bw - 80, fill: `rgb(${NAVY})`, shadow: false });
         }
 
-        // Thời gian, địa điểm (trái) và mã QR trang giải (phải)
-        const QS = 116, qx = W - 40 - QS, qy = H - 24 - QS;
-        const info = whenWhere();
-        info.forEach((t, i) => {
-            const label = info.length === 2 ? ['THỜI GIAN', 'ĐỊA ĐIỂM'][i] : (MLP_EVENT_DATE ? 'THỜI GIAN' : 'ĐỊA ĐIỂM');
-            const ly = info.length === 2 ? 1262 + i * 48 : 1286;
+        // Chân ảnh như thẻ VĐV: 2 cột thời gian | địa điểm, chữ vàng trên nền teal Tam Điệp; mã QR trang giải bên phải
+        const FY = 1214, YELLOW = '#FFE53B';
+        const foot = ctx.createLinearGradient(0, FY, W, H);
+        foot.addColorStop(0, '#00585B'); foot.addColorStop(1, '#007A7E');
+        ctx.fillStyle = foot; ctx.fillRect(0, FY, W, H - FY);
+        ctx.fillStyle = YELLOW; ctx.fillRect(0, FY, W, 4);
+        const QS = 112, qx = W - 36 - QS, qy = FY + 4 + (H - FY - 4 - QS) / 2;
+        const hasQr = Boolean(window.qrcode);
+        const footCell = (label, value, x, maxW) => {
             ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-            ctx.font = `700 22px ${TEXT}`; ctx.fillStyle = '#FFE27A';
-            ctx.fillText(label, 44, ly);
-            fitCanvasFont(ctx, t, 420, 28, 18, 700, TEXT);
-            ctx.fillStyle = '#fff';
-            ctx.fillText(t, 188, ly, 420);
-        });
-        if (window.qrcode) {
+            ctx.fillStyle = YELLOW;
+            ctx.font = `700 21px ${TEXT}`; ctx.fillText(label, x, FY + 42);
+            const lines = balanceLines(ctx, value, 48, maxW, 36);
+            const size = Math.min(...lines.map(t => fitCanvasFont(ctx, t, maxW, lines.length > 1 ? 36 : 48, 20, 700, POSTER)));
+            ctx.font = `700 ${size}px ${POSTER}`;
+            lines.forEach((t, i) => ctx.fillText(t, x, FY + (lines.length > 1 ? 78 + i * 37 : 94), maxW));
+        };
+        footCell('THỜI GIAN', MLP_EVENT_DATE || 'BTC sẽ thông báo', 40, 290);
+        ctx.fillStyle = 'rgba(255,229,59,.45)'; ctx.fillRect(350, FY + 24, 2, H - FY - 44);
+        footCell('ĐỊA ĐIỂM', MLP_EVENT_PLACE || 'BTC sẽ thông báo', 374, (hasQr ? qx - 122 : W - 40) - 374);
+        if (hasQr) {
             const { n, isDark } = buildQrMatrix(eventUrl());
-            canvasRoundRect(ctx, qx - 232, qy + 16, 250, QS - 32, 16);
-            ctx.fillStyle = `rgb(${NAVY})`; ctx.fill();
-            centerText(ctx, 'QUÉT MÃ QR', qx - 118, qy + 56, { size: 36, maxW: 200, shadow: false });
-            centerText(ctx, 'Xem đội, lịch đấu, tỷ số', qx - 118, qy + 82, { size: 18, maxW: 206, font: TEXT, weight: 600, shadow: false });
+            ['Quét mã', 'xem đội,', 'lịch, tỷ số'].forEach((t, i) => centerText(ctx, t, qx - 58, FY + 50 + i * 27, { size: 20, maxW: 100, font: TEXT, weight: 600, shadow: false, fill: YELLOW }));
             canvasRoundRect(ctx, qx, qy, QS, QS, 12);
             ctx.fillStyle = '#fff'; ctx.fill();
-            const cell = Math.floor((QS - 14) / n), o = (QS - cell * n) / 2;
+            // Ô mã QR tròn điểm ảnh của ảnh xuất ra để nét và dễ quét
+            const snap = (v) => Math.round(v * SCALE) / SCALE;
+            const cell = Math.floor((QS - 14) * SCALE / n) / SCALE, o = (QS - cell * n) / 2;
             ctx.fillStyle = '#000';
-            for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (isDark(r, c)) ctx.fillRect(Math.round(qx + o) + c * cell, Math.round(qy + o) + r * cell, cell, cell);
+            for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (isDark(r, c)) ctx.fillRect(snap(qx + o) + c * cell, snap(qy + o) + r * cell, cell, cell);
         }
         return { canvas, cutFailed, soft, missing: people.filter(p => style !== 'figure' && !p.photo).map(p => p.ath.id) };
     }
