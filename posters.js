@@ -40,7 +40,8 @@
         const f = window.TDF && TDF.FORMATS[fmtKey()];
         return f ? upper(f.name) : '';
     };
-    const eventUrl = () => `${PUBLIC_MLP_URL}${MLP_EVENT_ID ? `?giai=${encodeURIComponent(MLP_EVENT_ID)}` : ''}`;
+    // Mã QR mở thẳng trang điều hành: khách xem lịch và tỷ số, BTC và trọng tài đăng nhập thì chấm được
+    const eventUrl = () => `${PUBLIC_MLP_URL}${MLP_EVENT_ID ? `?giai=${encodeURIComponent(MLP_EVENT_ID)}` : ''}#dieu-hanh`;
 
     // ---------- Công cụ vẽ ----------
     function newCanvas(w = W, h = H) {
