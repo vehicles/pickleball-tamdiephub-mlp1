@@ -167,13 +167,27 @@
             runningMode: 'IMAGE'
         });
     }, MP_TIMEOUT);
+    // Bản nhiều lớp (16 MB) phân biệt tóc, mặt, da, quần áo nên giữ đủ người; không tải được thì dùng bản nhẹ
     const loadSegmenter = once(async () => {
         const { v, files } = await loadMp();
-        return v.ImageSegmenter.createFromOptions(files, {
-            baseOptions: mpBase('image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite'),
-            runningMode: 'IMAGE', outputConfidenceMasks: true, outputCategoryMask: false
+        const create = (path) => v.ImageSegmenter.createFromOptions(files, {
+            baseOptions: mpBase(path), runningMode: 'IMAGE', outputConfidenceMasks: true, outputCategoryMask: false
         });
-    }, MP_TIMEOUT);
+        const light = () => create('image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite');
+        const full = create('image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite');
+        full.catch(() => {});
+        return Promise.race([full, new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 45000))]).catch(light);
+    }, MP_TIMEOUT + 30000);
+    // Độ chắc chắn "là người" của từng điểm ảnh, 0..1, cỡ w × h
+    function personMask(segmenter, src, w, h) {
+        const res = segmenter.segment(src), masks = res.confidenceMasks;
+        const many = masks.length > 2, mask = many ? masks[0] : masks[masks.length - 1];
+        const out = resizeMask(mask.getAsFloat32Array(), mask.width, mask.height, w, h);
+        if (many) for (let i = 0; i < out.length; i++) out[i] = 1 - out[i]; // lớp 0 là nền
+        res.close();
+        return out;
+    }
+
     const biggestFace = (detector, img) => (detector.detect(img).detections || [])
         .map(d => d.boundingBox).filter(Boolean)
         .sort((a, b) => b.width * b.height - a.width * a.height)[0] || null;
@@ -238,9 +252,10 @@
         };
         return pass(pass(src, w, h, 1, w), h, w, w, 1);
     }
+    const step = (v) => { const t = Math.max(0, Math.min(1, v)); return t * t * (3 - 2 * t); };
     // Bám mép mặt nạ theo đường nét thật của ảnh (guided filter), để tóc và vai không bị răng cưa
     function refineMask(rgba, mask, w, h) {
-        const n = w * h, r = Math.max(3, Math.round(Math.max(w, h) / 70)), eps = 0.0008;
+        const n = w * h, r = Math.max(3, Math.round(Math.max(w, h) / 90)), eps = 0.002;
         const I = new Float32Array(n), II = new Float32Array(n), IP = new Float32Array(n);
         for (let i = 0; i < n; i++) {
             I[i] = (rgba[i * 4] * 0.299 + rgba[i * 4 + 1] * 0.587 + rgba[i * 4 + 2] * 0.114) / 255;
@@ -254,10 +269,33 @@
         }
         const mA = boxMean(A, w, h, r), mB = boxMean(B, w, h, r), out = new Float32Array(n);
         for (let i = 0; i < n; i++) {
-            const t = Math.max(0, Math.min(1, (mA[i] * I[i] + mB[i] - 0.45) / 0.45));
-            out[i] = t * t * (3 - 2 * t);
+            // Chỉ dò mép ở vùng chưa chắc chắn; bên trong người luôn đặc, ngoài hẳn thì bỏ
+            const sure = step((mask[i] - 0.62) / 0.26), maybe = step((mask[i] - 0.22) / 0.2);
+            const edge = step((mA[i] * I[i] + mB[i] - 0.35) / 0.4);
+            out[i] = Math.max(sure, edge * maybe);
         }
         return out;
+    }
+    // Bỏ người và vật đứng rời phía sau: chỉ giữ mảng liền với khuôn mặt (không thấy mặt thì giữ mảng lớn nhất)
+    function keepMainPerson(mask, w, h, box) {
+        const label = new Int32Array(w * h), stack = new Int32Array(w * h), sizes = [0];
+        for (let s = 0; s < mask.length; s++) {
+            if (label[s] || mask[s] < 0.4) continue;
+            const id = sizes.length;
+            let n = 0, count = 0;
+            stack[n++] = s; label[s] = id;
+            while (n) {
+                const i = stack[--n], x = i % w;
+                count++;
+                for (const j of [x ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
+                    if (j >= 0 && j < mask.length && !label[j] && mask[j] >= 0.4) { label[j] = id; stack[n++] = j; }
+                }
+            }
+            sizes.push(count);
+        }
+        const face = box ? label[Math.round(box.originY + box.height / 2) * w + Math.round(box.originX + box.width / 2)] : 0;
+        const keep = face || sizes.indexOf(Math.max(...sizes));
+        for (let i = 0; i < mask.length; i++) if (label[i] && label[i] !== keep) mask[i] = 0;
     }
     // Viền bán trong suốt còn ám màu nền cũ: lấy màu của phần người ở ngay cạnh
     function cleanEdges(px, alpha, w, h) {
@@ -304,10 +342,9 @@
         sctx.drawImage(photo, 0, 0, w, h);
 
         let box = biggestFace(faces, src);
-        const res = segmenter.segment(src);
-        const mask = res.confidenceMasks[res.confidenceMasks.length - 1];
-        const alpha = refineMask(sctx.getImageData(0, 0, w, h).data, resizeMask(mask.getAsFloat32Array(), mask.width, mask.height, w, h), w, h);
-        res.close();
+        const raw = personMask(segmenter, src, w, h);
+        keepMainPerson(raw, w, h, box);
+        const alpha = refineMask(sctx.getImageData(0, 0, w, h).data, raw, w, h);
         let area = 0, top = h, left = 0, right = 0, topRun = 0;
         for (let i = 0; i < alpha.length; i++) {
             if (alpha[i] <= 0.5) continue;
@@ -332,10 +369,10 @@
                 g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000');
                 sctx.fillStyle = g; sctx.fillRect(0, 0, w, h);
             };
-            fade(0, h, 0, h * 0.86);
-            if (topRun > w * 0.06) fade(0, 0, 0, h * 0.07);
-            if (left > h * 0.08) fade(0, 0, w * 0.10, 0);
-            if (right > h * 0.08) fade(w, 0, w * 0.90, 0);
+            fade(0, h, 0, h * 0.95);
+            if (topRun > w * 0.06) fade(0, 0, 0, h * 0.03);
+            if (left > h * 0.08) fade(0, 0, w * 0.04, 0);
+            if (right > h * 0.08) fade(w, 0, w * 0.96, 0);
             sctx.globalCompositeOperation = 'source-over';
             const face = box
                 ? { x: box.originX + box.width / 2, y: box.originY + box.height / 2, h: box.height }
@@ -452,7 +489,10 @@
                 if (k * SCALE * img.width / p.photo.width > CUT_ZOOM) soft.push(p.ath.id);
                 ctx.save();
                 ctx.shadowColor = 'rgba(0,30,32,.55)'; ctx.shadowBlur = 20; ctx.shadowOffsetY = 6;
-                ctx.drawImage(sharpen(img, k * SCALE), x - face.x * k, cy - face.y * k, img.width * k, img.height * k);
+                // Ảnh chụp sát, thân ngắn: hạ người ở hàng trước xuống để chân ảnh chìm sau tên đội, không bị hụt
+                const foot = cy + (img.height - face.y) * k;
+                const drop = r === rows.length - 1 ? Math.max(0, Math.min([110, 50, 20][rows.length - 1], bottom + 90 - foot)) : 0;
+                ctx.drawImage(sharpen(img, k * SCALE), x - face.x * k, cy + drop - face.y * k, img.width * k, img.height * k);
                 ctx.restore();
             });
         });
@@ -497,22 +537,63 @@
             src = half; x = 0; y = 0; w = half.width; h = half.height;
         }
         const [out, octx] = newCanvas(pw, ph);
-        octx.drawImage(src, x, y, w, h, 0, 0, pw, ph);
-        unsharp(octx, pw, ph, 0.22);
+        const zoom = pw / w;
+        if (zoom > 1.15) {
+            const [part, pctx] = newCanvas(Math.round(w), Math.round(h));
+            pctx.drawImage(src, x, y, w, h, 0, 0, part.width, part.height);
+            octx.putImageData(lanczos(pctx.getImageData(0, 0, part.width, part.height), pw, ph), 0, 0);
+            unsharp(octx, pw, ph, Math.min(0.9, 0.35 * zoom), Math.max(1, Math.round(zoom * 0.7)));
+        } else {
+            octx.drawImage(src, x, y, w, h, 0, 0, pw, ph);
+            unsharp(octx, pw, ph, 0.5, 1);
+        }
         return out;
     }
     // Đưa ảnh về đúng cỡ xuất ra rồi mới làm nét
     function sharpen(img, k) {
         return sharpPhoto(img, { x: 0, y: 0, w: img.width, h: img.height }, Math.max(1, Math.round(img.width * k)), Math.max(1, Math.round(img.height * k)));
     }
-    function unsharp(octx, pw, ph, amount) {
-        const image = octx.getImageData(0, 0, pw, ph), d = image.data, o = new Uint8ClampedArray(d);
-        const row = pw * 4;
-        for (let j = 1; j < ph - 1; j++) {
-            for (let i = j * row + 4, end = (j + 1) * row - 4; i < end; i++) {
-                if ((i & 3) === 3) continue;
-                d[i] = o[i] + amount * (4 * o[i] - o[i - 4] - o[i + 4] - o[i - row] - o[i + row]);
+    // Phóng ảnh bằng bộ lọc Lanczos: giữ nét hơn cách phóng có sẵn của trình duyệt. Màu nhân sẵn độ đục để mép không bị viền
+    function lanczos(image, pw, ph) {
+        const { width: w, height: h, data } = image;
+        const sinc = (x) => (x === 0 ? 1 : Math.sin(Math.PI * x) / (Math.PI * x));
+        const weights = (from, to) => Array.from({ length: to }, (_, i) => {
+            const c = (i + 0.5) * from / to - 0.5, first = Math.floor(c) - 2, ws = [];
+            let sum = 0;
+            for (let k = 0; k < 6; k++) { const d = c - first - k, v = Math.abs(d) < 3 ? sinc(d) * sinc(d / 3) : 0; ws.push(v); sum += v; }
+            return ws.map((v, k) => [Math.max(0, Math.min(from - 1, first + k)), v / sum]);
+        });
+        const src = new Float32Array(data.length), mid = new Float32Array(pw * h * 4), out = new ImageData(pw, ph);
+        for (let i = 0; i < data.length; i += 4) {
+            const a = data[i + 3] / 255;
+            src[i] = data[i] * a; src[i + 1] = data[i + 1] * a; src[i + 2] = data[i + 2] * a; src[i + 3] = data[i + 3];
+        }
+        weights(w, pw).forEach((ws, x) => {
+            for (let y = 0; y < h; y++) for (let c = 0; c < 4; c++) {
+                let v = 0;
+                for (const [sx, k] of ws) v += src[(y * w + sx) * 4 + c] * k;
+                mid[(y * pw + x) * 4 + c] = v;
             }
+        });
+        weights(h, ph).forEach((ws, y) => {
+            for (let x = 0; x < pw; x++) {
+                let r = 0, g = 0, b = 0, a = 0;
+                for (const [sy, k] of ws) { const i = (sy * pw + x) * 4; r += mid[i] * k; g += mid[i + 1] * k; b += mid[i + 2] * k; a += mid[i + 3] * k; }
+                const o = (y * pw + x) * 4, u = a > 1 ? 255 / a : 0;
+                out.data[o] = r * u; out.data[o + 1] = g * u; out.data[o + 2] = b * u; out.data[o + 3] = a;
+            }
+        });
+        return out;
+    }
+    // Làm nét độ sáng theo bán kính r (ảnh phóng càng to thì nét càng rộng); giới hạn để không viền trắng, bỏ qua nhiễu nhỏ
+    function unsharp(octx, pw, ph, amount, r) {
+        const image = octx.getImageData(0, 0, pw, ph), d = image.data, n = pw * ph, L = new Float32Array(n);
+        for (let i = 0; i < n; i++) L[i] = d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114;
+        const soft = boxMean(boxMean(L, pw, ph, r), pw, ph, r);
+        for (let i = 0; i < n; i++) {
+            if (d[i * 4 + 3] < 250) continue;
+            const diff = L[i] - soft[i], add = Math.max(-26, Math.min(26, amount * diff * Math.min(1, Math.abs(diff) / 3)));
+            d[i * 4] += add; d[i * 4 + 1] += add; d[i * 4 + 2] += add;
         }
         octx.putImageData(image, 0, 0);
     }
@@ -590,12 +671,12 @@
         top.addColorStop(0, `rgba(${TEAL},1)`); top.addColorStop(1, `rgba(${TEAL},0)`);
         ctx.fillStyle = `rgb(${TEAL})`; ctx.fillRect(0, 0, W, 101);
         ctx.fillStyle = top; ctx.fillRect(0, 100, W, 115);
-        const bottom = ctx.createLinearGradient(0, 610, 0, 960);
-        bottom.addColorStop(0, `rgba(${TEAL},0)`); bottom.addColorStop(0.55, `rgba(${TEAL},0.8)`); bottom.addColorStop(1, `rgba(${TEAL},1)`);
-        ctx.fillStyle = bottom; ctx.fillRect(0, 610, W, 351);
-        const base = ctx.createLinearGradient(0, 960, 0, FOOT_Y);
+        const bottom = ctx.createLinearGradient(0, 690, 0, 985);
+        bottom.addColorStop(0, `rgba(${TEAL},0)`); bottom.addColorStop(0.5, `rgba(${TEAL},0.62)`); bottom.addColorStop(1, `rgba(${TEAL},1)`);
+        ctx.fillStyle = bottom; ctx.fillRect(0, 690, W, 296);
+        const base = ctx.createLinearGradient(0, 985, 0, FOOT_Y);
         base.addColorStop(0, `rgb(${TEAL})`); base.addColorStop(1, '#00585B');
-        ctx.fillStyle = base; ctx.fillRect(0, 960, W, FOOT_Y - 960);
+        ctx.fillStyle = base; ctx.fillRect(0, 985, W, FOOT_Y - 985);
 
         if (framed) {
             const { w, h, spots } = cardLayout(people.length, 184, 700);
