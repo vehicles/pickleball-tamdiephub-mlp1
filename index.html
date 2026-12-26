@@ -5157,7 +5157,13 @@ ${currentRole === 'GUEST' ? `
             H: (1350 - 24) / ((1080 - 24) / 1080), // chiều cao vùng vẽ bên trong viền
             FONT: '"Be Vietnam Pro", "Segoe UI", Arial, sans-serif',
             POSTER: '"Barlow Condensed", "Be Vietnam Pro", "Arial Narrow", Arial, sans-serif',
-            GOLD: '#FFE53B', TEAL: '0,112,116'
+            GOLD: '#FFE53B', TEAL: '0,112,116',
+            OUT_W: 1080, OUT_H: 1350, NAME_Y: 1006, STATS_X: 60, STATS_Y: 1062, PLACE_X: 480
+        };
+        // Khổ ngang 3:2 cho đội đông người (ảnh đội từ 8 VĐV)
+        const POSTER_KIT_WIDE = {
+            ...POSTER_KIT, W: 1596, H: 1056, OUT_W: 1620, OUT_H: 1080, FOOT_Y: 890,
+            NAME_Y: 846, STATS_X: 850, STATS_Y: 762, PLACE_X: 640
         };
         async function loadPosterFonts() {
             try {
@@ -5180,26 +5186,26 @@ ${currentRole === 'GUEST' ? `
             while (words.length && ctx.measureText(`${first} ${words[0]}`).width <= maxW) first += ` ${words.shift()}`;
             return [ellipsizeCanvas(ctx, first, maxW), ...(words.length ? [ellipsizeCanvas(ctx, words.join(' '), maxW)] : [])];
         }
-        // Khung 1080×1350 (nhân zoom). Viền vàng bo góc, 4 góc ngoài trong suốt; trả về ctx đã đưa về toạ độ W × H bên trong viền
-        function posterFrame(zoom = 1) {
-            const { W, FRAME, RADIUS } = POSTER_KIT;
+        // Khung OUT_W × OUT_H (nhân zoom). Viền vàng bo góc, 4 góc ngoài trong suốt; trả về ctx đã đưa về toạ độ W × H bên trong viền
+        function posterFrame(zoom = 1, kit = POSTER_KIT) {
+            const { W, FRAME, RADIUS, OUT_W, OUT_H } = kit, fit = (OUT_W - FRAME * 2) / W;
             const canvas = document.createElement('canvas');
-            canvas.width = 1080 * zoom; canvas.height = 1350 * zoom;
+            canvas.width = OUT_W * zoom; canvas.height = OUT_H * zoom;
             const ctx = canvas.getContext('2d');
             ctx.imageSmoothingEnabled = true;
             ctx.imageSmoothingQuality = 'high';
             ctx.textBaseline = 'alphabetic';
             ctx.scale(zoom, zoom);
             // Nền vàng bo góc ngoài + thân thẻ bo góc trong (cùng tâm cung) nên góc khớp
-            canvasRoundRect(ctx, 0, 0, 1080, 1350, RADIUS);
+            canvasRoundRect(ctx, 0, 0, OUT_W, OUT_H, RADIUS);
             ctx.fillStyle = '#E5C158'; ctx.fill();
-            canvasRoundRect(ctx, FRAME, FRAME, 1080 - FRAME * 2, 1350 - FRAME * 2, RADIUS - FRAME); ctx.clip();
-            ctx.translate(FRAME, FRAME); ctx.scale((1080 - FRAME * 2) / W, (1080 - FRAME * 2) / W);
+            canvasRoundRect(ctx, FRAME, FRAME, OUT_W - FRAME * 2, OUT_H - FRAME * 2, RADIUS - FRAME); ctx.clip();
+            ctx.translate(FRAME, FRAME); ctx.scale(fit, fit);
             return [canvas, ctx];
         }
         // Đầu ảnh: logo tròn bên trái, tên giải màu vàng
-        function drawPosterHeader(ctx, logo) {
-            const { W, M, GOLD, POSTER } = POSTER_KIT;
+        function drawPosterHeader(ctx, logo, kit = POSTER_KIT) {
+            const { W, M, GOLD, POSTER } = kit;
             let titleX = M;
             if (logo) {
                 const R = 58, cx = M + R, cy = 104;
@@ -5220,11 +5226,11 @@ ${currentRole === 'GUEST' ? `
             else lines.forEach((t, i) => ctx.fillText(t, titleX, 98 + i * 52));
         }
         // Tên: dòng nhỏ màu trắng, dòng lớn màu vàng, nhãn cam ở trên cùng
-        function drawPosterName(ctx, { tag, small, big, maxW = 590 }) {
-            const { M, GOLD, POSTER } = POSTER_KIT;
+        function drawPosterName(ctx, { tag, small, big, maxW = 590, size = 190, min = 80 }, kit = POSTER_KIT) {
+            const { M, GOLD, POSTER, NAME_Y } = kit;
             // Xếp từ dưới lên theo chiều cao thật của chữ, để dấu (Ẫ, Ử, Ề…) không đè dòng trên
-            fitCanvasFont(ctx, big, maxW, 190, 80, 'italic 900', POSTER);
-            const bigText = ellipsizeCanvas(ctx, big, maxW), BIG_Y = 1006;
+            fitCanvasFont(ctx, big, maxW, size, min, 'italic 900', POSTER);
+            const bigText = ellipsizeCanvas(ctx, big, maxW), BIG_Y = NAME_Y;
             let lineTop = BIG_Y - ctx.measureText(bigText).actualBoundingBoxAscent;
             ctx.save();
             ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 5;
@@ -5250,38 +5256,38 @@ ${currentRole === 'GUEST' ? `
             ctx.fillStyle = '#FFFFFF'; ctx.fillText(text, M + 30, y + 43);
         }
         // Hàng thông số: [nhãn, giá trị, bề rộng, cỡ chữ, màu]
-        function drawPosterStats(ctx, stats) {
-            const { M, FONT, POSTER } = POSTER_KIT;
-            let x = M;
+        function drawPosterStats(ctx, stats, kit = POSTER_KIT) {
+            const { FONT, POSTER, STATS_X, STATS_Y } = kit;
+            let x = STATS_X;
             stats.forEach(([label, value, width, size, color], i) => {
-                if (i) { ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(x - 30, 1062, 2, 84); }
-                ctx.fillStyle = '#C9FFF8'; ctx.font = `600 22px ${FONT}`; ctx.fillText(label, x, 1080);
+                if (i) { ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(x - 30, STATS_Y, 2, 84); }
+                ctx.fillStyle = '#C9FFF8'; ctx.font = `600 22px ${FONT}`; ctx.fillText(label, x, STATS_Y + 18);
                 ctx.fillStyle = color;
                 fitCanvasFont(ctx, value, width, size, 34, '700', POSTER);
-                ctx.fillText(ellipsizeCanvas(ctx, value, width), x, 1144);
+                ctx.fillText(ellipsizeCanvas(ctx, value, width), x, STATS_Y + 82);
                 x += width + 30;
             });
         }
         // Chân ảnh: thời gian | địa điểm, chữ vàng trên nền teal; có qr (địa chỉ web) thì vẽ mã ở góc phải
-        function drawPosterFooter(ctx, qr = '') {
-            const { W, H, M, GOLD, FONT, POSTER, FOOT_Y } = POSTER_KIT;
+        function drawPosterFooter(ctx, qr = '', kit = POSTER_KIT) {
+            const { W, H, M, GOLD, FONT, POSTER, FOOT_Y, PLACE_X } = kit;
             const bg = ctx.createLinearGradient(0, FOOT_Y, W, H);
             bg.addColorStop(0, '#00585B'); bg.addColorStop(1, '#007A7E');
             ctx.fillStyle = bg; ctx.fillRect(0, FOOT_Y, W, H - FOOT_Y);
             ctx.fillStyle = GOLD; ctx.fillRect(0, FOOT_Y, W, 4);
             ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-            const QS = qr ? 124 : 0, PX = 480 - (qr ? 40 : 0);
+            const QS = qr ? 124 : 0, PX = PLACE_X - (qr ? 40 : 0);
             const cell = (label, value, x, maxW) => {
-                ctx.fillStyle = GOLD; ctx.font = `700 22px ${FONT}`; ctx.fillText(label, x, 1232);
+                ctx.fillStyle = GOLD; ctx.font = `700 22px ${FONT}`; ctx.fillText(label, x, FOOT_Y + 46);
                 const size = fitCanvasFont(ctx, value, maxW, 52, 42, '700', POSTER);
-                if (ctx.measureText(value).width <= maxW) { ctx.fillText(value, x, 1232 + Math.round(size * 1.12)); return; }
+                if (ctx.measureText(value).width <= maxW) { ctx.fillText(value, x, FOOT_Y + 46 + Math.round(size * 1.12)); return; }
                 // Dài thì xuống 2 dòng, thu nhỏ tới khi đủ chữ
                 let lines, s = 42;
                 do { ctx.font = `700 ${s}px ${POSTER}`; lines = twoCanvasLines(ctx, value, maxW); s -= 2; } while (s >= 28 && lines.join(' ') !== value.trim().replace(/\s+/g, ' '));
-                lines.forEach((t, i) => ctx.fillText(t, x, 1272 + i * 42));
+                lines.forEach((t, i) => ctx.fillText(t, x, FOOT_Y + 86 + i * 42));
             };
             cell('THỜI GIAN', MLP_EVENT_DATE || 'BTC sẽ thông báo', M, PX - M - 50);
-            ctx.fillStyle = 'rgba(255,229,59,0.45)'; ctx.fillRect(PX - 26, 1212, 2, 104);
+            ctx.fillStyle = 'rgba(255,229,59,0.45)'; ctx.fillRect(PX - 26, FOOT_Y + 26, 2, 104);
             cell('ĐỊA ĐIỂM', MLP_EVENT_PLACE || 'BTC sẽ thông báo', PX, W - PX - M - (qr ? QS + 24 : 0));
             if (!qr) return;
             // Vẽ theo điểm ảnh thật để ô mã đều nhau, nét và dễ quét
@@ -7023,6 +7029,6 @@ ${currentRole === 'GUEST' ? `
     <!-- Đổi số v= mỗi lần sửa formats.js để trình duyệt / Zalo tải bản mới ngay -->
     <script src="formats.js?v=20261224-1"></script>
     <script src="referee.js?v=20261213-2"></script>
-    <script src="posters.js?v=20261226-7"></script>
+    <script src="posters.js?v=20261226-8"></script>
 </body>
 </html>
