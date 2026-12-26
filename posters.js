@@ -1,21 +1,22 @@
 // ==================== ẢNH ĐỘI ĐỂ ĐĂNG ZALO / FACEBOOK ====================
 // Sau khi có danh sách đội: mỗi đội xuất được 2 ảnh 1620×2025 (vẽ theo khung 1080×1350 rồi nhân SCALE).
 //   1. Ảnh cổ động "Mang màu áo ... đến giải"
-//   2. Ảnh ra mắt đội: ảnh VĐV trong khung (mặc định), ảnh VĐV tách nền, hoặc hình người màu đen có dấu ?
+//   2. Ảnh ra mắt đội: ảnh VĐV tách nền (mặc định), ảnh VĐV trong khung, hoặc hình người màu đen có dấu ?
 // Mọi chữ lấy từ giải đang mở. Ảnh VĐV được tách nền ngay trên máy người dùng, không gửi đi đâu.
 (function () {
     const W = 1080, H = 1350, SCALE = 1.5;
     // Ảnh VĐV lưu tối đa 400 px: chỉ phóng to thêm tới mức này so với ảnh gốc để không bị nhòe
     // (người đứng xa, mặt quá nhỏ thì cho tới FAR_ZOOM và nhắc BTC đổi ảnh)
-    const MAX_ZOOM = 1.25, FAR_ZOOM = 1.8;
+    const MAX_ZOOM = 1.25, FAR_ZOOM = 1.8, CUT_ZOOM = 2.4, CUT_MAX = 5.5;
     const GENERAL = '__giai__';
     const POSTER = '"Barlow Condensed", "Be Vietnam Pro", "Arial Narrow", Arial, sans-serif';
     const TEXT = '"Be Vietnam Pro", "Segoe UI", Arial, sans-serif';
-    // Màu chủ đạo của giải, lấy từ backdrop: xanh ngọc đậm, xanh ngọc sáng, xanh navy
-    const MAIN = '20,96,126', LIGHT = '23,131,153', NAVY = '17,61,99';
+    // Bảng màu của thẻ VĐV: teal chính, teal sáng, teal đậm; chữ vàng, nhãn cam
+    const MAIN = '0,113,116', LIGHT = '0,151,156', DEEP = '0,74,77';
+    const YELLOW = '#FFE53B';
     const LOGO = 'td_hub-removebg-preview.png';
-    const CO_DONG_BG = 'poster-co-dong.jpg?v=3';
-    const TEAM_BG = 'poster-ra-mat.jpg?v=2';
+    const CO_DONG_BG = 'poster-co-dong.jpg?v=4';
+    const TEAM_BG = 'poster-ra-mat.jpg?v=3';
     // Hình người màu đen (cao 1,3 m tính từ đùi lên đỉnh đầu): nam 0 và 2, nữ 1 và 3
     const FIGURES = [0, 1, 2, 3].map(i => `poster-nguoi-${i}.webp?v=1`);
     const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0';
@@ -74,7 +75,7 @@
     }
     function goldFill(ctx, top, bottom) {
         const g = ctx.createLinearGradient(0, top, 0, bottom);
-        g.addColorStop(0, '#FFF3BE'); g.addColorStop(0.5, '#F3CE62'); g.addColorStop(1, '#D9A33A');
+        g.addColorStop(0, '#FFF27A'); g.addColorStop(0.45, '#FFE53B'); g.addColorStop(1, '#FFC21A');
         return g;
     }
     // Chữ căn giữa tại cx, chân chữ ở y; tự nhỏ lại cho vừa maxW. stretch > 1: kéo cao chữ. Trả về cỡ chữ.
@@ -86,7 +87,7 @@
         ctx.textBaseline = 'alphabetic';
         ctx.translate(cx + ('letterSpacing' in ctx ? spacing / 2 : 0), y);
         ctx.scale(1, stretch);
-        if (shadow) { ctx.shadowColor = 'rgba(2,20,45,.55)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 4; }
+        if (shadow) { ctx.shadowColor = 'rgba(0,30,32,.55)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 4; }
         ctx.fillStyle = fill === 'gold' ? goldFill(ctx, -s * 0.75, 0) : fill;
         ctx.fillText(text, 0, 0, maxW);
         ctx.restore();
@@ -161,8 +162,8 @@
         });
         const info = whenWhere();
         if (info.length) {
-            ctx.fillStyle = '#E5C158'; ctx.fillRect(CX - 60, H - 158, 120, 4);
-            info.forEach((t, i) => centerText(ctx, t, CX, H - 104 + i * 46, { size: 32, maxW: TW, font: TEXT, weight: i ? 600 : 700, fill: i ? '#fff' : '#FFE27A' }));
+            ctx.fillStyle = YELLOW; ctx.fillRect(CX - 60, H - 158, 120, 4);
+            info.forEach((t, i) => centerText(ctx, t, CX, H - 104 + i * 46, { size: 32, maxW: TW, font: TEXT, weight: i ? 600 : 700, fill: i ? '#fff' : YELLOW }));
         }
         return canvas;
     }
@@ -232,9 +233,92 @@
         return src ? loadCanvasImage(src) : null;
     }
 
+    function resizeMask(data, mw, mh, w, h) {
+        const out = new Float32Array(w * h);
+        for (let y = 0; y < h; y++) {
+            const fy = Math.max(0, Math.min(mh - 1, (y + 0.5) * mh / h - 0.5)), y0 = Math.floor(fy), y1 = Math.min(mh - 1, y0 + 1), ty = fy - y0;
+            for (let x = 0; x < w; x++) {
+                const fx = Math.max(0, Math.min(mw - 1, (x + 0.5) * mw / w - 0.5)), x0 = Math.floor(fx), x1 = Math.min(mw - 1, x0 + 1), tx = fx - x0;
+                out[y * w + x] = (data[y0 * mw + x0] * (1 - tx) + data[y0 * mw + x1] * tx) * (1 - ty)
+                    + (data[y1 * mw + x0] * (1 - tx) + data[y1 * mw + x1] * tx) * ty;
+            }
+        }
+        return out;
+    }
+    // Trung bình ô vuông bán kính r (cộng dồn theo hàng rồi theo cột)
+    function boxMean(src, w, h, r) {
+        const pass = (a, n, lines, step, jump) => {
+            const out = new Float32Array(a.length);
+            for (let l = 0; l < lines; l++) {
+                const o = l * jump;
+                let sum = 0, cnt = 0;
+                for (let i = 0; i < Math.min(r, n); i++) { sum += a[o + i * step]; cnt++; }
+                for (let i = 0; i < n; i++) {
+                    if (i + r < n) { sum += a[o + (i + r) * step]; cnt++; }
+                    if (i - r - 1 >= 0) { sum -= a[o + (i - r - 1) * step]; cnt--; }
+                    out[o + i * step] = sum / cnt;
+                }
+            }
+            return out;
+        };
+        return pass(pass(src, w, h, 1, w), h, w, w, 1);
+    }
+    // Bám mép mặt nạ theo đường nét thật của ảnh (guided filter), để tóc và vai không bị răng cưa
+    function refineMask(rgba, mask, w, h) {
+        const n = w * h, r = Math.max(3, Math.round(Math.max(w, h) / 70)), eps = 0.0008;
+        const I = new Float32Array(n), II = new Float32Array(n), IP = new Float32Array(n);
+        for (let i = 0; i < n; i++) {
+            I[i] = (rgba[i * 4] * 0.299 + rgba[i * 4 + 1] * 0.587 + rgba[i * 4 + 2] * 0.114) / 255;
+            II[i] = I[i] * I[i]; IP[i] = I[i] * mask[i];
+        }
+        const mI = boxMean(I, w, h, r), mP = boxMean(mask, w, h, r), mII = boxMean(II, w, h, r), mIP = boxMean(IP, w, h, r);
+        const A = new Float32Array(n), B = new Float32Array(n);
+        for (let i = 0; i < n; i++) {
+            A[i] = (mIP[i] - mI[i] * mP[i]) / (mII[i] - mI[i] * mI[i] + eps);
+            B[i] = mP[i] - A[i] * mI[i];
+        }
+        const mA = boxMean(A, w, h, r), mB = boxMean(B, w, h, r), out = new Float32Array(n);
+        for (let i = 0; i < n; i++) {
+            const t = Math.max(0, Math.min(1, (mA[i] * I[i] + mB[i] - 0.45) / 0.45));
+            out[i] = t * t * (3 - 2 * t);
+        }
+        return out;
+    }
+    // Viền bán trong suốt còn ám màu nền cũ: lấy màu của phần người ở ngay cạnh
+    function cleanEdges(px, alpha, w, h) {
+        const n = w * h, r = Math.max(2, Math.round(Math.max(w, h) / 130));
+        const solid = Float32Array.from(alpha, a => (a > 0.97 ? 1 : 0)), weight = boxMean(solid, w, h, r);
+        for (let c = 0; c < 3; c++) {
+            const v = new Float32Array(n);
+            for (let i = 0; i < n; i++) v[i] = solid[i] * px[i * 4 + c];
+            const m = boxMean(v, w, h, r);
+            for (let i = 0; i < n; i++) if (!solid[i] && alpha[i] > 0 && weight[i] > 0.02) {
+                const k = 1 - alpha[i] * 0.5;
+                px[i * 4 + c] = px[i * 4 + c] * (1 - k) + (m[i] / weight[i]) * k;
+            }
+        }
+        for (let i = 0; i < n; i++) px[i * 4 + 3] = alpha[i] * 255;
+    }
+
     // Ảnh đã tách nền giữ trong phiên: theo đối tượng ảnh, và theo chuỗi ảnh với ảnh lưu trong dữ liệu giải
     const cutoutCache = new WeakMap(), cutoutBySrc = new Map();
     // Trả về { img, face:{x,y,h} } theo toạ độ của img; null nếu ảnh không có người
+    // Người đứng xa, mặt quá nhỏ để nhận ra: cắt riêng phần đầu, phóng lên rồi tìm lại
+    function farFace(faces, src, alpha, top) {
+        const w = src.width, h = src.height;
+        let sum = 0, n = 0;
+        for (let y = top; y < Math.min(h, top + h * 0.12); y++) for (let x = 0; x < w; x++) if (alpha[y * w + x] > 0.5) { sum += x; n++; }
+        const cx = n ? sum / n : w / 2;
+        for (const part of [0.3, 0.45, 0.6]) {
+            const size = Math.min(w, h) * part;
+            const x = Math.max(0, Math.min(w - size, cx - size / 2)), y = Math.max(0, Math.min(h - size, top - size * 0.15));
+            const [crop, cctx] = newCanvas(512, 512);
+            cctx.drawImage(src, x, y, size, size, 0, 0, 512, 512);
+            const b = biggestFace(faces, crop), k = size / 512;
+            if (b) return { originX: x + b.originX * k, originY: y + b.originY * k, width: b.width * k, height: b.height * k };
+        }
+        return null;
+    }
     async function cutout(photo) {
         const hit = cutoutCache.get(photo) || cutoutBySrc.get(photo.src);
         if (hit !== undefined) return hit;
@@ -244,31 +328,29 @@
         const [src, sctx] = newCanvas(w, h);
         sctx.drawImage(photo, 0, 0, w, h);
 
-        const box = biggestFace(faces, src);
+        let box = biggestFace(faces, src);
         const res = segmenter.segment(src);
         const mask = res.confidenceMasks[res.confidenceMasks.length - 1];
-        const data = mask.getAsFloat32Array(), mw = mask.width, mh = mask.height;
-        const [mc, mctx] = newCanvas(mw, mh);
-        const px = mctx.createImageData(mw, mh);
-        let area = 0, top = mh, left = 0, right = 0;
-        for (let i = 0; i < data.length; i++) {
-            const t = Math.max(0, Math.min(1, (data[i] - 0.55) / 0.35));
-            const a = t * t * (3 - 2 * t);
-            px.data[i * 4 + 3] = a * 255;
-            if (a > 0.5) {
-                area++;
-                const x = i % mw, yy = (i - x) / mw;
-                if (yy < top) top = yy;
-                if (x < 2) left++;
-                if (x > mw - 3) right++;
-            }
-        }
+        const alpha = refineMask(sctx.getImageData(0, 0, w, h).data, resizeMask(mask.getAsFloat32Array(), mask.width, mask.height, w, h), w, h);
         res.close();
+        let area = 0, top = h, left = 0, right = 0, topRun = 0;
+        for (let i = 0; i < alpha.length; i++) {
+            if (alpha[i] <= 0.5) continue;
+            area++;
+            const x = i % w, yy = (i - x) / w;
+            if (yy < top) top = yy;
+            if (yy < 2) topRun++;
+            if (x < 2) left++;
+            if (x > w - 3) right++;
+        }
+        // Mặt nhỏ thì khung nhận diện hay bị rộng: tìm lại trên phần đầu đã phóng lên
+        if (area && (!box || box.height < h * 0.18)) box = farFace(faces, src, alpha, top) || box;
         let out = null;
-        if (area / data.length > 0.06) {
-            mctx.putImageData(px, 0, 0);
+        if (area / alpha.length > 0.06) {
+            const image = sctx.getImageData(0, 0, w, h);
+            cleanEdges(image.data, alpha, w, h);
+            sctx.putImageData(image, 0, 0);
             sctx.globalCompositeOperation = 'destination-in';
-            sctx.drawImage(mc, 0, 0, w, h);
             // Người bị cắt ở mép ảnh: làm mờ dần để không lộ đường cắt thẳng
             const fade = (x0, y0, x1, y1) => {
                 const g = sctx.createLinearGradient(x0, y0, x1, y1);
@@ -276,12 +358,13 @@
                 sctx.fillStyle = g; sctx.fillRect(0, 0, w, h);
             };
             fade(0, h, 0, h * 0.86);
-            if (left > mh * 0.04) fade(0, 0, w * 0.10, 0);
-            if (right > mh * 0.04) fade(w, 0, w * 0.90, 0);
+            if (topRun > w * 0.06) fade(0, 0, 0, h * 0.07);
+            if (left > h * 0.08) fade(0, 0, w * 0.10, 0);
+            if (right > h * 0.08) fade(w, 0, w * 0.90, 0);
             sctx.globalCompositeOperation = 'source-over';
             const face = box
                 ? { x: box.originX + box.width / 2, y: box.originY + box.height / 2, h: box.height }
-                : { x: w / 2, y: (top / mh) * h + h * 0.2, h: h * 0.3 };
+                : { x: w / 2, y: top + h * 0.2, h: h * 0.3 };
             out = { img: src, face };
         }
         cutoutCache.set(photo, out);
@@ -320,7 +403,7 @@
 
         curve(0); ctx.lineTo(W + 20, H); ctx.lineTo(-20, H); ctx.closePath();
         const g = ctx.createLinearGradient(0, y0 - 200, 0, H);
-        g.addColorStop(0, `rgb(${LIGHT})`); g.addColorStop(0.45, `rgb(${MAIN})`); g.addColorStop(1, '#124F6F');
+        g.addColorStop(0, `rgb(${LIGHT})`); g.addColorStop(0.45, `rgb(${MAIN})`); g.addColorStop(1, '#00585B');
         ctx.fillStyle = g; ctx.fill();
 
         ctx.save(); ctx.clip();
@@ -336,14 +419,14 @@
             ctx.lineTo(W + 60, H); ctx.closePath(); ctx.fillStyle = color; ctx.fill();
         };
         ridge(1235, 3, 170, 190, `rgba(${LIGHT},.38)`);
-        ridge(1275, 8, 120, 150, `rgba(${NAVY},.42)`);
+        ridge(1275, 8, 120, 150, `rgba(${DEEP},.42)`);
         ctx.restore();
 
         // Dải lụa: nhiều nét mảnh sát nhau, đậm ở hai mép, mờ dần vào giữa
         const N = 54;
         for (let i = 0; i < N; i++) {
             const t = i / (N - 1);
-            const color = t < 0.24 ? '200,222,58' : t < 0.36 ? '255,152,52' : t < 0.75 ? LIGHT : MAIN;
+            const color = t < 0.24 ? '255,229,59' : t < 0.36 ? '255,107,53' : t < 0.75 ? LIGHT : MAIN;
             const a = t < 0.36 ? 1 : 0.95 * (1 - t) + 0.2;
             const s = ctx.createLinearGradient(0, 0, W, 0);
             s.addColorStop(0, `rgba(${color},${a})`); s.addColorStop(0.30, `rgba(${color},${a * 0.5})`); s.addColorStop(0.5, `rgba(${color},${t < 0.24 ? 0.7 : 0})`);
@@ -367,11 +450,11 @@
 
     function drawCirclePhoto(ctx, photo, cx, cy, r) {
         ctx.save();
-        ctx.shadowColor = 'rgba(2,20,45,.5)'; ctx.shadowBlur = 22; ctx.shadowOffsetY = 8;
+        ctx.shadowColor = 'rgba(0,30,32,.5)'; ctx.shadowBlur = 22; ctx.shadowOffsetY = 8;
         ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fillStyle = goldFill(ctx, cy - r, cy + r); ctx.fill();
         ctx.shadowColor = 'transparent';
         ctx.beginPath(); ctx.arc(cx, cy, r - Math.max(4, r * 0.05), 0, 7); ctx.clip();
-        ctx.fillStyle = `rgb(${NAVY})`; ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+        ctx.fillStyle = `rgb(${DEEP})`; ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
         if (photo) drawCover(ctx, photo, cx - r, cy - r, r * 2, r * 2);
         ctx.restore();
         if (!photo) drawQuestion(ctx, cx, cy, r * 1.3);
@@ -396,9 +479,9 @@
         });
     }
 
-    function drawGroup(ctx, figures, people, bottom) {
+    function drawGroup(ctx, figures, people, bottom, soft) {
         const rows = groupRows(people.length);
-        const caps = { 1: 235, 2: 172, 3: 126 };
+        const caps = { 1: 215, 2: 168, 3: 120 };
         const F = Math.min(caps[rows.length], 1000 / Math.max(...rows) / 1.2);
         const dy = F * 1.5;
         let idx = 0;
@@ -422,10 +505,12 @@
                     return;
                 }
                 const { img, face } = p.cut;
-                const k = Math.max(F * 1.7 / img.width, Math.min(F * 6 / img.width, F / face.h));
+                // Mọi khuôn mặt cao bằng nhau, trừ khi phải phóng quá CUT_MAX lần
+                const k = Math.min(F / face.h, CUT_MAX * p.photo.width / img.width / SCALE);
+                if (k * SCALE * img.width / p.photo.width > CUT_ZOOM) soft.push(p.ath.id);
                 ctx.save();
-                ctx.shadowColor = 'rgba(3,28,66,.55)'; ctx.shadowBlur = 20; ctx.shadowOffsetY = 6;
-                ctx.drawImage(img, x - face.x * k, cy - face.y * k, img.width * k, img.height * k);
+                ctx.shadowColor = 'rgba(0,30,32,.55)'; ctx.shadowBlur = 20; ctx.shadowOffsetY = 6;
+                ctx.drawImage(sharpen(img, k * SCALE), x - face.x * k, cy - face.y * k, img.width * k, img.height * k);
                 ctx.restore();
             });
         });
@@ -471,8 +556,16 @@
         }
         const [out, octx] = newCanvas(pw, ph);
         octx.drawImage(src, x, y, w, h, 0, 0, pw, ph);
+        unsharp(octx, pw, ph, 0.22);
+        return out;
+    }
+    // Đưa ảnh về đúng cỡ xuất ra rồi mới làm nét
+    function sharpen(img, k) {
+        return sharpPhoto(img, { x: 0, y: 0, w: img.width, h: img.height }, Math.max(1, Math.round(img.width * k)), Math.max(1, Math.round(img.height * k)));
+    }
+    function unsharp(octx, pw, ph, amount) {
         const image = octx.getImageData(0, 0, pw, ph), d = image.data, o = new Uint8ClampedArray(d);
-        const amount = 0.22, row = pw * 4;
+        const row = pw * 4;
         for (let j = 1; j < ph - 1; j++) {
             for (let i = j * row + 4, end = (j + 1) * row - 4; i < end; i++) {
                 if ((i & 3) === 3) continue;
@@ -480,12 +573,11 @@
             }
         }
         octx.putImageData(image, 0, 0);
-        return out;
     }
     function drawPhotoCard(ctx, figures, p, x, y, w, h) {
         const R = 20, B = 5;
         ctx.save();
-        ctx.shadowColor = 'rgba(2,20,45,.55)'; ctx.shadowBlur = 26; ctx.shadowOffsetY = 10;
+        ctx.shadowColor = 'rgba(0,30,32,.55)'; ctx.shadowBlur = 26; ctx.shadowOffsetY = 10;
         canvasRoundRect(ctx, x, y, w, h, R);
         ctx.fillStyle = goldFill(ctx, y, y + h); ctx.fill();
         ctx.restore();
@@ -493,7 +585,7 @@
         const ix = x + B, iy = y + B, iw = w - B * 2, ih = h - B * 2;
         canvasRoundRect(ctx, ix, iy, iw, ih, R - B); ctx.clip();
         const g = ctx.createLinearGradient(0, iy, 0, iy + ih);
-        g.addColorStop(0, `rgb(${LIGHT})`); g.addColorStop(1, `rgb(${NAVY})`);
+        g.addColorStop(0, `rgb(${LIGHT})`); g.addColorStop(1, `rgb(${DEEP})`);
         ctx.fillStyle = g; ctx.fillRect(ix, iy, iw, ih);
         if (p.photo) {
             const pic = sharpPhoto(p.photo, cropFor(p.photo, p.face, iw, ih), Math.round(iw * SCALE), Math.round(ih * SCALE));
@@ -505,7 +597,7 @@
         }
         // Tên VĐV trên dải tối ở chân khung
         const strip = ctx.createLinearGradient(0, iy + ih - h * 0.36, 0, iy + ih);
-        strip.addColorStop(0, 'rgba(6,38,58,0)'); strip.addColorStop(0.62, 'rgba(6,38,58,.86)'); strip.addColorStop(1, 'rgba(6,38,58,.96)');
+        strip.addColorStop(0, 'rgba(0,40,42,0)'); strip.addColorStop(0.62, 'rgba(0,40,42,.86)'); strip.addColorStop(1, 'rgba(0,40,42,.96)');
         ctx.fillStyle = strip; ctx.fillRect(ix, iy + ih - h * 0.36, iw, h * 0.36);
         const size = Math.max(22, Math.min(38, w * 0.145)), maxW = iw - 18;
         const lines = balanceLines(ctx, upper(p.ath.name), size, maxW, size * 0.82);
@@ -514,7 +606,7 @@
     }
 
     // style: 'card' ảnh VĐV trong khung · 'cut' ảnh VĐV tách nền · 'figure' hình người màu đen
-    async function renderRaMat(teamId, { style = 'card' } = {}) {
+    async function renderRaMat(teamId, { style = 'cut' } = {}) {
         const members = membersOf(teamId);
         const [logo, bg, figures, photos] = await Promise.all([
             loadCanvasImage(LOGO),
@@ -547,10 +639,10 @@
         const BASE = 862; // chân nhóm ảnh, dưới đó là phần chữ
         ctx.fillStyle = `rgb(${MAIN})`; ctx.fillRect(0, 0, W, H);
         if (bg) drawCover(ctx, bg, 0, 0, W, H);
+        const soft = []; // VĐV có ảnh hoặc khuôn mặt quá nhỏ, phóng lên sẽ mờ
         if (style === 'figure') drawFigureGroup(ctx, figures, people, BASE);
-        else if (!framed) drawGroup(ctx, figures, people, BASE);
+        else if (!framed) drawGroup(ctx, figures, people, BASE, soft);
         drawTeamForeground(ctx, BASE);
-        const soft = []; // VĐV có ảnh hoặc khuôn mặt quá nhỏ so với khung
         if (framed) {
             const { w, h, spots } = cardLayout(people.length, 172, BASE - 4);
             people.forEach((p, i) => {
@@ -567,7 +659,7 @@
         stripe.addColorStop(0, 'rgba(255,255,255,0)'); stripe.addColorStop(0.5, 'rgba(255,255,255,.20)'); stripe.addColorStop(1, 'rgba(255,255,255,0)');
         ctx.fillStyle = stripe; ctx.fillRect(0, 932, W, 92);
         centerText(ctx, name, CX, 1010, { size: 92, maxW: 960, fill: 'gold', spacing: 2 });
-        centerText(ctx, 'CHÍNH THỨC THAM GIA', CX, 1070, { size: 44, maxW: 900, spacing: 2, fill: '#D3E34A' });
+        centerText(ctx, 'CHÍNH THỨC THAM GIA', CX, 1070, { size: 44, maxW: 900, spacing: 2, fill: '#C9FFF8' });
         centerText(ctx, upper(MLP_EVENT_TITLE), CX, 1128, { size: 58, maxW: 960 });
 
         // Băng thể thức
@@ -576,15 +668,17 @@
             const label = `THỂ THỨC: ${fmt}`;
             ctx.font = `700 38px ${POSTER}`;
             const bw = Math.min(860, ctx.measureText(label).width + 130), bx = CX - bw / 2, by = 1150, bh = 56;
-            ctx.fillStyle = '#fff';
+            const tag = ctx.createLinearGradient(bx, 0, bx + bw, 0);
+            tag.addColorStop(0, '#FF6B35'); tag.addColorStop(1, '#E04E1B');
+            ctx.fillStyle = tag;
             ctx.beginPath();
             ctx.moveTo(bx, by); ctx.lineTo(bx + bw, by); ctx.lineTo(bx + bw - 24, by + bh / 2); ctx.lineTo(bx + bw, by + bh);
             ctx.lineTo(bx, by + bh); ctx.lineTo(bx + 24, by + bh / 2); ctx.closePath(); ctx.fill();
-            centerText(ctx, label, CX, by + 42, { size: 38, maxW: bw - 80, fill: `rgb(${NAVY})`, shadow: false });
+            centerText(ctx, label, CX, by + 42, { size: 38, maxW: bw - 80, shadow: false });
         }
 
         // Chân ảnh như thẻ VĐV: 2 cột thời gian | địa điểm, chữ vàng trên nền teal Tam Điệp; mã QR trang giải bên phải
-        const FY = 1214, YELLOW = '#FFE53B';
+        const FY = 1214;
         const foot = ctx.createLinearGradient(0, FY, W, H);
         foot.addColorStop(0, '#00585B'); foot.addColorStop(1, '#007A7E');
         ctx.fillStyle = foot; ctx.fillRect(0, FY, W, H - FY);
@@ -651,8 +745,8 @@
                 <div class="flex flex-col sm:flex-row sm:items-center gap-3">
                     <select data-team aria-label="Chọn đội" class="w-full sm:flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-900"></select>
                     <select data-style aria-label="Kiểu ảnh ra mắt đội" class="w-full sm:flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-900">
-                        <option value="card">Ảnh VĐV trong khung</option>
                         <option value="cut">Ảnh VĐV tách nền</option>
+                        <option value="card">Ảnh VĐV trong khung</option>
                         <option value="figure">Hình người bí ẩn (dấu ?)</option>
                     </select>
                 </div>
