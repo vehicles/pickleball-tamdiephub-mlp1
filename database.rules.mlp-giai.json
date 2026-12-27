@@ -99,6 +99,32 @@
             }
           }
         },
+        "checkin": {
+          ".read": true,
+          ".write": "auth != null && root.child('tam_diep_admins').child(auth.uid).val() === true",
+          "open": {
+            ".validate": "newData.isBoolean()"
+          },
+          "list": {
+            ".write": "auth != null && root.child('mlp_referees').child(auth.uid).val() === true",
+            "$athId": {
+              ".write": "!data.exists() && newData.exists() && root.child('mlp_giai').child($eid).child('checkin').child('open').val() === true && newData.child('by').val() === 'self' && newData.child('at').val() === now && root.child('mlp_giai').child($eid).child('private').child('athlete_phones').child($athId).exists() && newData.parent().parent().parent().child('edit_proofs').child($athId).child('phone').val() === root.child('mlp_giai').child($eid).child('private').child('athlete_phones').child($athId).val() && newData.parent().parent().parent().child('edit_proofs').child($athId).child('updatedAt').val() === now",
+              ".validate": "newData.hasChildren(['at', 'by'])",
+              "at": {
+                ".validate": "newData.isNumber()"
+              },
+              "by": {
+                ".validate": "newData.val() === 'self' || newData.val() === 'btc'"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
         "phone_index": {
           ".read": "auth != null && root.child('tam_diep_admins').child(auth.uid).val() === true",
           ".write": "auth != null && root.child('tam_diep_admins').child(auth.uid).val() === true",

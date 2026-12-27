@@ -195,16 +195,16 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex items-center justify-between h-20 gap-2">
                 <!-- Brand Logo 3D Full sát mép -->
-                <a href="#trang-chu" onclick="switchPageView('home'); return false;" class="flex items-center gap-3.5 shrink-0 group" title="Trang chủ MLP Tam Điệp Tour 2026">
+                <a href="#trang-chu" onclick="switchPageView('home'); return false;" class="flex items-center gap-3.5 min-w-0 group" title="Trang chủ MLP Tam Điệp Tour 2026">
                     <div class="logo-3d-badge w-14 h-14 sm:w-16 sm:h-16 shrink-0 ring-2 ring-teal-500/40" data-club-logo="header"></div>
-                    <div class="flex flex-col leading-tight">
+                    <div class="flex flex-col leading-tight min-w-0">
                         <span class="font-display font-extrabold text-base sm:text-lg text-td-dark tracking-tight">PickleHub</span>
-                        <span class="text-xs sm:text-xs font-extrabold text-td-primary tracking-wider uppercase whitespace-nowrap">Giải MLP Tam Điệp 2026</span>
+                        <span class="text-xs sm:text-xs font-extrabold text-td-primary tracking-wider uppercase line-clamp-2">Giải MLP Tam Điệp 2026</span>
                     </div>
                 </a>
 
                 <!-- Desktop Navigation -->
-                <nav class="hidden lg:flex items-center gap-6 text-sm font-bold text-td-textMain">
+                <nav class="hidden xl:flex items-center gap-6 shrink-0 whitespace-nowrap text-sm font-bold text-td-textMain">
                     <a href="https://vehicles.github.io/pickleball-tamdiephub/" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-td-lightBg/80 border border-td-border text-td-dark hover:bg-td-lightBg transition-colors" title="Về trang Bảng xếp hạng điểm trình Tam Điệp (PickleHub)">
                         <i data-lucide="arrow-left" class="w-4 h-4"></i>
                         <span>Bảng xếp hạng</span>
@@ -221,6 +221,7 @@
                             <span class="w-1.5 h-1.5 rounded-full bg-white live-dot"></span>LIVE
                         </span>
                     </a>
+                    <a href="#check-in" id="nav-link-checkin" data-staff-only onclick="switchPageView('checkin'); return false;" class="hidden hover:text-td-primary transition-colors py-2">Check-in</a>
                 </nav>
 
                 <!-- Header Actions -->
@@ -242,7 +243,7 @@
                 </div>
 
                 <!-- Mobile Hamburger -->
-                <button type="button" id="mobile-menu-btn" onclick="toggleMobileMenu()" aria-controls="mobile-menu" aria-expanded="false" class="lg:hidden p-2.5 rounded-2xl text-td-textMain hover:bg-td-lightBg/60 focus:outline-none" aria-label="Mở menu">
+                <button type="button" id="mobile-menu-btn" onclick="toggleMobileMenu()" aria-controls="mobile-menu" aria-expanded="false" class="xl:hidden shrink-0 p-2.5 rounded-2xl text-td-textMain hover:bg-td-lightBg/60 focus:outline-none" aria-label="Mở menu">
                     <span id="mobile-menu-icon-open" class="block"><i data-lucide="menu" class="w-6 h-6"></i></span>
                     <span id="mobile-menu-icon-close" class="hidden"><i data-lucide="x" class="w-6 h-6"></i></span>
                 </button>
@@ -250,7 +251,7 @@
         </div>
 
         <!-- Mobile Dropdown Menu -->
-        <div id="mobile-menu" class="hidden lg:hidden bg-td-card border-t border-td-border px-4 pt-3 pb-6 shadow-xl rounded-b-3xl">
+        <div id="mobile-menu" class="hidden xl:hidden bg-td-card border-t border-td-border px-4 pt-3 pb-6 shadow-xl rounded-b-3xl">
             <nav class="flex flex-col space-y-1 text-base font-bold text-td-textMain">
                 <a href="https://vehicles.github.io/pickleball-tamdiephub/" class="px-3.5 py-2.5 mb-1 rounded-xl bg-td-lightBg/70 border border-td-border text-td-dark flex items-center gap-2.5">
                     <i data-lucide="arrow-left" class="w-4 h-4"></i>
@@ -265,6 +266,7 @@
                     <span class="inline-flex items-center gap-2"><i data-lucide="radio" class="w-4 h-4"></i><span data-ops-label>Xem trực tiếp</span></span>
                     <span id="mobile-live-pill" class="hidden px-2 py-0.5 rounded-full bg-rose-600 text-white text-xs font-black">● LIVE</span>
                 </a>
+                <a href="#check-in" data-staff-only onclick="closeMobileMenu(); switchPageView('checkin'); return false;" class="hidden px-3.5 py-2.5 rounded-xl hover:bg-td-body hover:text-td-primary">Check-in VĐV</a>
                 <a href="#" onclick="closeMobileMenu(); openRoleAuthModal(); return false;" class="px-3.5 py-2.5 rounded-xl text-td-textMuted hover:bg-td-body flex items-center justify-between">
                     <span id="mobile-role-menu-label">Quản trị Trọng tài / BTC (Chế độ: Khách)</span>
                     <i data-lucide="shield-check" class="w-4 h-4"></i>
@@ -816,6 +818,19 @@
 
                 <!-- Khu vực hiển thị danh sách VĐV chờ duyệt, VĐV đã duyệt & các Đội -->
                 <div id="teams-grid-container" class="space-y-6"></div>
+            </div>
+        </section>
+
+        <!-- =================================================================
+             CHECK-IN NGÀY THI ĐẤU (#check-in · nội dung do checkin.js vẽ)
+        ================================================================== -->
+        <section id="checkin-view" class="hidden pt-28 pb-20 bg-td-body min-h-screen">
+            <div class="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 space-y-5">
+                <div class="text-center">
+                    <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-td-dark">Check-in VĐV</h2>
+                    <p id="checkin-event" class="text-sm text-td-textMuted mt-1"></p>
+                </div>
+                <div id="checkin-body"></div>
             </div>
         </section>
 
@@ -3003,6 +3018,8 @@
                 switchPageView('teams', false);
             } else if (hash === '#dieu-hanh' || hash === '#truc-tiep' || pageParam === 'operations' || pageParam === 'live') {
                 switchPageView('operations', false);
+            } else if (hash === '#check-in' || pageParam === 'check-in') {
+                switchPageView('checkin', false);
             }
         }
 
@@ -3598,6 +3615,7 @@
             remoteAthleteEdits = {};
             fbRest('PATCH', '', { [REG_NODE_PATH]: null, [PRIVATE_PHONES_PATH]: null, [SELF_EDITS_PATH]: null, [EDIT_PROOFS_PATH]: null })
                 .then(() => fbRest('PATCH', '', { [PHONE_INDEX_PATH]: null }))
+                .then(() => window.CheckIn && CheckIn.clearAll())
                 .catch(err => console.error('Clear registrations error:', err));
             saveState();
             populateTeamSelects();
@@ -4104,6 +4122,7 @@
                 el.textContent = isStaff ? 'Mở Bảng Điều Hành Trận Đấu →' : 'Xem tỷ số trực tiếp →';
             });
             document.getElementById('nav-link-operations')?.setAttribute('href', isStaff ? '#dieu-hanh' : '#truc-tiep');
+            document.querySelectorAll('[data-staff-only]').forEach(el => el.classList.toggle('hidden', !isStaff));
             const opsHeading = document.getElementById('ops-heading');
             if (opsHeading) opsHeading.textContent = isStaff
                 ? `Điều Hành Giải · ${MLP_EVENT_TITLE}`
@@ -4175,6 +4194,7 @@
             syncDynamicSummaries();
             renderTeamsView();
             renderOperationsView();
+            if (window.CheckIn) CheckIn.render();
             if (typeof lucide !== 'undefined') lucide.createIcons();
         }
 
@@ -4233,7 +4253,8 @@
                 home: document.getElementById('home-view'),
                 register: document.getElementById('register-view'),
                 teams: document.getElementById('teams-view'),
-                operations: document.getElementById('operations-view')
+                operations: document.getElementById('operations-view'),
+                checkin: document.getElementById('checkin-view')
             };
             Object.keys(map).forEach(k => {
                 if (!map[k]) return;
@@ -4252,7 +4273,8 @@
                     home: '#trang-chu',
                     register: '#dang-ky',
                     teams: '#danh-sach-doi',
-                    operations: canScoreMatches() ? '#dieu-hanh' : '#truc-tiep'
+                    operations: canScoreMatches() ? '#dieu-hanh' : '#truc-tiep',
+                    checkin: '#check-in'
                 };
                 try {
                     window.history.replaceState(null, '', hashMap[view] || '#trang-chu');
@@ -4266,6 +4288,7 @@
             }
             if (view === 'teams') renderTeamsView();
             if (view === 'operations') renderOperationsView();
+            if (view === 'checkin' && window.CheckIn) CheckIn.show();
             window.scrollTo({ top: 0, behavior: 'smooth' });
             if (typeof lucide !== 'undefined') lucide.createIcons();
         }
@@ -7082,5 +7105,6 @@ ${currentRole === 'GUEST' ? `
     <script src="formats.js?v=20261224-1"></script>
     <script src="referee.js?v=20261213-2"></script>
     <script src="posters.js?v=20261227-4"></script>
+    <script src="checkin.js?v=20261227-1"></script>
 </body>
 </html>
