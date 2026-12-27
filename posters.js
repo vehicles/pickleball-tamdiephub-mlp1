@@ -2,7 +2,7 @@
 // Sau khi có danh sách đội: mỗi đội xuất được 2 ảnh 1620×2025 (vẽ theo khung 1080×1350 rồi nhân SCALE).
 //   1. Ảnh cổ động "Mang màu áo ... đến giải"
 //      Đội từ WIDE_FROM người: ảnh 2 mặc định khổ ngang (BTC đổi được Dọc / Ngang) 2430×1620 để mặt không bị nhỏ và che nhau.
-//   2. Ảnh ra mắt đội: ảnh VĐV tách nền (mặc định), ảnh VĐV trong khung, hoặc hình người màu đen có dấu ?
+//   2. Ảnh ra mắt đội: ảnh VĐV ghép liền không khung (mặc định), ảnh VĐV trong khung, tách nền, hoặc hình người màu đen có dấu ?
 // Mọi chữ lấy từ giải đang mở. Ảnh VĐV được tách nền ngay trên máy người dùng, không gửi đi đâu.
 (function () {
     const W = 1080, H = 1350, SCALE = 1.5;
@@ -510,17 +510,21 @@
     }
 
     // ---------- Khung ảnh VĐV: mọi khuôn mặt cỡ bằng nhau, cùng độ cao ----------
-    // Hàng trên đông hơn hoặc bằng hàng dưới
-    function cardRows(n, wide) {
-        const rows = wide ? (n <= 14 ? 2 : 3) : n <= 3 ? 1 : n <= 10 ? 2 : 3;
-        return Array.from({ length: rows }, (_, i) => Math.floor(n / rows) + (i < n % rows ? 1 : 0));
-    }
+    // Thử 1 đến 3 hàng, lấy cách cho khung lớn nhất. Khung gần vuông như ảnh gốc nên ít phải cắt và phóng to;
+    // cao tối đa CARD_MAX để ảnh 400 px không bị mờ. Hàng trên đông hơn hoặc bằng hàng dưới
+    const CARD_MAX = 400;
     function cardLayout(n, top, bottom, wide) {
-        const rows = cardRows(n, wide), gap = 16, width = wide ? POSTER_KIT_WIDE.W : W;
-        const h = Math.min(350, (bottom - top - gap * (rows.length - 1)) / rows.length, (width - 50 - gap * (rows[0] - 1)) / rows[0] / 0.8);
-        const w = h * 0.8;
-        const y0 = (top + bottom - rows.length * h - (rows.length - 1) * gap) / 2;
-        return { w, h, spots: rows.flatMap((count, r) => Array.from({ length: count }, (_, i) => ({
+        const width = wide ? POSTER_KIT_WIDE.W : W, gap = 18;
+        const options = [1, 2, 3].filter(rows => rows <= n).map(rows => {
+            const cols = Math.ceil(n / rows);
+            const maxW = (width - 80 - gap * (cols - 1)) / cols;
+            const h = Math.min(CARD_MAX, (bottom - top - gap * (rows - 1)) / rows, maxW / 0.66);
+            return { rows, h, w: Math.min(maxW, h) };
+        });
+        const { rows, w, h } = options.reduce((a, b) => (b.w * b.h > a.w * a.h ? b : a));
+        const counts = Array.from({ length: rows }, (_, i) => Math.floor(n / rows) + (i < n % rows ? 1 : 0));
+        const y0 = (top + bottom - rows * h - (rows - 1) * gap) / 2;
+        return { w, h, spots: counts.flatMap((count, r) => Array.from({ length: count }, (_, i) => ({
             x: width / 2 + (i - (count - 1) / 2) * (w + gap) - w / 2, y: y0 + r * (h + gap)
         }))) };
     }
@@ -630,17 +634,79 @@
             figureQuestion(ctx, x + w / 2, y + h * 0.10, M);
         }
         // Tên VĐV trên dải tối ở chân khung
-        const strip = ctx.createLinearGradient(0, iy + ih - h * 0.36, 0, iy + ih);
+        const strip = ctx.createLinearGradient(0, iy + ih - h * 0.32, 0, iy + ih);
         strip.addColorStop(0, 'rgba(0,40,42,0)'); strip.addColorStop(0.62, 'rgba(0,40,42,.86)'); strip.addColorStop(1, 'rgba(0,40,42,.96)');
-        ctx.fillStyle = strip; ctx.fillRect(ix, iy + ih - h * 0.36, iw, h * 0.36);
+        ctx.fillStyle = strip; ctx.fillRect(ix, iy + ih - h * 0.32, iw, h * 0.32);
         const size = Math.max(22, Math.min(38, w * 0.145)), maxW = iw - 18;
         const lines = balanceLines(ctx, upper(p.ath.name), size, maxW, size * 0.82);
         lines.forEach((t, i) => centerText(ctx, t, x + w / 2, iy + ih - 14 - (lines.length - 1 - i) * size * 0.98, { size, maxW, shadow: false }));
         ctx.restore();
     }
 
-    // style: 'card' ảnh VĐV trong khung · 'cut' ảnh VĐV tách nền · 'figure' hình người màu đen
-    async function renderRaMat(teamId, { style = 'cut', center = '' } = {}) {
+    // ---------- Ảnh gốc ghép sát nhau, không khung: mép ảnh hoà vào nhau và vào nền như thẻ VĐV ----------
+    const WALL_ZOOM = 2.1; // thẻ VĐV phóng 2,7 lần
+    // Chọn số hàng cho khuôn mặt to nhất; hàng ít người thì ảnh rộng ra cho kín chiều ngang
+    function wallSpots(n, top, bottom, width) {
+        const face = (rows) => Math.min((bottom - top) / rows * 0.45, width / Math.ceil(n / rows) * 0.6);
+        const rows = [1, 2, 3].filter(r => r <= n).reduce((a, b) => (face(b) * 0.85 > face(a) ? b : a)); // thêm hàng chỉ khi mặt to lên rõ
+        const h = (bottom - top) / rows;
+        return Array.from({ length: rows }, (_, r) => {
+            const count = Math.floor(n / rows) + (r < n % rows ? 1 : 0), w = Math.min(width / count, h * 1.6);
+            return Array.from({ length: count }, (_, i) => ({ x: width / 2 + (i - count / 2) * w, y: top + r * h, w, h, last: r === rows - 1, full: w * count > width - 1 }));
+        }).flat();
+    }
+    function drawPhotoWall(ctx, figures, people, spots, soft) {
+        const E = 22; // bề rộng dải hoà mép
+        people.forEach((p, i) => {
+            const { x, y, w, h, last, full } = spots[i];
+            const pw = Math.round((w + E * 2) * SCALE), ph = Math.round((h + E) * SCALE);
+            const [tile, tctx] = newCanvas(pw, ph);
+            if (p.photo) {
+                const ratio = pw / ph, maxH = Math.min(p.photo.height, p.photo.width / ratio);
+                const ch = Math.min(maxH, Math.max(p.face ? p.face.h / 0.36 : maxH, ph / WALL_ZOOM)), cw = ch * ratio;
+                const cx = p.face ? p.face.x : p.photo.width / 2, cy = p.face ? p.face.y + ch * (last && y > spots[0].y ? 0.18 : 0.08) : p.photo.height / 2;
+                const crop = { x: Math.max(0, Math.min(p.photo.width - cw, cx - cw / 2)), y: Math.max(0, Math.min(p.photo.height - ch, cy - ch / 2)), w: cw, h: ch };
+                tctx.drawImage(sharpPhoto(p.photo, crop, pw, ph), 0, 0);
+                if (ph / ch > 2.9 || (p.face && p.face.h < ch * 0.16)) soft.push(p.ath.id);
+            } else {
+                const g = tctx.createLinearGradient(0, 0, 0, ph);
+                g.addColorStop(0, `rgb(${LIGHT})`); g.addColorStop(1, `rgb(${DEEP})`);
+                tctx.fillStyle = g; tctx.fillRect(0, 0, pw, ph);
+                tctx.scale(SCALE, SCALE);
+                const M = Math.min(h * 1.05, w * 1.9);
+                drawFigure(tctx, figures, w / 2 + E, h * 0.2, M, p.ath, p.i, true);
+                figureQuestion(tctx, w / 2 + E, h * 0.17, M);
+                tctx.setTransform(1, 0, 0, 1, 0, 0);
+            }
+            tctx.globalCompositeOperation = 'destination-in';
+            const fade = (x0, y0, x1, y1) => {
+                const g = tctx.createLinearGradient(x0, y0, x1, y1);
+                g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000');
+                tctx.fillStyle = g; tctx.fillRect(0, 0, pw, ph);
+            };
+            const edge = E * 2 * SCALE;
+            if (x > 1) fade(0, 0, edge, 0);
+            const rowEnd = !spots[i + 1] || spots[i + 1].y !== y;
+            if (rowEnd && !full) fade(pw, 0, pw - edge, 0); // hàng không kín bề ngang: hoà vào nền
+            if (y > spots[0].y) fade(0, 0, 0, edge / 2);
+            if (last) fade(0, ph, 0, ph * 0.72);
+            ctx.drawImage(tile, x - E, y - (y > spots[0].y ? E : 0), pw / SCALE, ph / SCALE);
+        });
+    }
+    function drawWallNames(ctx, people, spots, nameY) {
+        people.forEach((p, i) => {
+            const { x, y, w, h, last } = spots[i], base = last ? nameY : y + h - 26;
+            const size = Math.max(26, Math.min(40, w * 0.14)), maxW = w - 20;
+            const shade = ctx.createLinearGradient(0, base - size * 2.4, 0, base + 22);
+            shade.addColorStop(0, 'rgba(0,58,60,0)'); shade.addColorStop(0.7, 'rgba(0,58,60,.6)'); shade.addColorStop(1, last ? 'rgba(0,58,60,.5)' : 'rgba(0,58,60,0)');
+            if (!last) { ctx.fillStyle = shade; ctx.fillRect(x, base - size * 2.4, w, size * 2.4 + 22); }
+            const lines = balanceLines(ctx, upper(p.ath.name), size, maxW, size * 0.92);
+            lines.forEach((t, k) => centerText(ctx, t, x + w / 2, base - (lines.length - 1 - k) * size * 0.98, { size, maxW }));
+        });
+    }
+
+    // style: 'wall' ảnh VĐV ghép liền, không khung · 'card' ảnh VĐV trong khung · 'cut' ảnh VĐV tách nền · 'figure' hình người màu đen
+    async function renderRaMat(teamId, { style = 'wall', center = '' } = {}) {
         const members = membersOf(teamId);
         const [logo, bg, figures, photos] = await Promise.all([
             loadCanvasImage(LOGO),
@@ -661,7 +727,8 @@
             }
         }
         const framed = style === 'card' || cutFailed;
-        if (framed && !cutFailed) {
+        const wall = style === 'wall';
+        if (wall || (framed && !cutFailed)) {
             try {
                 for (const p of people) if (p.photo) p.face = await findFace(p.photo);
             } catch (err) {
@@ -674,20 +741,23 @@
         const { W, H, GOLD, TEAL, FOOT_Y } = kit;
         // Vùng chuyển từ ảnh sang nền trơn [đầu, cuối], đáy nhóm người, khoảng đặt khung ảnh, con dấu [x, y, bán kính]
         const at = wide
-            ? { fade: [478, 652], people: 674, figures: 625, cards: [172, people.length > 8 ? 580 : 640], stamp: [1420, 762, 104] }
-            : { fade: [690, 985], people: 850, figures: 880, cards: [184, 700], stamp: [898, 922, 122] };
+            ? { fade: [478, 652], people: 674, figures: 625, cards: [178, 572], stamp: [1420, 762, 104], wall: [136, 668], names: 556 }
+            : { fade: [690, 985], people: 850, figures: 880, cards: [184, 700], stamp: [898, 922, 122], wall: [150, 900], names: 724 };
         const rows = wide ? wideRows(people.length) : groupRows(people.length);
         const [canvas, ctx] = posterFrame(SCALE, kit);
         ctx.fillStyle = `rgb(${MAIN})`; ctx.fillRect(0, 0, W, H);
         if (bg) drawCover(ctx, bg, 0, 96, W, H); // dưới dải tên giải
         const soft = []; // VĐV có ảnh hoặc khuôn mặt quá nhỏ, phóng lên sẽ mờ
-        if (style === 'figure') drawFigureGroup(ctx, figures, people, at.figures, rows, wide);
+        const spots = wall ? wallSpots(people.length, ...at.wall, W) : [];
+        if (wall) drawPhotoWall(ctx, figures, people, spots, soft);
+        else if (style === 'figure') drawFigureGroup(ctx, figures, people, at.figures, rows, wide);
         else if (!framed) drawGroup(ctx, figures, placeCenter(people, center, rows), at.people, soft, rows, wide);
 
-        const top = ctx.createLinearGradient(0, 100, 0, 215);
+        const topY = wall ? at.wall[0] : 100, topH = wall ? 56 : 115; // ghép liền: mờ ngắn để không che đầu
+        const top = ctx.createLinearGradient(0, topY, 0, topY + topH);
         top.addColorStop(0, `rgba(${TEAL},1)`); top.addColorStop(1, `rgba(${TEAL},0)`);
-        ctx.fillStyle = `rgb(${TEAL})`; ctx.fillRect(0, 0, W, 101);
-        ctx.fillStyle = top; ctx.fillRect(0, 100, W, 115);
+        ctx.fillStyle = `rgb(${TEAL})`; ctx.fillRect(0, 0, W, topY + 1);
+        ctx.fillStyle = top; ctx.fillRect(0, topY, W, topH);
         const [fade0, fade1] = at.fade;
         const bottom = ctx.createLinearGradient(0, fade0, 0, fade1);
         bottom.addColorStop(0, `rgba(${TEAL},0)`); bottom.addColorStop(0.5, `rgba(${TEAL},0.62)`); bottom.addColorStop(1, `rgba(${TEAL},1)`);
@@ -696,11 +766,12 @@
         base.addColorStop(0, `rgb(${TEAL})`); base.addColorStop(1, '#00585B');
         ctx.fillStyle = base; ctx.fillRect(0, fade1, W, FOOT_Y - fade1);
 
+        if (wall) drawWallNames(ctx, people, spots, at.names);
         if (framed) {
             const { w, h, spots } = cardLayout(people.length, ...at.cards, wide);
             people.forEach((p, i) => {
                 drawPhotoCard(ctx, figures, p, spots[i].x, spots[i].y, w, h);
-                if (p.photo && (isFar(p.face, h) || Math.min(p.photo.height, p.photo.width / 0.8) * MAX_ZOOM < h * SCALE * 0.94)) soft.push(p.ath.id);
+                if (p.photo && (isFar(p.face, h) || Math.min(p.photo.height, p.photo.width * h / w) * 1.6 < h * SCALE)) soft.push(p.ath.id);
             });
         }
 
@@ -762,8 +833,9 @@
                 <div class="flex flex-col sm:flex-row sm:items-center gap-3">
                     <select data-team aria-label="Chọn đội" class="w-full sm:flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-900"></select>
                     <select data-style aria-label="Kiểu ảnh ra mắt đội" class="w-full sm:flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-900">
-                        <option value="cut">Ảnh VĐV tách nền</option>
+                        <option value="wall">Ảnh VĐV ghép liền, không khung</option>
                         <option value="card">Ảnh VĐV trong khung</option>
+                        <option value="cut">Ảnh VĐV tách nền</option>
                         <option value="figure">Hình người bí ẩn (dấu ?)</option>
                     </select>
                     <select data-center aria-label="Người đứng giữa" class="hidden w-full sm:flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-900"></select>
