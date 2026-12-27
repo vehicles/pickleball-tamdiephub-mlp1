@@ -644,7 +644,21 @@
     }
 
     // ---------- Ảnh gốc ghép sát nhau, không khung: mép ảnh hoà vào nhau và vào nền như thẻ VĐV ----------
-    const WALL_ZOOM = 2.1; // thẻ VĐV phóng 2,7 lần
+    const WALL_ZOOM = 2.5; // phóng tối đa để mặt người đứng xa không quá nhỏ; thẻ VĐV phóng 2,7 lần
+    const wallNameSize = (w) => Math.max(26, Math.min(40, w * 0.14));
+    // Đặt ảnh vào ô w × h (điểm ảnh thật): mặt ai cũng ở độ cao fy và cao khoảng faceH. minBottom: đáy ảnh ít nhất phải tới đây
+    // Trả về vùng cắt của ảnh gốc, chiều cao vẽ ra và mức phóng
+    function placeFace(photo, face, w, h, fy, faceH, minBottom, nameTop) {
+        if (!face) face = { x: photo.width / 2, y: photo.height * 0.42, h: photo.height * 0.3 };
+        let z = Math.min(faceH / face.h, WALL_ZOOM);
+        z = Math.max(z, w / photo.width, minBottom / photo.height); // luôn kín bề ngang
+        // Mặt nằm thấp trong ảnh gốc: phóng thêm một chút rồi kéo ảnh lên, miễn là tên không che cằm
+        if (face.y * z > fy) z = Math.max(z, Math.min((minBottom - fy) / Math.max(1, photo.height - face.y), faceH * 1.1 / face.h));
+        const chin = face.y + face.h * 0.58 - nameTop / z;
+        const sy = Math.max(0, chin, Math.min(face.y - fy / z, photo.height - minBottom / z));
+        const sw = w / z, sh = Math.min(photo.height - sy, h / z);
+        return { crop: { x: Math.max(0, Math.min(photo.width - sw, face.x - sw / 2)), y: sy, w: sw, h: sh }, dh: Math.round(sh * z), z, chinY: (face.y + face.h * 0.55 - sy) * z };
+    }
     // Chọn số hàng cho khuôn mặt to nhất; hàng ít người thì ảnh rộng ra cho kín chiều ngang
     function wallSpots(n, top, bottom, width) {
         const face = (rows) => Math.min((bottom - top) / rows * 0.45, width / Math.ceil(n / rows) * 0.6);
@@ -655,19 +669,26 @@
             return Array.from({ length: count }, (_, i) => ({ x: width / 2 + (i - count / 2) * w, y: top + r * h, w, h, last: r === rows - 1, full: w * count > width - 1 }));
         }).flat();
     }
-    function drawPhotoWall(ctx, figures, people, spots, soft) {
+    function drawPhotoWall(ctx, figures, people, spots, soft, nameY) {
         const E = 22; // bề rộng dải hoà mép
+        // Nền trơn phía sau, để chỗ ảnh ngắn không lộ hoạ tiết
+        spots.filter(t => t.full && !t.last).forEach(t => { ctx.fillStyle = `rgb(${MAIN})`; ctx.fillRect(t.x - 1, t.y, t.w + 2, t.h + 1); });
         people.forEach((p, i) => {
             const { x, y, w, h, last, full } = spots[i];
             const pw = Math.round((w + E * 2) * SCALE), ph = Math.round((h + E) * SCALE);
             const [tile, tctx] = newCanvas(pw, ph);
+            let photoBottom = ph, fadeLen = 170 * SCALE;
             if (p.photo) {
-                const ratio = pw / ph, maxH = Math.min(p.photo.height, p.photo.width / ratio);
-                const ch = Math.min(maxH, Math.max(p.face ? p.face.h / 0.36 : maxH, ph / WALL_ZOOM)), cw = ch * ratio;
-                const cx = p.face ? p.face.x : p.photo.width / 2, cy = p.face ? p.face.y + ch * (last && y > spots[0].y ? 0.18 : 0.08) : p.photo.height / 2;
-                const crop = { x: Math.max(0, Math.min(p.photo.width - cw, cx - cw / 2)), y: Math.max(0, Math.min(p.photo.height - ch, cy - ch / 2)), w: cw, h: ch };
-                tctx.drawImage(sharpPhoto(p.photo, crop, pw, ph), 0, 0);
-                if (ph / ch > 2.9 || (p.face && p.face.h < ch * 0.16)) soft.push(p.ath.id);
+                // Mặt nằm giữa khoảng từ đầu ảnh tới dòng tên
+                const first = y === spots[0].y, off = first ? 0 : E, nameTop = (last ? nameY - y : h - 26) + off - wallNameSize(w) * 1.15;
+                const clear = first ? 40 : off, fy = (clear + (nameTop - clear) * 0.47) * SCALE;
+                const faceH = Math.min((nameTop - clear) * 0.46, w * 0.6) * SCALE;
+                const minBottom = last ? Math.min(ph, (nameTop + 70) * SCALE) : ph;
+                const { crop, dh, z, chinY } = placeFace(p.photo, p.face, pw, ph, fy, faceH, minBottom, nameTop * SCALE);
+                tctx.drawImage(sharpPhoto(p.photo, crop, pw, dh), 0, 0);
+                photoBottom = dh;
+                fadeLen = Math.max(30 * SCALE, Math.min(fadeLen, dh * 0.28, dh - chinY)); // không làm mờ tới cằm
+                if (z > 2.9 || (p.face && p.face.h * z < faceH * 0.5)) soft.push(p.ath.id);
             } else {
                 const g = tctx.createLinearGradient(0, 0, 0, ph);
                 g.addColorStop(0, `rgb(${LIGHT})`); g.addColorStop(1, `rgb(${DEEP})`);
@@ -689,18 +710,18 @@
             const rowEnd = !spots[i + 1] || spots[i + 1].y !== y;
             if (rowEnd && !full) fade(pw, 0, pw - edge, 0); // hàng không kín bề ngang: hoà vào nền
             if (y > spots[0].y) fade(0, 0, 0, edge / 2);
-            if (last) fade(0, ph, 0, ph * 0.72);
+            if (last || photoBottom < ph - 2) fade(0, photoBottom, 0, photoBottom - Math.min(fadeLen, photoBottom * 0.28));
             ctx.drawImage(tile, x - E, y - (y > spots[0].y ? E : 0), pw / SCALE, ph / SCALE);
         });
     }
     function drawWallNames(ctx, people, spots, nameY) {
         people.forEach((p, i) => {
             const { x, y, w, h, last } = spots[i], base = last ? nameY : y + h - 26;
-            const size = Math.max(26, Math.min(40, w * 0.14)), maxW = w - 20;
+            const size = wallNameSize(w), maxW = w - 16;
             const shade = ctx.createLinearGradient(0, base - size * 2.4, 0, base + 22);
             shade.addColorStop(0, 'rgba(0,58,60,0)'); shade.addColorStop(0.7, 'rgba(0,58,60,.6)'); shade.addColorStop(1, last ? 'rgba(0,58,60,.5)' : 'rgba(0,58,60,0)');
             if (!last) { ctx.fillStyle = shade; ctx.fillRect(x, base - size * 2.4, w, size * 2.4 + 22); }
-            const lines = balanceLines(ctx, upper(p.ath.name), size, maxW, size * 0.92);
+            const lines = balanceLines(ctx, upper(p.ath.name), size, maxW, size * 0.76);
             lines.forEach((t, k) => centerText(ctx, t, x + w / 2, base - (lines.length - 1 - k) * size * 0.98, { size, maxW }));
         });
     }
@@ -749,7 +770,7 @@
         if (bg) drawCover(ctx, bg, 0, 96, W, H); // dưới dải tên giải
         const soft = []; // VĐV có ảnh hoặc khuôn mặt quá nhỏ, phóng lên sẽ mờ
         const spots = wall ? wallSpots(people.length, ...at.wall, W) : [];
-        if (wall) drawPhotoWall(ctx, figures, people, spots, soft);
+        if (wall) drawPhotoWall(ctx, figures, people, spots, soft, at.names);
         else if (style === 'figure') drawFigureGroup(ctx, figures, people, at.figures, rows, wide);
         else if (!framed) drawGroup(ctx, figures, placeCenter(people, center, rows), at.people, soft, rows, wide);
 
