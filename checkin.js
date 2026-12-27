@@ -30,7 +30,9 @@
     const byId = (id) => roster().find(a => a.id === id) || null;
     const clock = (at) => (at ? new Date(at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false }) : '');
     const teamName = (id) => (window.TDF && TDF.isFormatMode() ? TDF.entryName(id) : (appState.teams[id] || {}).name) || '';
-    const checkinUrl = () => `${PUBLIC_MLP_URL}?giai=${encodeURIComponent(MLP_EVENT_ID || '')}#check-in`;
+    // Mã QR riêng của đội thêm &doi=<mã đội>: quét vào chỉ thấy VĐV đội đó
+    const checkinUrl = (teamId) => `${PUBLIC_MLP_URL}?giai=${encodeURIComponent(MLP_EVENT_ID || '')}${teamId ? `&doi=${encodeURIComponent(teamId)}` : ''}#check-in`;
+    let teamFilter = new URLSearchParams(window.location.search || '').get('doi') || '';
 
     const readMine = () => { try { return localStorage.getItem(MINE_KEY) || ''; } catch (_) { return ''; } };
     const saveMine = (id) => { try { id ? localStorage.setItem(MINE_KEY, id) : localStorage.removeItem(MINE_KEY); } catch (_) {} };
@@ -39,10 +41,10 @@
     function groups() {
         const people = roster().slice().sort((a, b) => (a.order || 0) - (b.order || 0));
         const list = sortedTeamIds()
-            .map(id => ({ name: teamName(id), members: people.filter(a => a.teamId === id) }))
+            .map(id => ({ id, name: teamName(id), members: people.filter(a => a.teamId === id) }))
             .filter(g => g.members.length);
         const rest = people.filter(a => !a.teamId || !appState.teams[a.teamId]);
-        if (rest.length) list.push({ name: 'Chưa phân đội', members: rest });
+        if (rest.length) list.push({ id: '', name: 'Chưa phân đội', members: rest });
         return list;
     }
 
@@ -210,7 +212,10 @@
             <input id="checkin-search" data-search type="search" autocomplete="off" placeholder="Gõ tên của bạn" class="w-full px-4 py-3.5 rounded-2xl border border-td-border bg-white text-base text-td-textMain focus:outline-none focus:ring-2 focus:ring-td-primary"></div>
             <div data-list class="space-y-4"></div></div>`);
         const q = fold($('[data-search]').value);
-        const html = groups().map(g => {
+        const all = groups();
+        const own = teamFilter ? all.filter(g => g.id === teamFilter) : [];
+        const more = own.length ? '<button type="button" data-all class="w-full py-2 text-sm font-bold text-td-textMuted">Không thấy tên? Xem tất cả các đội</button>' : '';
+        const html = (own.length ? own : all).map(g => {
             const rows = g.members.filter(a => !q || fold(a.name).includes(q) || fold(g.name).includes(q));
             if (!rows.length) return '';
             return `<div><div class="text-xs font-extrabold uppercase tracking-wider text-td-textMuted mb-1.5">${escapeHTML(g.name)}</div>
@@ -221,7 +226,7 @@
                         : `<button type="button" data-pick="${escapeHTML(a.id)}" class="px-4 py-3 rounded-2xl bg-white border border-td-border text-left text-sm font-bold text-td-dark hover:border-td-primary active:bg-td-lightBg">${escapeHTML(a.name)}</button>`;
                 }).join('')}</div></div>`;
         }).join('');
-        paint('[data-list]', html || '<p class="text-sm text-td-textMuted text-center py-4">Không thấy tên này. Mời bạn tới bàn đón để BTC kiểm tra.</p>');
+        paint('[data-list]', (html || '<p class="text-sm text-td-textMuted text-center py-4">Không thấy tên này. Mời bạn tới bàn đón để BTC kiểm tra.</p>') + more);
     }
 
     function renderPhone(ath) {
@@ -292,69 +297,124 @@
                 <div class="text-sm font-bold ${isOpen() ? 'text-emerald-700' : 'text-td-textMuted'}">${isOpen() ? '● Đang mở cho VĐV tự quét' : '○ Đang đóng, VĐV chưa tự bấm được'}</div></div>
                 <div class="flex flex-wrap gap-2">
                     ${btc ? `<button type="button" data-open="${isOpen() ? '' : '1'}" class="${btn} ${isOpen() ? 'bg-slate-700 text-white' : 'bg-emerald-600 text-white'}">${isOpen() ? '🔒 Đóng check-in' : '▶ Mở check-in'}</button>
-                    <button type="button" data-qr class="${btn} bg-td-primary text-white">🖨️ Tải mã QR để in</button>` : ''}
+                    <button type="button" data-qr class="${btn} bg-td-primary text-white">🖨️ Tải mã QR từng đội (PDF)</button>` : ''}
                     <button type="button" data-missing aria-pressed="${onlyMissing}" class="${btn} ${onlyMissing ? 'bg-td-orange text-white' : 'bg-td-lightBg text-td-dark'}">${onlyMissing ? 'Hiện tất cả' : 'Chỉ người chưa đến'}</button>
                     ${btc && here ? `<button type="button" data-reset class="${btn} bg-rose-50 text-rose-700 border border-rose-200">Xóa dấu chạy thử</button>` : ''}</div></div>
             <div class="grid md:grid-cols-2 xl:grid-cols-3 gap-4 items-start">${teams || `<p class="text-sm text-td-textMuted">${people.length ? 'Tất cả VĐV đã có mặt.' : 'Chưa có VĐV nào được duyệt.'}</p>`}</div></div>`);
     }
 
-    // ---------- Tờ A4 có mã QR để in ----------
-    async function drawQrSheet() {
+    // ---------- File PDF để in: mỗi đội một tờ A4 có mã QR riêng, cuối cùng là tờ dùng chung ----------
+    const PAGE_W = 1654, PAGE_H = 2339; // A4 ở 200 dpi
+    const SHEET_FONT = '"Be Vietnam Pro", "Segoe UI", Arial, sans-serif';
+
+    // Vẽ chữ, tự thu nhỏ để vừa chiều rộng và số dòng; trả về y của dòng cuối
+    function drawText(ctx, str, x, y, { size, weight = 600, color, maxW = PAGE_W - 240, lines = 1, align = 'center' }) {
+        ctx.fillStyle = color;
+        ctx.textAlign = align;
+        let rows, px = size;
+        for (; ; px -= 4) {
+            ctx.font = `${weight} ${px}px ${SHEET_FONT}`;
+            rows = [''];
+            String(str).split(/\s+/).forEach(word => {
+                const next = `${rows[rows.length - 1]} ${word}`.trim();
+                if (rows[rows.length - 1] && ctx.measureText(next).width > maxW) rows.push(word); else rows[rows.length - 1] = next;
+            });
+            if (px <= 28 || (rows.length <= lines && rows.every(r => ctx.measureText(r).width <= maxW))) break;
+        }
+        rows.forEach((r, i) => ctx.fillText(r, x, y + i * px * 1.25));
+        return y + (rows.length - 1) * px * 1.25;
+    }
+
+    async function drawQrSheet(group) {
         await ensureQrLib();
         await Promise.all([600, 700, 800].map(w => document.fonts.load(`${w} 40px "Be Vietnam Pro"`, 'Quét mã để check-in ạ'))).catch(() => {});
-        const W = 1654, H = 2339, FONT = '"Be Vietnam Pro", "Segoe UI", Arial, sans-serif';
         const canvas = document.createElement('canvas');
-        canvas.width = W; canvas.height = H;
+        canvas.width = PAGE_W; canvas.height = PAGE_H;
         const ctx = canvas.getContext('2d');
-        const text = (s, y, size, weight, color, maxW = W - 240, lines = 1) => {
-            ctx.fillStyle = color;
-            ctx.textAlign = 'center';
-            let rows;
-            for (let px = size; ; px -= 4) {
-                ctx.font = `${weight} ${px}px ${FONT}`;
-                rows = [''];
-                String(s).split(/\s+/).forEach(word => {
-                    const next = `${rows[rows.length - 1]} ${word}`.trim();
-                    if (rows[rows.length - 1] && ctx.measureText(next).width > maxW) rows.push(word); else rows[rows.length - 1] = next;
-                });
-                if (px <= 32 || (rows.length <= lines && rows.every(r => ctx.measureText(r).width <= maxW))) { size = px; break; }
-            }
-            rows.forEach((r, i) => ctx.fillText(r, W / 2, y + i * size * 1.25));
-            return y + (rows.length - 1) * size * 1.25;
-        };
+        const mid = PAGE_W / 2;
+        const members = group ? group.members : [];
         ctx.fillStyle = '#fff';
-        ctx.fillRect(0, 0, W, H);
+        ctx.fillRect(0, 0, PAGE_W, PAGE_H);
         ctx.fillStyle = '#00686B';
-        ctx.fillRect(0, 0, W, 560);
+        ctx.fillRect(0, 0, PAGE_W, 440);
         ctx.fillStyle = '#E5C158';
-        ctx.fillRect(0, 560, W, 14);
-        text('CHECK-IN VĐV', 220, 150, 800, '#FDE047');
-        text(MLP_EVENT_TITLE, 350, 64, 700, '#fff', W - 240, 2);
-        const { n, isDark } = buildQrMatrix(checkinUrl());
-        const cell = Math.floor(900 / n), size = cell * n, x0 = Math.round((W - size) / 2), y0 = 680;
+        ctx.fillRect(0, 440, PAGE_W, 14);
+        drawText(ctx, group ? group.name : 'CHECK-IN VĐV', mid, 210, { size: 140, weight: 800, color: '#FDE047' });
+        drawText(ctx, `${group ? 'Check-in · ' : ''}${MLP_EVENT_TITLE}`, mid, 325, { size: 52, weight: 700, color: '#fff', lines: 2 });
+        const { n, isDark } = buildQrMatrix(checkinUrl(group && group.id));
+        const cell = Math.floor((group ? 760 : 900) / n), size = cell * n, x0 = Math.round((PAGE_W - size) / 2), y0 = 540;
         ctx.fillStyle = '#000';
         for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (isDark(r, c)) ctx.fillRect(x0 + c * cell, y0 + r * cell, cell, cell);
-        const y = y0 + size + 150;
-        text('Mở camera điện thoại, quét mã này', y, 66, 800, '#00686B');
-        ['1. Chọn tên của bạn', '2. Nhập số điện thoại đã đăng ký', '3. Bấm "Tôi đã có mặt"'].forEach((s, i) => text(s, y + 120 + i * 88, 54, 600, '#2D3748'));
-        text('Không quét được? Tới bàn đón, BTC bấm giúp.', H - 110, 44, 600, '#64748B');
+        let y = y0 + size + 130;
+        drawText(ctx, 'Mở camera hoặc Zalo, quét mã này', mid, y, { size: 62, weight: 800, color: '#00686B' });
+        if (group) {
+            drawText(ctx, 'Chọn tên → nhập số điện thoại đã đăng ký → bấm "Tôi đã có mặt"', mid, y + 85, { size: 42, color: '#2D3748' });
+            // Danh sách có ô trống: đánh dấu tay khi mất mạng
+            y += 190;
+            const perCol = Math.ceil(members.length / 2), rowH = Math.min(92, (PAGE_H - 170 - y) / Math.max(1, perCol)), box = Math.min(46, rowH * .6);
+            members.forEach((a, i) => {
+                const x = 140 + (i >= perCol ? 720 : 0), top = y + (i % perCol) * rowH;
+                ctx.strokeStyle = '#00686B';
+                ctx.lineWidth = 4;
+                ctx.strokeRect(x, top, box, box);
+                drawText(ctx, a.name, x + box + 24, top + box * .82, { size: Math.min(46, rowH * .58), weight: 700, color: '#2D3748', maxW: 580, align: 'left' });
+            });
+        } else {
+            ['1. Chọn tên của bạn', '2. Nhập số điện thoại đã đăng ký', '3. Bấm "Tôi đã có mặt"'].forEach((t, i) => drawText(ctx, t, mid, y + 120 + i * 88, { size: 54, color: '#2D3748' }));
+        }
+        drawText(ctx, 'Không quét được? Tới bàn đón, BTC bấm giúp.', mid, PAGE_H - 80, { size: 42, color: '#64748B' });
         return canvas;
     }
+
+    // Ghép các tờ (ảnh JPEG) thành một file PDF khổ A4
+    async function buildPdf(canvases) {
+        const enc = new TextEncoder(), parts = [], offsets = [];
+        let length = 0;
+        const push = (d) => { const b = typeof d === 'string' ? enc.encode(d) : d; parts.push(b); length += b.length; };
+        const obj = (id, body) => { offsets[id] = length; push(`${id} 0 obj\n`); body(); push('\nendobj\n'); };
+        const count = canvases.length, pageId = (i) => 3 + i * 3;
+        push('%PDF-1.4\n');
+        obj(1, () => push('<< /Type /Catalog /Pages 2 0 R >>'));
+        obj(2, () => push(`<< /Type /Pages /Count ${count} /Kids [${canvases.map((_, i) => `${pageId(i)} 0 R`).join(' ')}] >>`));
+        for (let i = 0; i < count; i++) {
+            const blob = await new Promise(ok => canvases[i].toBlob(ok, 'image/jpeg', 0.9));
+            const jpg = new Uint8Array(await blob.arrayBuffer()), id = pageId(i), draw = 'q 595 0 0 842 0 0 cm /I Do Q';
+            obj(id, () => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /I ${id + 2} 0 R >> >> /Contents ${id + 1} 0 R >>`));
+            obj(id + 1, () => push(`<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`));
+            obj(id + 2, () => {
+                push(`<< /Type /XObject /Subtype /Image /Width ${canvases[i].width} /Height ${canvases[i].height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`);
+                push(jpg);
+                push('\nendstream');
+            });
+        }
+        const xref = length, total = 3 + count * 3;
+        push(`xref\n0 ${total}\n0000000000 65535 f \n`);
+        for (let id = 1; id < total; id++) push(`${String(offsets[id]).padStart(10, '0')} 00000 n \n`);
+        push(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+        return new Blob(parts, { type: 'application/pdf' });
+    }
+
     async function downloadQr() {
+        if (busy) return;
+        busy = true;
+        showToast('Đang tạo file PDF…');
         try {
-            const canvas = await drawQrSheet();
-            const blob = await new Promise(ok => canvas.toBlob(ok, 'image/png'));
+            const sheets = [];
+            for (const g of groups().filter(x => x.id)) sheets.push(await drawQrSheet(g));
+            sheets.push(await drawQrSheet(null));
             const a = document.createElement('a');
-            a.href = URL.createObjectURL(blob);
-            a.download = 'Check-in-ma-QR-A4.png';
+            a.href = URL.createObjectURL(await buildPdf(sheets));
+            a.download = 'Check-in-ma-QR-tung-doi.pdf';
             document.body.appendChild(a);
             a.click();
             a.remove();
-            setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-            showToast('Đã tải tờ A4 có mã QR. In ra và dán ở bàn đón.');
+            setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+            showToast(`Đã tải file PDF ${sheets.length} tờ A4. Gửi file này để in.`);
         } catch (err) {
             console.error('QR sheet error:', err);
             showToast('⚠️ Chưa tạo được mã QR, vui lòng tải lại trang.');
+        } finally {
+            busy = false;
         }
     }
 
@@ -370,6 +430,7 @@
             if (input) input.focus();
         } else if ('back' in d) { picked = ''; render(); }
         else if ('other' in d) { saveMine(''); picked = ''; render(); }
+        else if ('all' in d) { teamFilter = ''; render(); }
         else if ('ops' in d) switchPageView('operations');
         else if (!canScoreMatches()) return;
         else if ('present' in d) setPresent(d.present, true);
@@ -382,5 +443,5 @@
     document.addEventListener('input', (ev) => { if (ev.target.matches && ev.target.matches('#checkin-body [data-search]')) render(); });
     document.addEventListener('submit', (ev) => { if (ev.target.matches && ev.target.matches('#checkin-body [data-form]')) submitSelf(ev); });
 
-    window.CheckIn = { show, render, clearAll, drawQrSheet };
+    window.CheckIn = { show, render, clearAll };
 })();
