@@ -4376,35 +4376,71 @@
             }
         }
 
-        function handleAvatarUpload(event, prefix = 'reg') {
-            const file = event.target?.files?.[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = (ev) => {
-                const img = new Image();
+        // Mở ảnh chọn từ máy và thu về tối đa maxSide px. Ảnh điện thoại 12-48 MP giữ nguyên cỡ dễ làm trình duyệt hết bộ nhớ
+        function readPhotoFile(file, maxSide) {
+            return new Promise((resolve, reject) => {
+                const url = URL.createObjectURL(file), img = new Image();
+                const done = (fn, value) => { URL.revokeObjectURL(url); fn(value); };
+                img.onerror = () => done(reject, new Error('photo decode'));
                 img.onload = () => {
-                    const side = Math.min(img.width, img.height);
-                    const sx = Math.floor((img.width - side) / 2);
-                    const sy = Math.floor((img.height - side) / 2);
-                    const canvas = document.createElement('canvas');
-                    const AV_SIZE = Math.min(400, side);
-                    canvas.width = AV_SIZE;
-                    canvas.height = AV_SIZE;
-                    const ctx = canvas.getContext('2d');
-                    ctx.imageSmoothingQuality = 'high';
-                    ctx.drawImage(img, sx, sy, side, side, 0, 0, AV_SIZE, AV_SIZE);
-                    const compressed = canvas.toDataURL('image/jpeg', 0.82);
-                    setAvatarPreviewBox(prefix, compressed);
-                    showToast('Đã nén & gắn ảnh chân dung cho thẻ VĐV!');
+                    try {
+                        const k = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+                        const canvas = document.createElement('canvas');
+                        canvas.width = Math.max(1, Math.round(img.naturalWidth * k));
+                        canvas.height = Math.max(1, Math.round(img.naturalHeight * k));
+                        const ctx = canvas.getContext('2d');
+                        ctx.imageSmoothingQuality = 'high';
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        done(resolve, canvas);
+                    } catch (err) { done(reject, err); }
                 };
-                img.src = ev.target.result;
-            };
-            reader.readAsDataURL(file);
+                img.src = url;
+            });
+        }
+        const PHOTO_READ_ERROR = '⚠️ Không đọc được ảnh này. Hãy chọn ảnh khác, hoặc chụp màn hình ảnh đó rồi chọn lại.';
+
+        // Lượt chọn ảnh mới nhất của từng form; busy = ảnh đang xử lý, chưa gắn xong
+        const avatarPicks = { reg: { turn: 0, busy: false }, edit: { turn: 0, busy: false }, self: { turn: 0, busy: false } };
+        function avatarStillLoading(prefix) {
+            if (!avatarPicks[prefix].busy) return false;
+            showToast('⏳ Ảnh đang được xử lý, vui lòng bấm lại sau vài giây.');
+            return true;
+        }
+        async function handleAvatarUpload(event, prefix = 'reg') {
+            const input = event.target, file = input?.files?.[0];
+            if (!file) return;
+            const pick = avatarPicks[prefix], myTurn = ++pick.turn;
+            pick.busy = true;
+            try {
+                const photo = await readPhotoFile(file, 1600);
+                if (myTurn !== pick.turn) return;
+                const side = Math.min(photo.width, photo.height), size = Math.min(400, side);
+                const canvas = document.createElement('canvas');
+                canvas.width = canvas.height = size;
+                const ctx = canvas.getContext('2d');
+                ctx.imageSmoothingQuality = 'high';
+                // Ảnh dọc: giữ phần trên để không cắt mất đầu
+                ctx.drawImage(photo, (photo.width - side) / 2, (photo.height - side) * 0.15, side, side, 0, 0, size, size);
+                // Rules chỉ nhận chuỗi ảnh tới 150.000 ký tự
+                let quality = 0.82, data = canvas.toDataURL('image/jpeg', quality);
+                while (data.length > 145000 && quality > 0.4) { quality -= 0.1; data = canvas.toDataURL('image/jpeg', quality); }
+                setAvatarPreviewBox(prefix, data);
+                showToast('Đã nén & gắn ảnh chân dung cho thẻ VĐV!');
+            } catch (err) {
+                console.error('Avatar error:', err);
+                if (myTurn !== pick.turn) return;
+                input.value = ''; // để chọn lại đúng ảnh đó vẫn chạy
+                showToast(PHOTO_READ_ERROR);
+            } finally {
+                if (myTurn === pick.turn) pick.busy = false;
+            }
         }
 
         function clearAvatarUpload(prefix = 'reg') {
             const inp = document.getElementById(`${prefix}-avatar-file`);
             if (inp) inp.value = '';
+            avatarPicks[prefix].turn++;
+            avatarPicks[prefix].busy = false;
             setAvatarPreviewBox(prefix, '');
         }
 
@@ -4440,6 +4476,7 @@
                 return;
             }
 
+            if (avatarStillLoading('reg')) return;
             if (!document.getElementById('reg-consent')?.checked) {
                 showToast('⚠️ Vui lòng tick đồng ý về việc sử dụng thông tin cá nhân và hình ảnh.');
                 return;
@@ -4916,6 +4953,7 @@
             g.disabled = locked;
             r.disabled = locked;
             document.getElementById('self-edit-locked-note')?.classList.toggle('hidden', !locked);
+            clearAvatarUpload('self');
             setAvatarPreviewBox('self', ath.avatar && ath.avatar.startsWith('data:image/') ? ath.avatar : '');
             document.getElementById('self-edit-verify-form')?.classList.add('hidden');
             document.getElementById('self-edit-form')?.classList.remove('hidden');
@@ -4923,7 +4961,7 @@
 
         async function handleSelfEditSubmit(event) {
             event.preventDefault();
-            if (!selfEditSession) return;
+            if (!selfEditSession || avatarStillLoading('self')) return;
             const ath = appState.athletes.find(a => a.id === selfEditSession.athId);
             if (!ath) { showToast('Không còn thấy hồ sơ này trong danh sách.'); return; }
             const name = document.getElementById('self-edit-name').value.trim();
@@ -5079,24 +5117,34 @@ ${currentRole === 'GUEST' ? `
 
         // Ảnh gốc độ phân giải cao chọn từ máy, chỉ giữ trong trình duyệt để vẽ thẻ (không lưu lên Firebase)
         const cardHdPhotos = {};
+        const cardHdTurns = {};
         function pickCardHdPhoto(athId, onReady) {
+            // Ô chọn tệp phải nằm trong trang: iPhone có lúc bỏ qua ảnh vừa chọn nếu ô chỉ tạo trong bộ nhớ
+            document.getElementById('card-hd-photo-input')?.remove();
             const input = document.createElement('input');
             input.type = 'file';
+            input.id = 'card-hd-photo-input';
             input.accept = 'image/*';
-            input.onchange = () => {
+            input.tabIndex = -1;
+            input.setAttribute('aria-hidden', 'true');
+            input.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
+            input.onchange = async () => {
                 const file = input.files && input.files[0];
                 if (!file) return;
-                const url = URL.createObjectURL(file);
-                const img = new Image();
-                img.onload = () => {
-                    cardHdPhotos[athId] = img;
-                    paintOpenAthleteCards();
-                    if (onReady) { onReady(); return; }
-                    downloadAthleteCard(athId, null);
-                };
-                img.onerror = () => { URL.revokeObjectURL(url); showToast('⚠️ Không đọc được ảnh này, hãy chọn ảnh JPG/PNG khác.'); };
-                img.src = url;
+                const myTurn = cardHdTurns[athId] = (cardHdTurns[athId] || 0) + 1;
+                showToast('⏳ Đang mở ảnh…');
+                let photo = null;
+                try { photo = await readPhotoFile(file, 2000); }
+                catch (err) { console.error('Photo error:', err); }
+                input.remove();
+                if (myTurn !== cardHdTurns[athId]) return;
+                if (!photo) { showToast(PHOTO_READ_ERROR); return; }
+                cardHdPhotos[athId] = photo;
+                paintOpenAthleteCards();
+                if (onReady) { onReady(); return; }
+                downloadAthleteCard(athId, null);
             };
+            document.body.appendChild(input);
             input.click();
         }
         let cardExportAthId = '';
@@ -5617,8 +5665,7 @@ ${currentRole === 'GUEST' ? `
             document.getElementById('edit-ath-rating').value = formatRating(ath.rating);
             document.getElementById('edit-ath-phone').value = ath.phone || '';
 
-            const fileInp = document.getElementById('edit-avatar-file');
-            if (fileInp) fileInp.value = '';
+            clearAvatarUpload('edit');
             setAvatarPreviewBox('edit', ath.avatar || '');
 
             document.getElementById('edit-athlete-modal')?.classList.remove('hidden');
@@ -5631,6 +5678,7 @@ ${currentRole === 'GUEST' ? `
 
         async function handleEditAthleteSubmit(event) {
             event.preventDefault();
+            if (avatarStillLoading('edit')) return;
             if (!isBtcMode()) {
                 closeEditAthleteModal();
                 showToast('🔒 Chỉ chế độ BTC mới có quyền chỉnh sửa.');
@@ -7029,6 +7077,6 @@ ${currentRole === 'GUEST' ? `
     <!-- Đổi số v= mỗi lần sửa formats.js để trình duyệt / Zalo tải bản mới ngay -->
     <script src="formats.js?v=20261224-1"></script>
     <script src="referee.js?v=20261213-2"></script>
-    <script src="posters.js?v=20261226-8"></script>
+    <script src="posters.js?v=20261227-1"></script>
 </body>
 </html>

@@ -729,7 +729,7 @@
         if (box) return box;
         const panel = (key, title) => `
             <div data-poster="${key}" class="space-y-2.5">
-                <h4 class="font-bold text-sm text-slate-900">${title}</h4>
+                <h4 data-title class="font-bold text-sm text-slate-900">${title}</h4>
                 <div data-frame class="relative rounded-2xl overflow-hidden bg-slate-100 border border-slate-200" style="aspect-ratio:4/5">
                     <img alt="${title}" class="w-full h-full block hidden">
                     <p data-status role="status" class="absolute inset-0 flex items-center justify-center text-center p-6 text-sm font-semibold text-slate-600"></p>
@@ -848,6 +848,14 @@
             console.error('Poster error:', err);
             if (myTurn === turn) setStatus(key, '⚠️ Chưa tạo được ảnh. Hãy đóng và mở lại cửa sổ này.');
         };
+        // Ảnh ngang: khung xem trước rộng bằng cả cửa sổ
+        const wide = !general && isWide(teamId), panel = box.querySelector('[data-poster="raMat"]');
+        panel.classList.toggle('sm:col-span-2', wide);
+        panel.classList.toggle('order-first', wide); // lên đầu để trên điện thoại mở ra là thấy ngay
+        // Ghi rõ số người và khổ ảnh, để BTC biết vì sao ra ảnh dọc (VĐV chờ duyệt không được tính)
+        const count = general ? 0 : membersOf(teamId).length;
+        panel.querySelector('[data-title]').textContent = `Ảnh ra mắt đội${count ? ` · ${count} VĐV · ${wide ? 'khổ ngang' : `khổ dọc (từ ${WIDE_FROM} VĐV là khổ ngang)`}` : ''}`;
+        panel.querySelector('[data-frame]').style.aspectRatio = wide ? '3 / 2' : '4 / 5';
         if (keys.includes('coDong')) {
             await renderCoDong(teamId).then(c => show('coDong', c, `Co-dong-${slug}.png`, myTurn)).catch(fail('coDong'));
         }
@@ -855,18 +863,18 @@
         const style = box.querySelector('[data-style]').value;
         renderPhotoButtons(teamId, {}, false);
         renderCenterSelect(teamId, !general && style === 'cut');
-        // Ảnh ngang: khung xem trước rộng bằng cả cửa sổ
-        const wide = !general && isWide(teamId), panel = box.querySelector('[data-poster="raMat"]');
-        panel.classList.toggle('sm:col-span-2', wide);
-        panel.querySelector('[data-frame]').style.aspectRatio = wide ? '3 / 2' : '4 / 5';
         if (general) { setStatus('raMat', 'Chọn một đội ở trên để tạo ảnh ra mắt đội.'); return; }
         if (!membersOf(teamId).length) { setStatus('raMat', 'Đội này chưa có VĐV.'); return; }
         if (style !== 'figure') setStatus('raMat', style === 'cut' ? 'Đang tách nền ảnh VĐV… Lần đầu có thể mất khoảng nửa phút.' : 'Đang căn khuôn mặt và làm nét ảnh VĐV…');
         await renderRaMat(teamId, { style, center: centers[teamId] }).then(async ({ canvas, cutFailed, ...photos }) => {
             await show('raMat', canvas, `Ra-mat-${slug}.png`, myTurn);
             if (myTurn === turn) renderPhotoButtons(teamId, photos, style !== 'figure');
+            canvas.width = canvas.height = 0; // trả bộ nhớ ngay, iPhone giới hạn tổng cỡ canvas
             if (cutFailed && myTurn === turn) showToast('Máy này chưa tách được nền ảnh, đã dùng ảnh trong khung.');
-        }).catch(fail('raMat'));
+        }).catch((err) => {
+            fail('raMat')(err);
+            if (myTurn === turn) renderPhotoButtons(teamId, {}, style !== 'figure'); // vẫn cho đổi ảnh khi lỗi
+        });
     }
 
     async function share(key) {
