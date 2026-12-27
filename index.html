@@ -5118,7 +5118,20 @@ ${currentRole === 'GUEST' ? `
         // Ảnh gốc độ phân giải cao chọn từ máy, chỉ giữ trong trình duyệt để vẽ thẻ (không lưu lên Firebase)
         const cardHdPhotos = {};
         const cardHdTurns = {};
-        function pickCardHdPhoto(athId, onReady) {
+        // Mở tệp ảnh vừa chọn và giữ lại để vẽ. Trả về true nếu ảnh này được dùng
+        async function useCardHdPhoto(athId, file) {
+            const myTurn = cardHdTurns[athId] = (cardHdTurns[athId] || 0) + 1;
+            showToast('⏳ Đang mở ảnh…');
+            let photo = null;
+            try { photo = await readPhotoFile(file, 2000); }
+            catch (err) { console.error('Photo error:', err); }
+            if (myTurn !== cardHdTurns[athId]) return false;
+            if (!photo) { showToast(PHOTO_READ_ERROR); return false; }
+            cardHdPhotos[athId] = photo;
+            paintOpenAthleteCards();
+            return true;
+        }
+        function pickCardHdPhoto(athId) {
             // Ô chọn tệp phải nằm trong trang: iPhone có lúc bỏ qua ảnh vừa chọn nếu ô chỉ tạo trong bộ nhớ
             document.getElementById('card-hd-photo-input')?.remove();
             const input = document.createElement('input');
@@ -5131,18 +5144,9 @@ ${currentRole === 'GUEST' ? `
             input.onchange = async () => {
                 const file = input.files && input.files[0];
                 if (!file) return;
-                const myTurn = cardHdTurns[athId] = (cardHdTurns[athId] || 0) + 1;
-                showToast('⏳ Đang mở ảnh…');
-                let photo = null;
-                try { photo = await readPhotoFile(file, 2000); }
-                catch (err) { console.error('Photo error:', err); }
+                const used = await useCardHdPhoto(athId, file);
                 input.remove();
-                if (myTurn !== cardHdTurns[athId]) return;
-                if (!photo) { showToast(PHOTO_READ_ERROR); return; }
-                cardHdPhotos[athId] = photo;
-                paintOpenAthleteCards();
-                if (onReady) { onReady(); return; }
-                downloadAthleteCard(athId, null);
+                if (used) downloadAthleteCard(athId, null);
             };
             document.body.appendChild(input);
             input.click();
@@ -7077,6 +7081,6 @@ ${currentRole === 'GUEST' ? `
     <!-- Đổi số v= mỗi lần sửa formats.js để trình duyệt / Zalo tải bản mới ngay -->
     <script src="formats.js?v=20261224-1"></script>
     <script src="referee.js?v=20261213-2"></script>
-    <script src="posters.js?v=20261227-1"></script>
+    <script src="posters.js?v=20261227-2"></script>
 </body>
 </html>

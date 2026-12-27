@@ -1,7 +1,7 @@
 // ==================== ẢNH ĐỘI ĐỂ ĐĂNG ZALO / FACEBOOK ====================
 // Sau khi có danh sách đội: mỗi đội xuất được 2 ảnh 1620×2025 (vẽ theo khung 1080×1350 rồi nhân SCALE).
 //   1. Ảnh cổ động "Mang màu áo ... đến giải"
-//      Đội từ WIDE_FROM người: ảnh 2 dùng khổ ngang 2430×1620 để mặt không bị nhỏ và che nhau.
+//      Đội từ WIDE_FROM người: ảnh 2 mặc định khổ ngang (BTC đổi được Dọc / Ngang) 2430×1620 để mặt không bị nhỏ và che nhau.
 //   2. Ảnh ra mắt đội: ảnh VĐV tách nền (mặc định), ảnh VĐV trong khung, hoặc hình người màu đen có dấu ?
 // Mọi chữ lấy từ giải đang mở. Ảnh VĐV được tách nền ngay trên máy người dùng, không gửi đi đâu.
 (function () {
@@ -31,7 +31,8 @@
     const membersOf = (id) => appState.athletes
         .filter(a => a.teamId === id && !a.pendingApproval)
         .sort((a, b) => a.order - b.order);
-    const isWide = (id) => membersOf(id).length >= WIDE_FROM;
+    const orients = {}; // đội → 'ngang' | 'doc' do BTC chọn; chưa chọn thì theo số VĐV
+    const isWide = (id) => (orients[id] ? orients[id] === 'ngang' : membersOf(id).length >= WIDE_FROM);
     // "Đội 1 · Tam Điệp Xanh" → tên lớn "TAM ĐIỆP XANH"
     function bigTeamName(id) {
         const full = String((appState.teams[id] || {}).name || '').trim();
@@ -465,11 +466,12 @@
 
     function drawGroup(ctx, figures, people, bottom, soft, rows, wide) {
         const width = wide ? POSTER_KIT_WIDE.W : W;
-        const F = Math.min((wide ? [146, 112, 84] : [165, 128, 98])[rows.length - 1], (width - 80) / Math.max(...rows) / (wide && rows.length === 1 ? 1.05 : 1.2));
+        const few = wide && people.length <= 5; // ít người mà ảnh ngang: phóng to và đứng thưa hơn cho đỡ trống
+        const F = Math.min(few ? 176 : (wide ? [146, 112, 84] : [165, 128, 98])[rows.length - 1], (width - 80) / Math.max(...rows) / (wide && rows.length === 1 ? 1.05 : 1.2));
         const dy = F * 1.7;
         let idx = 0;
         rows.forEach((count, r) => {
-            const gap = Math.min(F * 2.05, (width - 140) / count);
+            const gap = Math.min(F * (few ? 2.3 : 2.05), (width - 140) / count);
             const y = bottom - F * 1.9 - (rows.length - 1 - r) * dy;
             const line = people.slice(idx, idx + count).map((p, i) => {
                 const off = i - (count - 1) / 2;
@@ -477,7 +479,7 @@
                 // Dàn một hàng: so le trước sau, người đứng giữa ở lớp trước
                 if (wide && rows.length === 1) {
                     const back = Math.abs(i - Math.floor((count - 1) / 2)) % 2;
-                    return { p, off: Math.abs(off) + back * count, x: width / 2 + off * gap, y: y - back * F * 0.42 };
+                    return { p, off: Math.abs(off) + back * count, x: width / 2 + off * gap, y: y - back * F * (few ? 0.12 : 0.42) };
                 }
                 return { p, off: Math.abs(off), x: width / 2 + off * gap, y: y + F * 0.42 * edge * edge * (rows.length > 1 && r === 0 ? 1 : 0.35) };
             });
@@ -500,7 +502,7 @@
                 ctx.shadowColor = 'rgba(0,30,32,.55)'; ctx.shadowBlur = 20; ctx.shadowOffsetY = 6;
                 // Ảnh chụp sát, thân ngắn: hạ người ở hàng trước xuống để chân ảnh chìm sau tên đội, không bị hụt
                 const foot = cy + (img.height - face.y) * k;
-                const drop = r === rows.length - 1 ? Math.max(0, Math.min([110, 50, 20][rows.length - 1], bottom + 90 - foot)) : 0;
+                const drop = r === rows.length - 1 ? Math.max(0, Math.min(few ? 150 : [110, 50, 20][rows.length - 1], bottom + 90 - foot)) : 0;
                 ctx.drawImage(sharpen(img, k * SCALE), x - face.x * k, cy + drop - face.y * k, img.width * k, img.height * k);
                 ctx.restore();
             });
@@ -729,7 +731,13 @@
         if (box) return box;
         const panel = (key, title) => `
             <div data-poster="${key}" class="space-y-2.5">
-                <h4 data-title class="font-bold text-sm text-slate-900">${title}</h4>
+                <div class="flex items-center justify-between gap-2 min-h-[44px]">
+                    <h4 data-title class="font-bold text-sm text-slate-900">${title}</h4>
+                    ${key === 'raMat' ? `<div data-orient role="group" aria-label="Khổ ảnh" class="shrink-0 inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200">
+                        <button type="button" data-orient-value="doc">Dọc</button>
+                        <button type="button" data-orient-value="ngang">Ngang</button>
+                    </div>` : ''}
+                </div>
                 <div data-frame class="relative rounded-2xl overflow-hidden bg-slate-100 border border-slate-200" style="aspect-ratio:4/5">
                     <img alt="${title}" class="w-full h-full block hidden">
                     <p data-status role="status" class="absolute inset-0 flex items-center justify-center text-center p-6 text-sm font-semibold text-slate-600"></p>
@@ -775,9 +783,20 @@
         box.querySelector('[data-team]').addEventListener('change', (e) => { current = e.target.value; paint(); });
         box.querySelector('[data-style]').addEventListener('change', () => paint(['raMat']));
         box.querySelector('[data-center]').addEventListener('change', (e) => { centers[current] = e.target.value; paint(['raMat']); });
-        box.querySelector('[data-photo-list]').addEventListener('click', (e) => {
-            const btn = e.target.closest('[data-ath]');
-            if (btn) pickCardHdPhoto(btn.dataset.ath, () => paint(['raMat']));
+        box.querySelector('[data-orient]').addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-orient-value]');
+            if (!btn || btn.getAttribute('aria-pressed') === 'true') return;
+            orients[current] = btn.dataset.orientValue;
+            paint(['raMat']);
+        });
+        box.querySelector('[data-photo-list]').addEventListener('change', async (e) => {
+            const input = e.target, ath = input.dataset.ath, file = input.files && input.files[0];
+            if (!ath || !file) return;
+            if (!await useCardHdPhoto(ath, file)) { input.value = ''; return; }
+            // Danh sách nằm dưới ảnh: cuộn lên để thấy ảnh đang vẽ lại
+            box.querySelector('[data-poster="raMat"]').scrollIntoView({ block: 'start', behavior: 'smooth' });
+            await paint(['raMat']);
+            if (files.raMat) showToast('✅ Đã đổi ảnh VĐV');
         });
         box.querySelectorAll('[data-poster]').forEach(el => {
             el.querySelector('[data-share]').addEventListener('click', () => share(el.dataset.poster));
@@ -802,12 +821,16 @@
         const box = modal();
         box.querySelector('[data-photos]').classList.toggle('hidden', !visible);
         box.querySelector('[data-photo-list]').replaceChildren(...(visible ? membersOf(teamId) : []).map(a => {
-            const note = missing.includes(a.id) ? 'chưa có ảnh' : soft.includes(a.id) ? 'ảnh nhỏ' : '';
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.dataset.ath = a.id;
-            btn.className = `px-3 py-2 rounded-xl border text-sm font-semibold ${note ? 'bg-amber-50 border-amber-400 text-amber-900' : 'bg-white border-slate-300 text-slate-800'}`;
+            const note = missing.includes(a.id) ? 'chưa có ảnh' : soft.includes(a.id) ? 'ảnh nhỏ' : cardHdPhotos[a.id] ? 'đã đổi' : '';
+            const warn = note && note !== 'đã đổi';
+            // Ô chọn tệp thật phủ kín nút, để iPhone luôn mở được thư viện ảnh khi chạm
+            const btn = document.createElement('label');
+            btn.className = `relative overflow-hidden px-3 py-3 rounded-xl border text-sm font-semibold focus-within:ring-2 focus-within:ring-teal-600 ${warn ? 'bg-amber-50 border-amber-400 text-amber-900' : 'bg-white border-slate-300 text-slate-800'}`;
             btn.textContent = `📷 ${a.name}${note ? ` · ${note}` : ''}`;
+            const input = document.createElement('input');
+            input.type = 'file'; input.accept = 'image/*'; input.dataset.ath = a.id;
+            input.className = 'absolute inset-0 w-full h-full opacity-0 cursor-pointer';
+            btn.append(input);
             return btn;
         }));
     }
@@ -851,10 +874,15 @@
         // Ảnh ngang: khung xem trước rộng bằng cả cửa sổ
         const wide = !general && isWide(teamId), panel = box.querySelector('[data-poster="raMat"]');
         panel.classList.toggle('sm:col-span-2', wide);
-        panel.classList.toggle('order-first', wide); // lên đầu để trên điện thoại mở ra là thấy ngay
-        // Ghi rõ số người và khổ ảnh, để BTC biết vì sao ra ảnh dọc (VĐV chờ duyệt không được tính)
-        const count = general ? 0 : membersOf(teamId).length;
-        panel.querySelector('[data-title]').textContent = `Ảnh ra mắt đội${count ? ` · ${count} VĐV · ${wide ? 'khổ ngang' : `khổ dọc (từ ${WIDE_FROM} VĐV là khổ ngang)`}` : ''}`;
+        panel.classList.toggle('order-first', !general); // lên đầu để trên điện thoại mở ra là thấy ngay
+        const count = general ? 0 : membersOf(teamId).length; // chỉ tính VĐV đã duyệt
+        panel.querySelector('[data-title]').textContent = `Ảnh ra mắt đội${count ? ` · ${count} VĐV` : ''}`;
+        panel.querySelector('[data-orient]').classList.toggle('hidden', !count);
+        panel.querySelectorAll('[data-orient-value]').forEach(btn => {
+            const on = (btn.dataset.orientValue === 'ngang') === wide;
+            btn.setAttribute('aria-pressed', String(on));
+            btn.className = `px-4 py-2 rounded-lg text-sm font-bold ${on ? 'bg-teal-700 text-white shadow' : 'text-slate-700'}`;
+        });
         panel.querySelector('[data-frame]').style.aspectRatio = wide ? '3 / 2' : '4 / 5';
         if (keys.includes('coDong')) {
             await renderCoDong(teamId).then(c => show('coDong', c, `Co-dong-${slug}.png`, myTurn)).catch(fail('coDong'));
