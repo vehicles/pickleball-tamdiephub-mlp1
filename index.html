@@ -1671,7 +1671,9 @@
 
         function generateRoundRobinMatches(teamIds) {
             if (!Array.isArray(teamIds) || teamIds.length < 2) return [];
-            if (teamIds.length === 4) {
+            // Số sân: MLP cuộn sóng theo ô "Số sân vòng tròn", MLP tiêu chuẩn theo ô "Số sân"
+            const COURTS = !window.TDF ? 2 : (TDF.getFormat() === 'mlp_wave' ? TDF.waveCourts('groupCourts') : Math.max(1, Number(TDF.getFmt().cfg.courts) || 2));
+            if (teamIds.length === 4 && COURTS >= 2) {
                 const [t1, t2, t3, t4] = teamIds;
                 const schedule4 = [
                     { id: 'M1', round: 'Lượt 1 · Sân 1', teamA: t1, teamB: t2 },
@@ -1689,8 +1691,7 @@
                 }));
             }
 
-            // Xoay vòng để các đội nghỉ đều; mỗi lượt 2 sân, không đội nào đánh 2 sân cùng lúc
-            const COURTS = 2;
+            // Xoay vòng để các đội nghỉ đều; mỗi lượt tối đa COURTS trận, không đội nào đánh 2 sân cùng lúc
             let ring = teamIds.length % 2 ? [...teamIds, null] : [...teamIds];
             const queue = [];
             for (let r = 0; r < ring.length - 1; r++) {
@@ -7102,7 +7103,7 @@ ${currentRole === 'GUEST' ? `
         });
     </script>
     <!-- Đổi số v= mỗi lần sửa formats.js để trình duyệt / Zalo tải bản mới ngay -->
-    <script src="formats.js?v=20261228-1"></script>
+    <script src="formats.js?v=20261228-2"></script>
     <script src="group-draw.js?v=20261228-1"></script>
     <script src="referee.js?v=20261213-2"></script>
     <script src="posters.js?v=20261227-4"></script>
