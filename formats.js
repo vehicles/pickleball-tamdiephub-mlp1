@@ -939,35 +939,92 @@
         return pairs;
     }
 
-    // Lịch vòng bảng: chia đội theo tổng trình (rắn), mỗi bảng đánh vòng tròn, các bảng đánh xen kẽ trên các sân.
+    const groupKey = (i) => String.fromCharCode(65 + i);
+    // Chia đội vào g bảng theo tổng trình (rắn)
+    function waveSnakeGroups(teamIds, g) {
+        const tr = (id) => (typeof getTeamRatingStats === 'function' ? parseFloat(getTeamRatingStats(id).total) || 0 : 0);
+        const groups = Array.from({ length: g }, () => []);
+        [...teamIds].sort((a, b) => tr(b) - tr(a)).forEach((id, i) => {
+            const row = Math.floor(i / g);
+            const col = i % g;
+            groups[row % 2 ? g - 1 - col : col].push(id);
+        });
+        return groups;
+    }
+    // Kết quả bốc thăm / xếp tay của BTC: cfg.draw = { TEAM_1: 'A1', TEAM_5: 'A2', TEAM_3: 'B1'... }
+    const drawOf = (groups) => Object.fromEntries(groups.flatMap((ids, gi) => ids.map((id, i) => [id, `${groupKey(gi)}${i + 1}`])));
+    // Trả về [[mã đội bảng A], [bảng B]...] hoặc null nếu BTC chưa bốc thăm / xếp tay.
+    // Đội mới thêm vào bảng ít đội nhất; bảng còn dưới 2 đội (vừa xóa đội) thì lấy bớt từ bảng đông nhất.
+    function waveDrawnGroups(teamIds, g) {
+        const draw = getFmt().cfg.draw;
+        if (!draw || typeof draw !== 'object') return null;
+        const groups = Array.from({ length: g }, () => []);
+        const slotNo = (id) => num(String(draw[id]).slice(1));
+        const rest = [];
+        teamIds.forEach(id => { (groups[String(draw[id] || '').charCodeAt(0) - 65] || rest).push(id); });
+        if (rest.length === teamIds.length) return null;
+        groups.forEach(ids => ids.sort((a, b) => slotNo(a) - slotNo(b)));
+        const bySize = () => [...groups].sort((a, b) => a.length - b.length);
+        rest.forEach(id => bySize()[0].push(id));
+        while (bySize()[0].length < 2 && bySize()[g - 1].length > 2) bySize()[0].push(bySize()[g - 1].pop());
+        return groups;
+    }
+
+    // Lịch vòng bảng: chia đội theo kết quả BTC đã bốc thăm / xếp tay, chưa có thì theo tổng trình (rắn).
+    // Mỗi bảng đánh vòng tròn, các bảng đánh xen kẽ trên các sân, không đội nào đánh 2 sân cùng lúc.
     // Trả về null nếu giải không chia bảng (trang dùng lịch vòng tròn chung như cũ).
     function waveGroupSchedule(teamIds) {
         refreshFormat();
         if (currentFormat !== 'mlp_wave') return null;
         const g = num(getFmt().cfg.groups);
         if (g < 2 || !Array.isArray(teamIds) || teamIds.length < g * 2) return null;
-        const tr = (id) => (typeof getTeamRatingStats === 'function' ? parseFloat(getTeamRatingStats(id).total) || 0 : 0);
-        const groups = Array.from({ length: g }, (_, i) => ({ key: String.fromCharCode(65 + i), ids: [] }));
-        [...teamIds].sort((a, b) => tr(b) - tr(a)).forEach((id, i) => {
-            const row = Math.floor(i / g);
-            const col = i % g;
-            groups[row % 2 ? g - 1 - col : col].ids.push(id);
-        });
+        const drawn = waveDrawnGroups(teamIds, g);
+        if (drawn) saveFmt({ cfg: { ...getFmt().cfg, draw: drawOf(drawn) } });
+        const groups = (drawn || waveSnakeGroups(teamIds, g)).map((ids, i) => ({ key: groupKey(i), ids }));
         const per = groups.map(gr => roundRobinRounds(gr.ids));
         const max = Math.max(0, ...per.map(r => r.length));
         const courts = Math.max(1, num(getFmt().cfg.courts) || 2);
-        const out = [];
+        const queue = [];
         for (let r = 0; r < max; r++) {
-            const lane = [];
             const width = Math.max(0, ...per.map(p => (p[r] || []).length));
-            for (let k = 0; k < width; k++) groups.forEach((gr, gi) => { const p = (per[gi][r] || [])[k]; if (p) lane.push([gr.key, p]); });
-            lane.forEach(([key, [a, b]], k) => out.push({
-                id: `M${out.length + 1}`, group: key, rnd: r + 1,
-                round: `Bảng ${key} · Lượt ${Math.floor(out.length / courts) + 1} · Sân ${(out.length % courts) + 1}`,
-                teamA: a, teamB: b, scoreA: 0, scoreB: 0, isLive: false
-            }));
+            for (let k = 0; k < width; k++) groups.forEach((gr, gi) => { const p = (per[gi][r] || [])[k]; if (p) queue.push({ key: gr.key, rnd: r + 1, p }); });
+        }
+        const out = [];
+        for (let slot = 1; queue.length; slot++) {
+            const busy = new Set();
+            for (let court = 1; court <= courts; court++) {
+                const k = queue.findIndex(({ p }) => !busy.has(p[0]) && !busy.has(p[1]));
+                if (k < 0) break;
+                const { key, rnd, p: [a, b] } = queue.splice(k, 1)[0];
+                busy.add(a); busy.add(b);
+                out.push({
+                    id: `M${out.length + 1}`, group: key, rnd,
+                    round: `Bảng ${key} · Lượt ${slot} · Sân ${court}`,
+                    teamA: a, teamB: b, scoreA: 0, scoreB: 0, isLive: false
+                });
+            }
         }
         return out;
+    }
+
+    // Lưu bảng BTC đã bốc thăm / xếp tay ([[mã đội bảng A], [bảng B]...]) và tạo lịch vòng bảng theo đúng bảng đó
+    function waveApplyDraw(groups) {
+        if (!isBtcMode()) return false;
+        refreshFormat();
+        const n = groups.length;
+        if (currentFormat !== 'mlp_wave' || ![2, 4].includes(n) || groups.some(ids => ids.length < 2)) return false;
+        const cfg = { ...getFmt().cfg, groups: n, draw: drawOf(groups) };
+        if (n === 4 && num(cfg.advance) === 4) cfg.advance = 2;
+        saveFmt({ cfg, pinned: true });
+        const teamIds = mlpTeamIds();
+        appState.teams = Object.fromEntries(teamIds.map(id => [id, appState.teams[id]]));
+        appState.teamsArranged = true;
+        appState.matches = waveGroupSchedule(teamIds);
+        scheduleRewritePending = true; // xóa cả tỷ số cũ trên Firebase
+        opsTab = null;
+        afterChange(appState.matches, true);
+        renderBtcPanel(true);
+        return true;
     }
 
     // BTC đổi số bảng: đã có lịch thì tạo lại lịch vòng bảng (xóa tỷ số), giữ nguyên đội hình
@@ -985,6 +1042,7 @@
             danger: true
         }))) { renderBtcPanel(true); return; }
         cfg.groups = n;
+        delete cfg.draw; // số bảng khác: kết quả bốc thăm cũ không còn dùng được
         if (n && n === 4 && waveAdvance() === 4) cfg.advance = 2;
         saveFmt({ cfg, pinned: true });
         if (has) {
@@ -1233,8 +1291,12 @@
             ${waveSeries() ? `<div class="text-xs text-td-textMuted">🅰️🅱️ Hai nhánh đánh song song, mỗi nhánh có ${koLabel(gCount * waveAdvance()).toLowerCase()} và chung kết riêng. Vô địch giải = vô địch Serie A; đội Serie B xếp hạng sau toàn bộ Serie A.</div>` : ''}` : '';
         const groupRow = `<div class="grid sm:grid-cols-12 gap-3 items-end">${field('Chia bảng', `<select data-wave-groups class="${inputCls}">${Object.entries(WAVE_GROUP_OPTS).map(([k, v]) => `<option value="${k}" ${String(gCount) === k ? 'selected' : ''}>${v}</option>`).join('')}</select>`, 'sm:col-span-5')}
                 ${gCount ? `${field('Mỗi bảng chọn vào vòng trong', selectInput('advance', String(waveAdvance()), advOpts), 'sm:col-span-4')}<div class="sm:col-span-3 pb-2.5 text-xs font-extrabold text-td-dark">→ ${gCount * waveAdvance()} đội · ${koLabel(gCount * waveAdvance())}</div>` : ''}</div>
+            <div class="flex flex-wrap items-center gap-2.5">
+                <button type="button" onclick="GroupDraw.open()" class="px-4 py-2.5 rounded-2xl btn-td-primary text-xs sm:text-sm font-extrabold">🎲 Bốc thăm & xếp bảng</button>
+                <span class="flex-1 min-w-[200px] text-xs text-td-textMuted">Bốc thăm từng đội hoặc tự đưa đội vào bảng theo ý BTC.</span>
+            </div>
             ${seriesRow}
-            ${gCount ? `<div class="text-xs text-td-textMuted">🗂️ ${gCount} bảng: đội chia theo tổng trình (rắn) khi bấm <strong>Xếp đội & Tạo lịch</strong>${gTeams ? ` · hiện ${gTeams} đội` : ''}. Mỗi bảng đánh vòng tròn MLP cuộn sóng; vòng trong xếp chéo (Nhất bảng này gặp Nhì bảng kia), 2 đội cùng bảng không gặp nhau ở vòng đầu.</div>` : ''}${gWarn}`;
+            ${gCount ? `<div class="text-xs text-td-textMuted">🗂️ ${gCount} bảng: ${cfg.draw ? 'theo bảng BTC đã bốc thăm / xếp tay, tạo lại lịch vẫn giữ nguyên bảng' : 'đội chia theo tổng trình (rắn) khi bấm <strong>Xếp đội & Tạo lịch</strong>'}${gTeams ? ` · hiện ${gTeams} đội` : ''}. Mỗi bảng đánh vòng tròn MLP cuộn sóng; vòng trong xếp chéo (Nhất bảng này gặp Nhì bảng kia), 2 đội cùng bảng không gặp nhau ở vòng đầu.</div>` : ''}${gWarn}`;
         const note = rrOnly ? `<div class="text-xs text-td-textMuted">📊 Chỉ vòng tròn tính điểm: không có vòng trong, xếp hạng chung cuộc theo bảng xếp hạng (điểm → hiệu số). Đánh xong mọi trận, trang hiện bục trao giải.</div>`
             : st.champion ? `<div class="text-sm font-extrabold text-td-dark">🏆 Vô địch: ${tname(st.champion)}</div>`
             : `<div class="text-xs text-td-textMuted">⚡ Tự động: khi mọi trận vòng tròn chạm điểm kết thúc, trang tự tạo vòng loại trực tiếp; mỗi vòng đánh xong tự tạo vòng tiếp theo.${st.ko.length ? ` Đang ở: ${esc((st.last[0] || {}).round || '').split(' · ')[0]}.` : ''}</div>`;
@@ -1567,7 +1629,7 @@
         appState.matches = [];
         appState.teamsArranged = false;
         appState.rosterLocked = false;
-        if (appState.fmt) { appState.fmt.koBuilt = false; appState.fmt.round = 0; appState.fmt.queue = []; delete appState.fmt.ratingSync; }
+        if (appState.fmt) { appState.fmt.koBuilt = false; appState.fmt.round = 0; appState.fmt.queue = []; delete appState.fmt.ratingSync; if (appState.fmt.cfg) delete appState.fmt.cfg.draw; }
         const tc = document.getElementById('btc-team-count-select');
         if (tc) {
             if (![...tc.options].some(o => o.value === String(size))) tc.add(new Option(`${size} đội`, String(size)));
@@ -2723,7 +2785,7 @@
 
     window.TDF = {
         FORMATS, setFormat, setHubFormat, refreshFormat, chooseFormat, getFormat, isFormatMode, isTeamFormat, getFmt,
-        waveGroupSchedule, waveGroupTables, waveGroupCount, waveSetGroups, waveStageInfo,
+        waveGroupSchedule, waveGroupTables, waveGroupCount, waveGroupOf, waveSnakeGroups, waveDrawnGroups, waveApplyDraw, waveSetGroups, waveStageInfo,
         autoAdvance, manualAdvance, demoStart, rosterChipsHtml, courtPlayersHtml, focusMatch, setOpsTab, currentOpsTab, opsMatchFilter, opsEmptyHtml, pendingAdvance, arrange, buildKoFromGroups, buildPlayoff, waveBuildKo, waveNextKo, renderWaveKoBar, nextRound, score, setScore, finish, reopen, subScore,
         renderBtcPanel, renderOps, sideName, sidePlayers, liveCount, isMatchFinished, entryName, toTies, summaryText,
         RATING_TIERS, finalPlacements,
