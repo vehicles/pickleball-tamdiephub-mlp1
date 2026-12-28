@@ -1,0 +1,39 @@
+name: Ảnh xem trước khi gửi link giải
+
+# Mỗi giờ lấy ảnh nền của giải nổi bật trên hub làm og:image. Chỉ commit khi ảnh nền đổi.
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/anh-link.yml', '.github/scripts/anh_link.py']
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency: anh-link
+
+jobs:
+  cap-nhat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: pip install --quiet pillow
+      - run: python3 .github/scripts/anh_link.py
+      - name: Lưu và đăng lại trang nếu ảnh đổi
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add og-giai.jpg index.html
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Ảnh xem trước link: theo ảnh nền giải hiện tại'
+          git push origin main
+          # Push bằng GITHUB_TOKEN không tự kích hoạt GitHub Pages
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
