@@ -5319,7 +5319,7 @@ ${currentRole === 'GUEST' ? `
                 lineTop = smallY - box.actualBoundingBoxAscent;
             }
             ctx.restore();
-            if (!tag) return lineTop;
+            if (!tag) return;
             const y = lineTop - 20 - 58, h = 58, k = h * 0.22;
             fitCanvasFont(ctx, tag, 540, 40, 26, '700', POSTER);
             const text = ellipsizeCanvas(ctx, tag, 540), w = ctx.measureText(text).width + 48;
@@ -5330,7 +5330,6 @@ ${currentRole === 'GUEST' ? `
             ctx.closePath();
             ctx.fillStyle = fill; ctx.fill();
             ctx.fillStyle = '#FFFFFF'; ctx.fillText(text, M + 30, y + 43);
-            return y; // mép trên của cả khối tên
         }
         // Hàng thông số: [nhãn, giá trị, bề rộng, cỡ chữ, màu]
         function drawPosterStats(ctx, stats, kit = POSTER_KIT) {
@@ -5379,81 +5378,6 @@ ${currentRole === 'GUEST' ? `
             ctx.restore();
         }
 
-        const cardPhotoSource = (ath) => {
-            if (cardHdPhotos[ath.id]) return cardHdPhotos[ath.id];
-            const src = getAthleteAvatarSrc(ath);
-            return src.startsWith('data:image/') ? src : null;
-        };
-        async function cardPhoto(ath) {
-            const source = cardPhotoSource(ath);
-            return typeof source === 'string' ? loadCanvasImage(source) : source;
-        }
-
-        // Vị trí khuôn mặt trong ảnh thẻ, tìm ngay trên máy người xem (bộ dò mặt nằm trong posters.js).
-        // Lần đầu phải tải bộ dò nên chỉ chờ tối đa FACE_WAIT; quá giờ hoặc lỗi thì trả về null và vẽ như thường
-        const cardFaces = new Map(); // ảnh → { promise, done, face }
-        const FACE_WAIT = 3000;
-        function findCardFace(ath) {
-            const source = cardPhotoSource(ath);
-            if (!source || !window.TeamPosters?.findFace) return null;
-            let entry = cardFaces.get(source);
-            if (!entry) {
-                entry = { done: false, face: null };
-                entry.promise = cardPhoto(ath)
-                    .then(photo => (photo ? TeamPosters.findFace(photo) : null))
-                    .then(face => { entry.face = face; entry.done = true; })
-                    .catch(err => { console.warn('Chưa tìm được khuôn mặt:', err); cardFaces.delete(source); });
-                cardFaces.set(source, entry);
-            }
-            return entry;
-        }
-        async function cardFace(ath) {
-            const entry = findCardFace(ath);
-            if (!entry) return null;
-            if (!entry.done) await Promise.race([entry.promise, new Promise(r => setTimeout(r, FACE_WAIT))]);
-            return entry.face;
-        }
-
-        // Vẽ ảnh VĐV phủ ngang, trả về mép dưới của ảnh. Mặt bị tên che thì kéo ảnh lên, chưa đủ thì thu nhỏ cho lộ từ tóc tới cằm
-        function drawCardPhoto(ctx, photo, face, { top, height, chinMax }) {
-            const { W } = POSTER_KIT, HAIR_MIN = 142;
-            const cover = Math.max(W / photo.width, height / photo.height);
-            let z = cover, x = (W - photo.width * z) / 2, y = top - (photo.height * z - height) * 0.15;
-            if (face) {
-                const hair = Math.max(0, face.y - face.h * 0.95), chin = Math.min(photo.height, face.y + face.h * 0.6);
-                if (y + chin * z > chinMax) {
-                    z = Math.max(cover * 0.5, Math.min(cover, (chinMax - HAIR_MIN) / (chin - hair)));
-                    y = Math.min(top, chinMax - chin * z);
-                }
-                const spare = W - photo.width * z;
-                x = Math.max(Math.min(0, spare), Math.min(Math.max(0, spare), W / 2 - face.x * z));
-            }
-            const w = photo.width * z, h = photo.height * z;
-            if (w >= W - 1) { ctx.drawImage(photo, x, y, w, h); return y + h; }
-            // Ảnh hẹp hơn thẻ: kéo màu ở hai mép ảnh ra lấp hai bên, rồi làm mềm mép cho liền
-            // (thu nhỏ rồi phóng to để nhòe, thay cho ctx.filter vì Safari không có)
-            const layer = (lw, lh) => { const c = document.createElement('canvas'); c.width = lw; c.height = lh; return [c, c.getContext('2d')]; };
-            const shrink = (img, size) => {
-                const [c, sc] = layer(size, size);
-                sc.imageSmoothingQuality = 'high';
-                sc.drawImage(img, 0, 0, size, size);
-                return c;
-            };
-            const N = 24, tiny = shrink(shrink(photo, N * 4), N), mid = x + w / 2;
-            ctx.drawImage(tiny, 0, 0, 1, N, 0, y, mid, h);
-            ctx.drawImage(tiny, N - 1, 0, 1, N, mid, y, W - mid, h);
-            const [cut, cc] = layer(Math.ceil(w), Math.ceil(h));
-            cc.imageSmoothingQuality = 'high';
-            cc.drawImage(photo, 0, 0, w, h);
-            cc.globalCompositeOperation = 'destination-in';
-            const edge = Math.min(0.22, 130 / w), mask = cc.createLinearGradient(0, 0, w, 0);
-            mask.addColorStop(0, x > 0 ? 'rgba(0,0,0,0)' : '#000'); mask.addColorStop(edge, '#000');
-            mask.addColorStop(1 - edge, '#000'); mask.addColorStop(1, x + w < W ? 'rgba(0,0,0,0)' : '#000');
-            cc.fillStyle = mask; cc.fillRect(0, 0, cut.width, cut.height);
-            ctx.drawImage(cut, x, y);
-            return y + h;
-        }
-
         // Ảnh thẻ dạng poster để đăng Zalo / Facebook. Viền vàng bo góc, phần ngoài 4 góc trong suốt (người dùng chọn kiểu này).
         async function renderAthleteCardCanvas(ath, withLogo = true) {
             const { W, H, M, FONT, POSTER, GOLD, TEAL } = POSTER_KIT;
@@ -5461,10 +5385,6 @@ ${currentRole === 'GUEST' ? `
             const [canvas, ctx] = posterFrame();
             const isApproved = !ath.pendingApproval;
             const team = (ath.teamId && appState.teams[ath.teamId]) ? String(appState.teams[ath.teamId].name || '') : '';
-            // Tên VĐV (họ + đệm nhỏ, tên gọi thật lớn) và CLB
-            const words = String(ath.name || '').trim().toUpperCase().split(/\s+/);
-            const given = words.pop() || '';
-            const nameBlock = { tag: String(ath.club || 'VĐV Tự do Tam Điệp').toUpperCase(), small: words.join(' '), big: given };
 
             // Nền
             const bg = ctx.createLinearGradient(0, 0, W, H);
@@ -5473,12 +5393,14 @@ ${currentRole === 'GUEST' ? `
 
             // Ảnh VĐV phủ hết chiều ngang, bắt đầu dưới dải tên giải để không che đầu
             const PY = 112, PH = 1080;
-            let photoEnd = PY + PH;
-            const photo = await cardPhoto(ath);
+            const avatarSrc = getAthleteAvatarSrc(ath);
+            const photo = cardHdPhotos[ath.id]
+                || (avatarSrc.startsWith('data:image/') ? await loadCanvasImage(avatarSrc) : null);
             if (photo) {
-                // Đo trước khối tên trên canvas nháp để biết cằm được xuống thấp nhất tới đâu
-                const chinMax = Math.min(665, drawPosterName(posterFrame()[1], nameBlock));
-                photoEnd = drawCardPhoto(ctx, photo, await cardFace(ath), { top: PY, height: PH, chinMax });
+                // Ảnh dọc: giữ phần trên (khuôn mặt) thay vì cắt giữa
+                const ratio = Math.max(W / photo.width, PH / photo.height);
+                const sw = W / ratio, sh = PH / ratio;
+                ctx.drawImage(photo, (photo.width - sw) / 2, (photo.height - sh) * 0.15, sw, sh, 0, PY, W, PH);
                 // Làm ảnh sáng hơn chút (dùng chế độ hoà trộn vì Safari không có ctx.filter)
                 ctx.save();
                 ctx.globalCompositeOperation = 'soft-light';
@@ -5500,18 +5422,19 @@ ${currentRole === 'GUEST' ? `
             top.addColorStop(0, `rgba(${TEAL},1)`); top.addColorStop(0.3, `rgba(${TEAL},0.75)`); top.addColorStop(1, `rgba(${TEAL},0)`);
             ctx.fillStyle = `rgb(${TEAL})`; ctx.fillRect(0, 0, W, PY + 1);
             ctx.fillStyle = top; ctx.fillRect(0, PY, W, 205 - PY);
-            // Ảnh bị kéo lên thì lớp phủ kín sớm hơn để không lộ mép dưới của ảnh
-            const solidY = Math.min(1010, photoEnd - 2), fadeY = Math.min(640, solidY - 80);
-            const bottom = ctx.createLinearGradient(0, fadeY, 0, solidY);
+            const bottom = ctx.createLinearGradient(0, 640, 0, 1010);
             bottom.addColorStop(0, `rgba(${TEAL},0)`); bottom.addColorStop(0.55, `rgba(${TEAL},0.72)`); bottom.addColorStop(1, `rgba(${TEAL},1)`);
-            ctx.fillStyle = bottom; ctx.fillRect(0, fadeY, W, 1011 - fadeY);
+            ctx.fillStyle = bottom; ctx.fillRect(0, 640, W, 371);
             const base = ctx.createLinearGradient(0, 1010, 0, 1186);
             base.addColorStop(0, `rgb(${TEAL})`); base.addColorStop(1, '#00585B');
             ctx.fillStyle = base; ctx.fillRect(0, 1010, W, H - 1010);
 
             drawPosterHeader(ctx, withLogo ? await loadCanvasImage(LOGO_SRC) : null);
 
-            drawPosterName(ctx, nameBlock);
+            // Tên VĐV (họ + đệm nhỏ, tên gọi thật lớn) và CLB
+            const words = String(ath.name || '').trim().toUpperCase().split(/\s+/);
+            const given = words.pop() || '';
+            drawPosterName(ctx, { tag: String(ath.club || 'VĐV Tự do Tam Điệp').toUpperCase(), small: words.join(' '), big: given });
 
             // Thông số: điểm trình · mã VĐV · đội thi đấu (cỡ lớn, hiện khi BTC đã xếp đội)
             const stats = [['ĐIỂM TRÌNH', formatRating(ath.rating), 190, 76, GOLD], ['MÃ VĐV', String(ath.code || ''), 210, 54, '#FFFFFF']];
@@ -5598,11 +5521,6 @@ ${currentRole === 'GUEST' ? `
                     img.src = url;
                     img.classList.remove('opacity-0');
                     if (old) URL.revokeObjectURL(old);
-                    // Mạng chậm: bộ dò mặt xong sau khi đã vẽ thì vẽ lại một lần
-                    const entry = findCardFace(ath);
-                    if (entry && !entry.done) entry.promise.then(() => {
-                        if (entry.face && img.isConnected && img.dataset.turn === turn) paintOpenAthleteCards();
-                    });
                 } catch (err) { console.error('Card render error:', err); }
             }));
         }
@@ -7188,7 +7106,7 @@ ${currentRole === 'GUEST' ? `
     <script src="formats.js?v=20261228-2"></script>
     <script src="group-draw.js?v=20261228-1"></script>
     <script src="referee.js?v=20261213-2"></script>
-    <script src="posters.js?v=20261229-1"></script>
+    <script src="posters.js?v=20261227-4"></script>
     <script src="checkin.js?v=20261228-1"></script>
 </body>
 </html>
