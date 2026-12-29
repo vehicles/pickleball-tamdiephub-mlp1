@@ -504,6 +504,31 @@
             y += F * (steps[r] || 0);
         });
     }
+    // Hai hàng so le: hàng sau đông hơn và nhấp nhô, hàng trước to hơn, che một phần thân hàng sau. VD 7 người: 4-3, 8 người: 5-3
+    function drawStagger(ctx, figures, people, top, bottom, soft, wide, topId) {
+        const width = wide ? POSTER_KIT_WIDE.W : W, n = people.length, cx = width / 2;
+        const back = n < 3 ? 0 : Math.floor(n / 2) + 1, front = n - back;
+        const FRONT = 1.14, STEP = wide ? 1.5 : 2, BASE = wide ? 1.75 : 2.05, HAIR = 0.9;
+        const LIFT = back % 2 && front % 2 ? 0.6 : 0.3; // hai hàng cùng lẻ: người giữa hàng sau đứng thẳng sau người giữa hàng trước
+        const F = Math.min(wide ? 165 : 190, (bottom - top) / (HAIR + (back ? LIFT + STEP : 0) + BASE),
+            (width - 20) / ((Math.max(back, 1) - 1) * 1.5 + 2.5), (width - 20) / ((front - 1) * 2 + 2.9));
+        const roomy = (count, min, max, side) => (count > 1 ? Math.max(min, Math.min(max, ((width - 40) / F - side) / (count - 1))) : 0);
+        const backGap = roomy(back, 1.5, 2.1, 2.7), frontGap = roomy(front, 2, back % 2 === front % 2 ? 2.5 : backGap * 1.25, 3);
+        // Người được chọn đứng giữa hàng trước. Không chọn thì lấy người có khuôn mặt nét nhất
+        const [star, ...rest] = placeTop(people, topId);
+        if (star) rest.splice(back + Math.floor((front - 1) / 2), 0, star);
+        const yFront = bottom - F * BASE, yBack = yFront - F * STEP;
+        const row = (list, gap, y, size, wave, cover, melt) => list
+            .map((p, i) => ({ p, off: i - (list.length - 1) / 2 }))
+            .sort((a, b) => Math.abs(b.off) - Math.abs(a.off))
+            .forEach(({ p, off }) => {
+                // Xen kẽ cao thấp cho tự nhiên, người giữa hàng sau cao nhất để không bị che
+                const lift = wave && Math.round(Math.abs(off) * 2) % 4 < 2 ? F * (off ? 0.3 : LIFT) : 0;
+                drawPerson(ctx, figures, p, cx + off * gap * F, y - lift, size, F * 0.7, cover, soft, melt);
+            });
+        row(rest.slice(0, back), backGap, yBack, F, true, yFront + F * 1.1, true);
+        row(rest.slice(back), frontGap, yFront, F * (back ? FRONT : 1), false, bottom, false);
+    }
     // Mép dưới của ảnh tan nhanh vào nền, dùng khi không có ai đứng trước che chân ảnh
     function meltFoot(img) {
         const c = document.createElement('canvas'), h = img.height;
@@ -779,7 +804,7 @@
     }
 
     // style: 'wall' ảnh VĐV ghép liền, không khung · 'card' ảnh VĐV trong khung · 'cut' ảnh VĐV tách nền · 'figure' hình người màu đen
-    async function renderRaMat(teamId, { style = 'wall', center = '', flip = false } = {}) {
+    async function renderRaMat(teamId, { style = 'wall', center = '', flip = false, stagger = false } = {}) {
         const members = membersOf(teamId);
         const [logo, bg, figures, photos] = await Promise.all([
             loadCanvasImage(LOGO),
@@ -845,7 +870,8 @@
             layer.width = W * SCALE; layer.height = groupEnd * SCALE;
             const lctx = layer.getContext('2d');
             lctx.scale(SCALE, SCALE); lctx.imageSmoothingQuality = 'high';
-            (flip ? drawTriangleFlip : drawTriangle)(lctx, figures, placeTop(people, center, flip), groupTop, groupEnd, soft, wide);
+            if (stagger) drawStagger(lctx, figures, people, groupTop, groupEnd, soft, wide, center);
+            else (flip ? drawTriangleFlip : drawTriangle)(lctx, figures, placeTop(people, center, flip), groupTop, groupEnd, soft, wide);
             const end = lctx.createLinearGradient(0, groupEnd - 50, 0, groupEnd);
             end.addColorStop(0, 'rgba(0,0,0,0)'); end.addColorStop(1, '#000');
             lctx.globalCompositeOperation = 'destination-out';
@@ -923,6 +949,7 @@
                     <select data-style aria-label="Kiểu ảnh ra mắt đội" class="w-full sm:flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-900">
                         <option value="wall">Ảnh VĐV ghép liền, không khung</option>
                         <option value="card">Ảnh VĐV trong khung</option>
+                        <option value="cut-stagger">Ảnh VĐV tách nền, hai hàng so le</option>
                         <option value="cut">Ảnh VĐV tách nền, tam giác xuôi</option>
                         <option value="cut-flip">Ảnh VĐV tách nền, tam giác ngược</option>
                         <option value="figure">Hình người bí ẩn (dấu ?)</option>
@@ -997,10 +1024,10 @@
     }
 
     // Ô chọn người ở đỉnh tam giác, chỉ dùng cho kiểu tách nền
-    function renderCenterSelect(teamId, visible) {
+    function renderCenterSelect(teamId, visible, label) {
         const sel = modal().querySelector('[data-center]'), members = visible ? membersOf(teamId) : [];
         sel.classList.toggle('hidden', members.length < 3);
-        sel.replaceChildren(new Option('Đỉnh tam giác: tự động', ''), ...members.map(a => new Option(`Đỉnh tam giác: ${a.name}`, a.id)));
+        sel.replaceChildren(new Option(`${label}: tự động`, ''), ...members.map(a => new Option(`${label}: ${a.name}`, a.id)));
         sel.value = members.some(a => a.id === centers[teamId]) ? centers[teamId] : '';
     }
 
@@ -1049,13 +1076,13 @@
             await renderCoDong(teamId).then(c => show('coDong', c, `Co-dong-${slug}.png`, myTurn)).catch(fail('coDong'));
         }
         if (myTurn !== turn || !keys.includes('raMat')) return;
-        const picked = box.querySelector('[data-style]').value, flip = picked === 'cut-flip', style = flip ? 'cut' : picked;
+        const picked = box.querySelector('[data-style]').value, flip = picked === 'cut-flip', stagger = picked === 'cut-stagger', style = flip || stagger ? 'cut' : picked;
         renderPhotoButtons(teamId, {}, false);
-        renderCenterSelect(teamId, !general && style === 'cut');
+        renderCenterSelect(teamId, !general && style === 'cut', stagger ? 'Đứng giữa' : 'Đỉnh tam giác');
         if (general) { setStatus('raMat', 'Chọn một đội ở trên để tạo ảnh ra mắt đội.'); return; }
         if (!membersOf(teamId).length) { setStatus('raMat', 'Đội này chưa có VĐV.'); return; }
         if (style !== 'figure') setStatus('raMat', style === 'cut' ? 'Đang tách nền ảnh VĐV… Lần đầu có thể mất khoảng nửa phút.' : 'Đang căn khuôn mặt và làm nét ảnh VĐV…');
-        await renderRaMat(teamId, { style, flip, center: centers[teamId] }).then(async ({ canvas, cutFailed, ...photos }) => {
+        await renderRaMat(teamId, { style, flip, stagger, center: centers[teamId] }).then(async ({ canvas, cutFailed, ...photos }) => {
             await show('raMat', canvas, `Ra-mat-${slug}.png`, myTurn);
             if (myTurn === turn) renderPhotoButtons(teamId, photos, style !== 'figure');
             canvas.width = canvas.height = 0; // trả bộ nhớ ngay, iPhone giới hạn tổng cỡ canvas
