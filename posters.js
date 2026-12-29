@@ -1020,5 +1020,5 @@
         document.getElementById('team-poster-modal')?.classList.add('hidden');
     }
 
-    window.TeamPosters = { open, close, hasTeams, renderCoDong, renderRaMat };
+    window.TeamPosters = { open, close, hasTeams, renderCoDong, renderRaMat, findFace };
 })();
