@@ -1993,10 +1993,10 @@
             return path ? `${base}/${path}.json${query}` : `${base}/.json${query}`;
         }
 
-        async function fbRest(method, path, body) {
+        async function fbRest(method, path, body, asGuest = false) {
             // Chế độ dữ liệu mẫu (BTC xem thử): không ghi gì lên Firebase
             if (window.MLP_DEMO && method !== 'GET') return null;
-            const token = await getValidIdToken();
+            const token = asGuest ? null : await getValidIdToken();
             const url = buildFirebaseUrl(path, token);
             if (!url) throw new Error('NO_DB_URL');
             const opts = { method, cache: 'no-store' };
@@ -7107,6 +7107,6 @@ ${currentRole === 'GUEST' ? `
     <script src="group-draw.js?v=20261228-1"></script>
     <script src="referee.js?v=20261213-2"></script>
     <script src="posters.js?v=20261227-4"></script>
-    <script src="checkin.js?v=20261227-3"></script>
+    <script src="checkin.js?v=20261228-1"></script>
 </body>
 </html>

@@ -20,6 +20,17 @@
     let timer = null;
     let loading = false;
 
+    // Máy đang đăng nhập BTC / Trọng tài có 2 thẻ: 'form' (màn hình VĐV thấy khi quét mã) và 'board' (bảng theo dõi).
+    // Mở trang từ mã QR hoặc link thì vào 'form'; bấm Check-in trong menu thì vào 'board'.
+    const TAB_KEY = `${MINE_KEY}_tab`;
+    const readTab = () => { try { return sessionStorage.getItem(TAB_KEY); } catch (_) { return null; } };
+    let tab = readTab() || (location.hash.toLowerCase() === '#check-in' ? 'form' : 'board');
+    function setTab(next) {
+        tab = next;
+        try { sessionStorage.setItem(TAB_KEY, next); } catch (_) {}
+        render();
+    }
+
     const $ = (sel) => document.querySelector(`#checkin-body ${sel}`);
     const view = () => document.getElementById('checkin-view');
     const visible = () => Boolean(view() && !view().classList.contains('hidden'));
@@ -143,7 +154,7 @@
                 await fbRest('PATCH', '', {
                     [`${EDIT_PROOFS_PATH}/${ath.id}`]: { phone, updatedAt: NOW },
                     [`${ROOT}/list/${ath.id}`]: { at: NOW, by: 'self' }
-                });
+                }, true); // gửi như khách: máy đang đăng nhập BTC vẫn phải đúng SĐT
                 me = ath;
                 break;
             } catch (err) {
@@ -191,13 +202,14 @@
     function render() {
         if (!visible()) return;
         document.getElementById('checkin-event').textContent = MLP_EVENT_TITLE;
-        if (canScoreMatches()) return renderStaff();
+        renderTabs();
+        if (canScoreMatches() && tab === 'board') return renderStaff();
         const mine = byId(readMine());
         if (mine && entry(mine.id)) return renderDone(mine);
         const waiting = data === null || !lastRemoteMain;
         if (problem === 'net' && waiting) return note('📶', 'Mạng yếu, chưa tải được', 'Trang sẽ tự thử lại. Nếu chờ lâu, mời bạn tới bàn đón để BTC bấm giúp.');
         if (!problem && waiting) return note('⏳', 'Đang tải danh sách…', '');
-        if (problem === 'rules' || !isOpen()) return note('🕒', 'Check-in chưa mở', 'BTC sẽ mở check-in khi bắt đầu đón đội. Trang tự cập nhật, bạn không cần tải lại.');
+        if (problem === 'rules' || !isOpen()) return renderClosed();
         renderForm();
     }
 
@@ -206,6 +218,38 @@
             <div class="text-4xl">${icon}</div>
             <h3 class="font-display font-extrabold text-xl text-td-dark">${title}</h3>
             <p class="text-sm text-td-textMuted">${text}</p></div>`);
+    }
+
+    // Máy của BTC / Trọng tài: chọn xem màn hình VĐV hay bảng theo dõi
+    function renderTabs() {
+        const body = document.getElementById('checkin-body');
+        let bar = document.getElementById('checkin-tabs');
+        if (!bar) {
+            bar = document.createElement('div');
+            bar.id = 'checkin-tabs';
+            body.parentNode.insertBefore(bar, body);
+        }
+        const staff = canScoreMatches();
+        bar.classList.toggle('hidden', !staff);
+        const key = staff ? `${tab}:${currentRole}` : '';
+        if (bar.dataset.key === key) return;
+        bar.dataset.key = key;
+        const btn = (id, text) => `<button type="button" data-tab="${id}" aria-pressed="${tab === id}" class="flex-1 px-3 py-3 rounded-xl text-sm font-extrabold ${tab === id ? 'bg-td-dark text-white' : 'text-td-dark'}">${text}</button>`;
+        bar.innerHTML = !staff ? '' : `<div class="max-w-lg mx-auto space-y-2">
+            <div class="flex gap-1 p-1 rounded-2xl bg-white border border-td-border">${btn('form', 'VĐV tự check-in')}${btn('board', 'Bảng theo dõi')}</div>
+            ${tab === 'form' ? `<p class="text-center text-sm text-td-textMuted">Máy này đang đăng nhập ${isBtcMode() ? 'BTC' : 'Trọng tài'}. VĐV quét mã chỉ thấy phần bên dưới.</p>` : ''}</div>`;
+    }
+
+    function renderClosed() {
+        const btc = isBtcMode();
+        const step = (n, text) => `<li class="flex items-center gap-3"><span class="w-8 h-8 shrink-0 rounded-full bg-td-dark text-white font-extrabold grid place-items-center">${n}</span><span>${text}</span></li>`;
+        setShell(`closed:${btc}:${problem}`, `<div class="${CARD} max-w-lg mx-auto p-6 sm:p-8 space-y-5">
+            <div class="text-center space-y-1"><div class="text-4xl">🕒</div>
+            <h3 class="font-display font-extrabold text-xl text-td-dark">Check-in chưa mở</h3>
+            <p class="text-sm text-td-textMuted">${btc && problem === 'rules' ? 'Cần dán Rules check-in vào Firebase, rồi tải lại trang này.'
+                : 'Ô nhập tên và số điện thoại sẽ tự hiện ở đây khi BTC mở check-in. Bạn không cần tải lại trang.'}</p></div>
+            <ol class="space-y-3 text-sm font-bold text-td-textMain">${step(1, 'Gõ họ tên của bạn')}${step(2, 'Nhập số điện thoại đã đăng ký')}${step(3, 'Bấm "Tôi đã có mặt"')}</ol>
+            ${btc && problem !== 'rules' ? '<button type="button" data-open="1" class="w-full py-4 rounded-2xl bg-emerald-600 text-white font-display font-extrabold text-base shadow-lg">▶ Mở check-in ngay</button>' : ''}</div>`);
     }
 
     // Tên đang gõ là ai: đã chạm chọn, đúng cả họ tên, hoặc khớp một phần tên
@@ -454,6 +498,12 @@
         if ('name' in ev.target.dataset) { picked = ''; render(); }
     });
     document.addEventListener('submit', (ev) => { if (ev.target.matches && ev.target.matches('#checkin-body [data-form]')) submitSelf(ev); });
+
+    document.addEventListener('click', (ev) => {
+        const btn = ev.target.closest && ev.target.closest('#checkin-tabs [data-tab]');
+        if (btn) setTab(btn.dataset.tab);
+        else if (ev.target.closest && ev.target.closest('a[data-staff-only][href="#check-in"]')) setTab('board');
+    });
 
     window.CheckIn = { show, render, clearAll };
 })();
