@@ -764,7 +764,9 @@
         const at = wide
             ? { fade: [478, 652], figures: 625, cards: [178, 572], stamp: [1420, 762, 104], wall: [136, 668], names: 556, group: [150, 574] }
             : { fade: [690, 985], figures: 880, cards: [184, 700], stamp: [898, 922, 122], wall: [150, 900], names: 724, group: [160, 716] };
-        const rows = groupRows(people.length), cut = style === 'cut' && !framed;
+        const count = people.length;
+        // Dấu ? khổ ngang: một hàng so le như trước, đông mới chia hàng
+        const rows = !wide || count > 13 ? groupRows(count) : count > 10 ? [count - 5, 5] : [count], cut = style === 'cut' && !framed;
         const [canvas, ctx] = posterFrame(SCALE, kit);
         ctx.fillStyle = `rgb(${MAIN})`; ctx.fillRect(0, 0, W, H);
         if (bg) drawCover(ctx, bg, 0, 96, W, H); // dưới dải tên giải
