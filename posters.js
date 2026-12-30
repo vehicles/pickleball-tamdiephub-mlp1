@@ -23,6 +23,8 @@
     const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0';
     const MP_MODELS = 'https://storage.googleapis.com/mediapipe-models';
     const MP_TIMEOUT = 40000;
+    const TFJS = 'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js';
+    const AI_WEIGHTS = 'ai-lam-net.bin?v=1';
 
     // ---------- Dữ liệu của giải ----------
     const upper = (s) => String(s || '').normalize('NFC').trim().toUpperCase();
@@ -317,6 +319,111 @@
         for (let i = 0; i < n; i++) px[i * 4 + 3] = alpha[i] * 255;
     }
 
+    // ---------- AI làm nét ảnh VĐV ----------
+    // Mạng Real-ESRGAN (realesr-general-x4v3, giấy phép BSD-3) chạy bằng WebGL ngay trên máy người dùng, ảnh không gửi đi đâu.
+    // Chỉ làm rõ các điểm ảnh đã có, không vẽ lại người. Ảnh nét để riêng trong `sharper`: khuôn cắt và cách xếp người
+    // vẫn tính theo ảnh gốc, nên bật hay tắt AI thì bố cục vẫn y nguyên.
+    const AI_MAX = 800, AI_TILE = 224, AI_PAD = 12, AI_MIX = 0.8, AI_SLOW = 20000;
+    const sharper = new WeakMap(), sharpBySrc = new Map(); // ảnh gốc hoặc ảnh đã tách nền → canvas nét, to gấp 2-3 lần
+    let aiTooSlow = false; // máy quá yếu: lần vẽ sau bỏ qua ngay, khỏi chờ lại
+    const loadSharpener = once(async () => {
+        if (!window.tf) await new Promise((resolve, reject) => {
+            const el = document.createElement('script');
+            el.src = TFJS; el.crossOrigin = 'anonymous';
+            el.onload = resolve; el.onerror = () => { el.remove(); reject(new Error('tfjs')); };
+            document.head.append(el);
+        });
+        const tf = window.tf;
+        if (!await tf.setBackend('webgl').catch(() => false)) throw new Error('no webgl'); // chạy bằng CPU quá chậm
+        await tf.ready();
+        tf.env().set('WEBGL_DELETE_TEXTURE_THRESHOLD', 0); // trả bộ nhớ ngay, iPhone rất ít bộ nhớ đồ hoạ
+        const res = await fetch(AI_WEIGHTS);
+        if (!res.ok) throw new Error('weights');
+        const half = new Uint16Array(await res.arrayBuffer());
+        const all = Float32Array.from(half, (v) => {
+            const e = (v >> 10) & 31, m = v & 1023;
+            return (v & 32768 ? -1 : 1) * (e ? (1 + m / 1024) * 2 ** (e - 15) : m * 2 ** -24);
+        });
+        let at = 0;
+        const take = (...shape) => { const n = shape.reduce((a, b) => a * b, 1), t = tf.tensor(all.subarray(at, at + n), shape); at += n; return t; };
+        // 33 lớp tích chập kèm PReLU rồi một lớp cuối cho ra 4 × 4 điểm ảnh × 3 màu
+        const layers = Array.from({ length: 34 }, (_, i) => {
+            const last = i === 33;
+            return { w: take(3, 3, i ? 64 : 3, last ? 48 : 64), b: take(last ? 48 : 64), a: last ? null : take(1, 1, 64) };
+        });
+        if (at !== all.length) throw new Error('weights');
+        // Trả bộ nhớ sau từng lớp: giữ hết các lớp cùng lúc tốn hơn 600 MB
+        return (input, size) => layers.reduce((x, { w, b, a }) => {
+            const y = tf.tidy(() => {
+                const z = tf.add(tf.conv2d(x, w, 1, 'same'), b);
+                return a ? tf.prelu(z, a) : z;
+            });
+            x.dispose();
+            return y;
+        }, tf.tensor4d(input, [1, size, size, 3]));
+    }, 60000);
+
+    async function sharpenWithAi(photo) {
+        if (sharper.has(photo)) return;
+        const key = /^data:/.test(photo.src || '') ? photo.src : '';
+        const hit = key && sharpBySrc.get(key);
+        if (hit) { sharper.set(photo, hit); return; }
+        const w = photo.width, h = photo.height;
+        if (!w || !h || Math.max(w, h) > AI_MAX) return; // ảnh lớn đã đủ nét
+        if (aiTooSlow) throw new Error('too slow');
+        const run = await loadSharpener();
+        const [src, sctx] = newCanvas(w, h);
+        sctx.drawImage(photo, 0, 0);
+        const px = sctx.getImageData(0, 0, w, h).data;
+        const up = Math.max(w, h) > 500 ? 2 : 3, inner = AI_TILE - AI_PAD * 2;
+        const [out, octx] = newCanvas(w * up, h * up);
+        const clamp = (v, max) => Math.max(0, Math.min(max, v));
+        const input = new Float32Array(AI_TILE * AI_TILE * 3);
+        for (let ty = 0; ty < h; ty += inner) for (let tx = 0; tx < w; tx += inner) {
+            for (let y = 0, i = 0; y < AI_TILE; y++) for (let x = 0; x < AI_TILE; x++) {
+                const o = (clamp(ty + y - AI_PAD, h - 1) * w + clamp(tx + x - AI_PAD, w - 1)) * 4;
+                input[i++] = px[o] / 255; input[i++] = px[o + 1] / 255; input[i++] = px[o + 2] / 255;
+            }
+            const started = Date.now(), res = run(input, AI_TILE);
+            const v = await res.data();
+            res.dispose();
+            if (Date.now() - started > AI_SLOW) { aiTooSlow = true; throw new Error('too slow'); }
+            const tw = Math.min(inner, w - tx), th = Math.min(inner, h - ty);
+            const part = new ImageData(tw * 4, th * 4);
+            for (let y = 0; y < th * 4; y++) for (let x = 0; x < tw * 4; x++) {
+                const at = (((y >> 2) + AI_PAD) * AI_TILE + (x >> 2) + AI_PAD), sub = (y & 3) * 4 + (x & 3), o = (y * tw * 4 + x) * 4;
+                for (let c = 0; c < 3; c++) part.data[o + c] = (v[at * 48 + c * 16 + sub] + input[at * 3 + c]) * 255;
+                part.data[o + 3] = 255;
+            }
+            if (!Number.isFinite(v[0])) throw new Error('webgl output');
+            const [tile, tctx] = newCanvas(tw * 4, th * 4);
+            tctx.putImageData(part, 0, 0);
+            octx.drawImage(tile, tx * up, ty * up, tw * up, th * up);
+            tile.width = tile.height = 0;
+        }
+        octx.globalAlpha = 1 - AI_MIX; // giữ lại chút chất da thật
+        octx.drawImage(src, 0, 0, out.width, out.height);
+        sharper.set(photo, out);
+        if (key) {
+            sharpBySrc.set(key, out);
+            if (sharpBySrc.size > 16) sharpBySrc.delete(sharpBySrc.keys().next().value);
+        }
+    }
+    // Ảnh đã tách nền: lấy điểm ảnh từ bản nét, giữ nguyên đường viền đã tách
+    function sharpenCutout(photo, img) {
+        const hd = sharper.get(photo);
+        if (!hd || sharper.has(img)) return;
+        const [body, bctx] = newCanvas(hd.width, hd.height), [out, octx] = newCanvas(hd.width, hd.height);
+        bctx.drawImage(hd, 0, 0);
+        bctx.globalCompositeOperation = 'destination-in';
+        bctx.drawImage(img, 0, 0, hd.width, hd.height);
+        octx.drawImage(img, 0, 0, hd.width, hd.height);
+        octx.globalCompositeOperation = 'source-atop';
+        octx.drawImage(body, 0, 0);
+        body.width = body.height = 0;
+        sharper.set(img, out);
+    }
+
     // Ảnh đã tách nền giữ trong phiên: theo đối tượng ảnh, và theo chuỗi ảnh với ảnh lưu trong dữ liệu giải
     const cutoutCache = new WeakMap(), cutoutBySrc = new Map();
     // Trả về { img, face:{x,y,h} } theo toạ độ của img; null nếu ảnh không có người
@@ -557,7 +664,7 @@
         const drop = Math.max(0, Math.min(maxDrop, cover - y - (img.height - face.y) * k));
         ctx.save();
         ctx.shadowColor = 'rgba(0,30,32,.5)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 4;
-        const pic = sharpen(img, k * SCALE);
+        const pic = sharpen(img, k * SCALE, p.ai);
         ctx.drawImage(melt ? meltFoot(pic) : pic, x - face.x * k, y + drop - face.y * k, img.width * k, img.height * k);
         ctx.restore();
     }
@@ -621,8 +728,10 @@
         };
     }
     // Thu ảnh lớn từng nửa một cho mịn, rồi làm nét nhẹ
-    function sharpPhoto(photo, crop, pw, ph) {
+    function sharpPhoto(photo, crop, pw, ph, ai) {
         let src = photo, { x, y, w, h } = crop;
+        const hd = ai && pw > w ? sharper.get(photo) : null;
+        if (hd) { const k = hd.width / photo.width; src = hd; x *= k; y *= k; w *= k; h *= k; }
         while (w > pw * 2) {
             const [half, hctx] = newCanvas(Math.round(w / 2), Math.round(h / 2));
             hctx.drawImage(src, x, y, w, h, 0, 0, half.width, half.height);
@@ -630,7 +739,8 @@
         }
         const [out, octx] = newCanvas(pw, ph);
         const zoom = pw / w;
-        if (zoom > 1.15) {
+        if (hd) octx.drawImage(src, x, y, w, h, 0, 0, pw, ph); // AI đã làm nét
+        else if (zoom > 1.15) {
             const [part, pctx] = newCanvas(Math.round(w), Math.round(h));
             pctx.drawImage(src, x, y, w, h, 0, 0, part.width, part.height);
             octx.putImageData(lanczos(pctx.getImageData(0, 0, part.width, part.height), pw, ph), 0, 0);
@@ -642,8 +752,8 @@
         return out;
     }
     // Đưa ảnh về đúng cỡ xuất ra rồi mới làm nét
-    function sharpen(img, k) {
-        return sharpPhoto(img, { x: 0, y: 0, w: img.width, h: img.height }, Math.max(1, Math.round(img.width * k)), Math.max(1, Math.round(img.height * k)));
+    function sharpen(img, k, ai) {
+        return sharpPhoto(img, { x: 0, y: 0, w: img.width, h: img.height }, Math.max(1, Math.round(img.width * k)), Math.max(1, Math.round(img.height * k)), ai);
     }
     // Phóng ảnh bằng bộ lọc Lanczos: giữ nét hơn cách phóng có sẵn của trình duyệt. Màu nhân sẵn độ đục để mép không bị viền
     function lanczos(image, pw, ph) {
@@ -703,7 +813,7 @@
         g.addColorStop(0, `rgb(${LIGHT})`); g.addColorStop(1, `rgb(${DEEP})`);
         ctx.fillStyle = g; ctx.fillRect(ix, iy, iw, ih);
         if (p.photo) {
-            const pic = sharpPhoto(p.photo, cropFor(p.photo, p.face, iw, ih), Math.round(iw * SCALE), Math.round(ih * SCALE));
+            const pic = sharpPhoto(p.photo, cropFor(p.photo, p.face, iw, ih), Math.round(iw * SCALE), Math.round(ih * SCALE), p.ai);
             ctx.drawImage(pic, ix, iy, iw, ih);
         } else {
             const M = h * 1.02;
@@ -762,7 +872,7 @@
                 const faceH = Math.min((nameTop - clear) * 0.46, w * 0.6) * SCALE;
                 const minBottom = last ? Math.min(ph, (nameTop + 70) * SCALE) : ph;
                 const { crop, dh, z, chinY } = placeFace(p.photo, p.face, pw, ph, fy, faceH, minBottom, nameTop * SCALE);
-                tctx.drawImage(sharpPhoto(p.photo, crop, pw, dh), 0, 0);
+                tctx.drawImage(sharpPhoto(p.photo, crop, pw, dh, p.ai), 0, 0);
                 photoBottom = dh;
                 fadeLen = Math.max(30 * SCALE, Math.min(fadeLen, dh * 0.28, dh - chinY)); // không làm mờ tới cằm
                 if (z > 2.9 || (p.face && p.face.h * z < faceH * 0.5)) soft.push(p.ath.id);
@@ -804,7 +914,7 @@
     }
 
     // style: 'wall' ảnh VĐV ghép liền, không khung · 'card' ảnh VĐV trong khung · 'cut' ảnh VĐV tách nền · 'figure' hình người màu đen
-    async function renderRaMat(teamId, { style = 'wall', center = '', flip = false, stagger = false } = {}) {
+    async function renderRaMat(teamId, { style = 'wall', center = '', flip = false, stagger = false, ai = true, onStep = () => {} } = {}) {
         const members = membersOf(teamId);
         const [logo, bg, figures, photos] = await Promise.all([
             loadCanvasImage(LOGO),
@@ -814,7 +924,7 @@
             loadPosterFonts(),
             ensureQrLib().catch(() => null)
         ]);
-        const people = members.map((ath, i) => ({ ath, i, photo: photos[i], cut: null, face: null }));
+        const people = members.map((ath, i) => ({ ath, i, photo: photos[i], cut: null, face: null, ai }));
         let cutFailed = false;
         if (style === 'cut' && people.some(p => p.photo)) {
             try {
@@ -823,6 +933,19 @@
                 console.warn('Không tách được nền ảnh:', err);
                 cutFailed = true;
             }
+        }
+        let aiFailed = false;
+        const todo = ai ? people.filter(p => p.photo) : [];
+        try {
+            for (const [i, p] of todo.entries()) {
+                onStep(`AI đang làm nét ảnh VĐV ${i + 1}/${todo.length}…${i ? '' : ' Lần đầu có thể mất khoảng nửa phút.'}`);
+                await sharpenWithAi(p.photo);
+                if (p.cut) sharpenCutout(p.photo, p.cut.img);
+            }
+        } catch (err) {
+            console.warn('AI không làm nét được ảnh:', err);
+            aiFailed = true;
+            people.forEach(p => { p.ai = false; }); // cả đội cùng một kiểu, không người nét người mờ
         }
         const framed = style === 'card' || cutFailed;
         const wall = style === 'wall';
@@ -903,7 +1026,7 @@
         ], kit);
         drawPosterFooter(ctx, window.qrcode ? eventUrl() : '', kit);
         drawConfirmStamp(ctx, ...at.stamp, POSTER, 'ĐỘI THAM DỰ');
-        return { canvas, cutFailed, soft, missing: people.filter(p => style !== 'figure' && !p.photo).map(p => p.ath.id) };
+        return { canvas, cutFailed, aiFailed, soft, missing: people.filter(p => style !== 'figure' && !p.photo).map(p => p.ath.id) };
     }
 
     // ---------- Cửa sổ xem & tải ảnh ----------
@@ -956,6 +1079,10 @@
                     </select>
                     <select data-center aria-label="Người ở đỉnh tam giác" class="hidden w-full sm:flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-900"></select>
                 </div>
+                <label data-ai-row class="flex items-center gap-3 min-h-[44px] text-sm text-slate-800">
+                    <input type="checkbox" data-ai checked class="w-5 h-5 shrink-0 accent-teal-700">
+                    <span><strong>Làm nét ảnh VĐV bằng AI.</strong> Chạy ngay trên máy này. Nếu mặt ai trông không giống thì bỏ chọn.</span>
+                </label>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                     ${panel('coDong', 'Ảnh cổ động')}
                     ${panel('raMat', 'Ảnh ra mắt đội')}
@@ -970,6 +1097,7 @@
         box.addEventListener('click', (e) => { if (e.target === box || e.target.closest('[data-close]')) close(); });
         box.querySelector('[data-team]').addEventListener('change', (e) => { current = e.target.value; paint(); });
         box.querySelector('[data-style]').addEventListener('change', () => paint(['raMat']));
+        box.querySelector('[data-ai]').addEventListener('change', () => paint(['raMat']));
         box.querySelector('[data-center]').addEventListener('change', (e) => { centers[current] = e.target.value; paint(['raMat']); });
         box.querySelector('[data-orient]').addEventListener('click', (e) => {
             const btn = e.target.closest('[data-orient-value]');
@@ -1077,15 +1205,19 @@
         }
         if (myTurn !== turn || !keys.includes('raMat')) return;
         const picked = box.querySelector('[data-style]').value, flip = picked === 'cut-flip', stagger = picked === 'cut-stagger', style = flip || stagger ? 'cut' : picked;
+        const ai = box.querySelector('[data-ai]').checked;
+        box.querySelector('[data-ai-row]').classList.toggle('hidden', general || style === 'figure');
         renderPhotoButtons(teamId, {}, false);
         renderCenterSelect(teamId, !general && style === 'cut', stagger ? 'Đứng giữa' : 'Đỉnh tam giác');
         if (general) { setStatus('raMat', 'Chọn một đội ở trên để tạo ảnh ra mắt đội.'); return; }
         if (!membersOf(teamId).length) { setStatus('raMat', 'Đội này chưa có VĐV.'); return; }
         if (style !== 'figure') setStatus('raMat', style === 'cut' ? 'Đang tách nền ảnh VĐV… Lần đầu có thể mất khoảng nửa phút.' : 'Đang căn khuôn mặt và làm nét ảnh VĐV…');
-        await renderRaMat(teamId, { style, flip, stagger, center: centers[teamId] }).then(async ({ canvas, cutFailed, ...photos }) => {
+        const onStep = (text) => { if (myTurn === turn) setStatus('raMat', text); };
+        await renderRaMat(teamId, { style, flip, stagger, ai, onStep, center: centers[teamId] }).then(async ({ canvas, cutFailed, aiFailed, ...photos }) => {
             await show('raMat', canvas, `Ra-mat-${slug}.png`, myTurn);
             if (myTurn === turn) renderPhotoButtons(teamId, photos, style !== 'figure');
             canvas.width = canvas.height = 0; // trả bộ nhớ ngay, iPhone giới hạn tổng cỡ canvas
+            if (aiFailed && myTurn === turn) showToast('Máy này chưa chạy được AI làm nét, đã dùng cách làm nét thường.');
             if (cutFailed && myTurn === turn) showToast('Máy này chưa tách được nền ảnh, đã dùng ảnh trong khung.');
         }).catch((err) => {
             fail('raMat')(err);
